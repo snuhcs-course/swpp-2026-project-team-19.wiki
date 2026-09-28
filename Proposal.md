@@ -1,0 +1,1 @@
+> Refined proposal submitted on 2026-09-25. Kept as submitted; current specs live in [[Requirements and Specifications]].
