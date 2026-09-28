@@ -1,5 +1,3 @@
-Welcome to the swpp-2026-project-team-19 wiki!
-
 # BottleMap
 
 Search for a specific bottle and find the bars in Gwanak-gu that serve it.
