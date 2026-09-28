@@ -1,4 +1,4 @@
-> **Status:** Iteration 1 draft. Sections 3 and 4 are to be finalized at the Iteration 1 kickoff (2026-09-28).
+> **Status:** Iteration 1 draft.
 
 ## Changes in this iteration
 - Iteration 1: first version.
@@ -23,31 +23,15 @@ flowchart LR
 
 ## 3. Interfaces and Data Flow
 
-### Principles
-- The AI pipeline and the backend are separated by a JSON contract. They share only the **catalog product ID**.
-- The catalog is stored in the database, and its content is maintained by the AI side.
-- Search queries are resolved with the same entity resolution used for menu lines.
-- Labels have two layers: **extraction** (text as written, price, pour size) and **entity resolution** (catalog product ID).
-
-### Flows
-1. **Menu registration:** App uploads photo → Backend → AI extraction → AI entity resolution → Backend stores draft → App shows review screen → Owner publishes
-2. **Search:** App sends query → Backend → AI resolves query to catalog product ID → Backend returns bars serving that product
-
-### Data Contracts
-(To be finalized at kickoff: request and response JSON for each flow above)
+To be added
 
 ## 4. Data Model
 
-(To be finalized at kickoff: DB schema)
+To be added
 
 ## 5. Key Design Decisions
 
-| Decision | Alternatives | Rationale |
-|---|---|---|
-| Whisky first | Wine, all spirits | Whisky menus list products as brand + age or edition, which keeps matching tractable; wine data is much larger |
-| Catalog curated by hand from pilot menus | Import from external databases | Keeps the catalog limited to products that actually appear at pilot bars |
-| Owner reviews every extracted result before publishing | Auto-publish | Wrong prices or products must never reach customers |
-| AI and backend split by a JSON contract | Shared code | Each member can work and test independently |
+To be added
 
 ## 6. AI Components
 
