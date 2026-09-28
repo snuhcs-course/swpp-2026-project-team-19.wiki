@@ -1,4 +1,4 @@
-> **Status:** Iteration 1 draft. Sections marked *(draft)* need team review.
+> **Status:** Iteration 1 draft.
 
 ## Changes in this iteration
 - Iteration 1: first version, based on the [[Proposal]].
@@ -20,30 +20,25 @@ Drinkers who want a specific whisky have no way to find which bar pours it. Map 
 | Blogs / Instagram | Individual visit posts | Scattered, often outdated, no price per glass |
 | Dailyshot | Bottle search at liquor shops | Retail bottles only; does not cover bars pouring by the glass |
 
-## 3. Functional Requirements *(draft)*
+## 3. Functional Requirements
+
+> User stories and acceptance criteria below are as submitted in the Week 4 Team Exercise. Further stories and acceptance tests are to be decided by the team.
 
 ### User Stories
-| ID | As a... | I want to... | So that... |
-|---|---|---|---|
-| US-1 | bar owner | upload a photo of my menu and get the items extracted | I do not have to retype the menu |
-| US-2 | bar owner | review and correct the extracted items before publishing | wrong information is never shown to customers |
-| US-3 | bar owner | choose the right product when the app is unsure which bottle a line means | my menu links to the correct product |
-| US-4 | drinker | search for a bottle by its Korean or English name | I find it regardless of how it is spelled |
-| US-5 | drinker | see the bars that serve a bottle with price, pour size, distance, and update date | I can decide where to go |
-| US-6 | drinker | open a bar's detail page with its full menu and location | I can check what else it serves and how to get there |
+| ID | User Story |
+|---|---|
+| US-1 | **As a** drinker looking for a specific bottle, **I want to** search for bars that currently serve that bottle, **so that** I can choose where to visit without checking each bar's menu individually. |
+| US-2 | **As a** person planning a night out, **I want to** receive bar recommendations based on my preferred drink types, **so that** I can discover places I am likely to enjoy. |
+| US-3 | **As a** bar owner, **I want to** register my menu by uploading a photo of the menu board, **so that** customers searching for a specific bottle can find my bar. |
 
 ### Acceptance Criteria
 | ID | Story | Criterion |
 |---|---|---|
-| AT-1 | US-1 | Given a clear menu photo, extracted lines include product name, price, and pour size for each item |
-| AT-2 | US-2 | Extracted items are not visible to customers until the owner publishes them |
-| AT-3 | US-2 | Low-confidence items are visibly flagged in the review screen |
-| AT-4 | US-3 | When matching is ambiguous, the owner is shown candidate products to pick from |
-| AT-5 | US-4 | Searching "딘스톤 12" and "Deanston 12YO" returns the same product |
-| AT-6 | US-4 | Searching "Glenfiddich 12" does not return bars that only serve Glenfiddich 15 |
-| AT-7 | US-5 | Each search result shows price, pour size, distance, and last-updated date |
+| AC-1 | US-1 | **Given** a drink is registered in BottleMap and is available on one or more bar menus, **When** the user searches for that drink by name, **Then** BottleMap displays the bars that serve it along with the price, pour size, location, and menu update date. |
+| AC-2 | US-2 | **Given** a person planning a night out has selected their preferred drink types, **When** they request bar recommendations, **Then** the system displays nearby bars that serve drinks matching their preferences. |
+| AC-3 | US-3 | **Given** a logged-in bar owner with a registered bar, **When** they upload a clear photo of their whisky menu, **Then** the system shows a list of extracted items (name, price, volume) for review before publishing. |
 
-## 4. Non-Functional Requirements *(draft)*
+## 4. Non-Functional Requirements
 
 | Category | Requirement | Target |
 |---|---|---|
@@ -51,15 +46,14 @@ Drinkers who want a specific whisky have no way to find which bar pours it. Map 
 | AI output quality | Menu extraction, price accuracy | ≥ 0.95 by Iteration 3 |
 | AI output quality | Entity resolution Top-1 accuracy | ≥ 0.90 by Iteration 3 |
 | AI output quality | Entity resolution false-merge rate | ≤ 2% by Iteration 3 |
-| Latency | Search results returned | TBD |
-| Latency | Menu photo to extracted results | TBD |
-| Data coverage | Pilot bars registered by launch | About 20 in Gwanak-gu |
 
-## 5. UI Requirements *(draft)*
+## 5. UI Requirements
 
 ### Main Screens
-- **Customer:** Search → Search results (bars for a product) → Bar detail (full menu, map)
-- **Bar owner:** Take / upload menu photo → Review extracted items → Publish
+To be added
+
+### User Flows
+To be added
 
 ### Mockups
-(To be added)
+To be added
