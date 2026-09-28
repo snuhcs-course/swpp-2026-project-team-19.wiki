@@ -11,7 +11,6 @@ Drinkers who want a specific whisky have no way to find which bar pours it. Map 
 ### Target Users
 - **Drinkers** looking for a specific bottle, who want to know before visiting whether a bar serves it and at what price.
 - **Bar owners** with a large selection and no up-to-date online menu, who want to be found by customers searching for a bottle they stock.
-- **Operator (our team)** who registers pilot menus on behalf of bars and curates the product catalog.
 
 ## 2. Competitive Landscape
 
