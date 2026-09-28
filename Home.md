@@ -7,9 +7,9 @@ Bar menus are registered by photo, and AI turns them into structured data.
 
 | Member | Role | GitHub |
 |---|---|---|
-| Jinwoo Park | AI | 
-| Hojin Nam | Frontend (Android) |
-| Haeul Yang | Backend (FAST API) |
+| Jinwoo Park | AI | @wellcookedcod |
+| Hojin Nam | Frontend (Android) | @Resty2001 |
+| Haeul Yang | Backend (FAST API) | @yhaeul |
 
 **PM rotation:** Iteration 1 Jinwoo · Iteration 2, 4 Hojin · Iteration 3, 5 Haeul
 
