@@ -5,21 +5,17 @@
 
 ## 1. System Architecture
 
-```mermaid
-flowchart LR
-    A[Android App<br/>customer and owner flows] -- REST / JSON --> B[Backend<br/>FastAPI]
-    B --> D[(Database)]
-    B -- JSON --> C[AI Pipeline<br/>extraction + entity resolution]
-    C -- JSON --> B
-```
+To be added
 
 ## 2. Major Components
 
-| Component | Owner | Responsibility |
-|---|---|---|
-| Android app | Hojin Nam | Customer search, results, bar detail; owner photo upload, review, publish |
-| Backend (FastAPI) | Haeul Yang | API for the app, bar and menu data, storage, search endpoint |
-| AI pipeline | Jinwoo Park | Menu extraction from photos, entity resolution to catalog products, catalog content |
+| Component | Owner |
+|---|---|
+| Android app | Hojin Nam |
+| Backend (FastAPI) | Haeul Yang |
+| AI pipeline | Jinwoo Park |
+
+Responsibilities: To be added
 
 ## 3. Interfaces and Data Flow
 
