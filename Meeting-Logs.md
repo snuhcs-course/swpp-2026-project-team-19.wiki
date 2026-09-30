@@ -1,20 +1,30 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-09-30 — Weekly meeting
+**Attendees:** Jinwoo, Hojin, Haeul
+
+**Decisions:**
+- Discussed adding an edit-distance step to product matching. Whether to add an implementation task will be decided later.
+- Discussed search autocomplete as a candidate accessory feature. It is not added to the current plan.
+- The weekly meeting planned for 10/02 is moved to 10/04 14:00.
+
+---
+
 ## 2026-09-28 14:30 — Iteration 1 Kick-off
 **Attendees:** Jinwoo, Hojin, Haeul
 
 **Agenda:**
 - Finalize DB schema and data contracts between areas
-- Confirm GitHub status (collaborator access, wiki, repository structure, branch rules)
-
-**Attendance check (add your name to confirm wiki access):**
-- Jinwoo Park
+- Confirm GitHub status
+- List the APIs to use and where each is used
 
 **Decisions:**
-- 
-
-**Action items:**
-- [ ] (who) — (what) — (due)
+- Use Haeul's `BottleMap_schema_draft_v1` as the DB schema, and the AI side adapts to it. AI is treated as part of the backend rather than a separate service, so the AI-only JSON contract and catalog CSV discussed before the kickoff are dropped.
+- The AI queries the catalog DB (products and aliases) through tool use and retrieves only the information it needs.
+- Product matching first narrows candidates with alias matching and embeddings, and only the remaining cases go to the LLM for a final decision. The LLM's main role is turning menu photos into data that fits the schema.
+- APIs are not finalized. Menu extraction will be tested first with a flash-lite vision LLM.
+- No develop branch will be created.
+- Haeul is designing the detailed pipeline code.
 
 ---
 
