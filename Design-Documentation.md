@@ -33,13 +33,23 @@
 
 ### 1.1 High-Level Architecture
 
+TBD (A high-level diagram of the Android app, the FastAPI API server, the AI worker, PostgreSQL, object storage, the job queue, external AI services, and the authentication provider, showing the interfaces and data flows between them.)
+
 ### 1.2 Component Overview
+
+TBD (The responsibility and owner of each major component: the Android app, the backend API, the AI pipeline and worker, and the database.)
 
 ### 1.3 Key Data Flows
 
+TBD (Sequence diagrams for the main flows: menu upload and extraction, consolidated review and apply, and customer product search.)
+
 ### 1.4 Technology Stack & External Libraries
 
+TBD (Languages, frameworks, libraries, and external services used by each component, with versions; hosting and infrastructure once decided.)
+
 ### 1.5 Architectural Decisions & Rationale
+
+TBD (Major architectural decisions with the alternatives considered and the rationale, such as client-server over on-device processing, an asynchronous worker with polling, REST over SSE/WebSocket, human review of all AI output, an external authentication provider, and rule-only resolution for customer search.)
 
 ---
 
@@ -231,11 +241,15 @@ classDiagram
     SearchService --> Normalizer
 ```
 
+TBD (Replace the planned classes with the implemented ones as the service, adapter, and worker modules are built.)
+
 #### Request Handling
 
 - **Authentication and authorization** are FastAPI dependencies. `get_current_user` verifies the Bearer JWT (signature, issuer, audience, expiry, required claims) and returns its claims; `require_operator` additionally rejects non-operators with `403`. Public endpoints (customer search, public bar menu) use neither. The current verifier accepts only the local development token; it will be replaced by Supabase JWT verification without changing route code (see [2.7](#27-implementation-level-decisions)).
 - **Database access** will use a per-request session dependency. The engine is created lazily, so the server and `GET /health` start without a database connection.
 - **Configuration** is read from environment variables (`POSTGRES_*`, `TEMP_AUTH_*`); secrets are never committed. Local values live in an ignored `backend/.env`.
+
+TBD (The per-request database session dependency, the common error response format once the API specification is finalized, and token verification after the authentication provider is connected.)
 
 ### 2.3 Data Model
 
@@ -257,6 +271,8 @@ The schema is divided into four table groups:
 | Product Catalog | `brands`, `brand_aliases`, `products`, `product_aliases` | Canonical whisky products shared by all bars, and their Korean/English spellings |
 | Published Menus | `bar_menu_items`, `menu_boards`, `menu_board_entries`, `menu_entry_options` | The menu each bar currently shows to customers |
 | AI Menu Import | `menu_imports`, `menu_images`, `extraction_runs`, `extracted_items`, `extracted_options`, `resolution_candidates`, `menu_import_changes` | A menu-photo upload, its AI extraction and matching results, and the operator's review |
+
+TBD (Evaluation data tables used to measure AI quality will be added after they are reviewed.)
 
 #### ER Diagram
 
@@ -638,6 +654,8 @@ erDiagram
 - `initial_resolution_status` is set only for items first classified as `product`, and is never changed by review.
 - Applying a review (catalog creation, extracted-result confirmation, diff recalculation, and menu update) runs in one `SERIALIZABLE` transaction, so customers never see a half-updated menu. Details are in [2.7 Implementation-Level Decisions](#27-implementation-level-decisions).
 
+TBD (Update with the actual indexes and constraints once the DDL is written as Alembic migrations.)
+
 #### Data Flow Example
 
 This example follows one menu line, **딘스톤 12년 15ml 8.0 / 30ml 15.0**, from upload to customer search. The bar *Gwanak Whisky Bar* does not serve Deanston 12 yet, and the catalog already contains the product.
@@ -710,9 +728,15 @@ flowchart LR
 
 #### Endpoint Summary & Common Rules
 
+TBD (A table of all endpoints with their purpose and access level, and the common rules: base path, authentication, JSON conventions, IDs, timestamps, and permissions. The API specification is still under revision.)
+
 #### Key Request & Response Examples
 
+TBD (Request and response examples for the main endpoints: menu upload, import status and review payload, review-and-apply, and customer product search.)
+
 #### Error Responses
+
+TBD (The common error response format and the main error codes with their HTTP status and expected client handling.)
 
 ### 2.5 Menu Import Pipeline
 
@@ -830,6 +854,7 @@ Products whose options are unchanged produce no change row. The import then move
 | Object storage service | TBD |
 | Job queue implementation | TBD |
 | Retry count and backoff for failed runs | TBD |
+| Condition for marking an import `failed` (e.g. any image failing vs. all images failing) | TBD |
 | Extraction approach (OCR + LLM or vision LLM) | TBD after the Iteration 1 comparison (see [2.6](#26-ai-components)) |
 
 ### 2.6 AI Components
@@ -893,6 +918,8 @@ Rules given to the model:
 - Do not treat section titles as products.
 
 The backend validates the JSON schema, the `lineType` value, string lengths, number ranges, and the price–size pairing. This is a **format** check only; whether a block is really a product is confirmed by the operator. The model, provider, and prompt are recorded on each run (`provider`, `model_name`, `pipeline_version`), so results from different versions can be compared.
+
+TBD (The final extraction approach, model, provider, and prompt after the Iteration 1 comparison.)
 
 #### Normalization
 
@@ -994,6 +1021,8 @@ The LLM may answer "no match". The backend checks that the returned ID was one o
 
 **Operator decision.** On the review screen the operator can accept the top candidate, choose another candidate, search the catalog, or create a new product (choosing an existing brand or defining a new one). Accepting the top candidate keeps its `method`; any other choice is recorded as `manual`. Right before creating a new brand or product, the backend checks again for an existing duplicate, because another review may have created it in the meantime.
 
+TBD (The chosen embedding model and reranking LLM, and scoring weights tuned on evaluation data.)
+
 #### Search-Time Resolution
 
 Customer search reuses the same normalization and alias tables but **does not call embeddings or an LLM**. A query is resolved by an exact product-alias match, then an exact brand-alias match (all products of that brand), then a partial alias match, stopping at the first step that returns products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. Because operators register Korean and English aliases for every product, alias lookup covers the common spellings in the MVP.
@@ -1003,11 +1032,19 @@ Customer search reuses the same normalization and alias tables but **does not ca
 
 #### Concurrency & Consistency
 
+TBD (Idempotency key and request fingerprint for uploads, one unfinished import per bar, optimistic locking with reviewVersion, and the SERIALIZABLE apply transaction with up to three retries on serialization failure.)
+
 #### External Side Effects
+
+TBD (Compensating deletion of uploaded images when a later step fails, enqueueing only after commit, keeping AI and storage calls out of the retried apply transaction, and a possible outbox pattern.)
 
 #### Authentication
 
+TBD (The current local development JWT, and the plan to verify Supabase Auth tokens, map the token subject to users.auth_subject, and approve operator accounts manually.)
+
 #### Security Considerations
+
+TBD (Token verification, operator-only routes, upload validation (file type, size, and actual MIME type), signed image URLs, and handling of secrets.)
 
 ---
 
