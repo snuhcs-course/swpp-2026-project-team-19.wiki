@@ -1,43 +1,90 @@
-> **Status:** Iteration 1 draft.
+# BottleMap — Design Documentation
 
-## Changes in this iteration
-- Iteration 1: first version.
+## Table of Contents
+
+- [Document Revision History](#document-revision-history)
+- [1. System Architecture](#1-system-architecture)
+  - [1.1 High-Level Architecture](#11-high-level-architecture)
+  - [1.2 Component Overview](#12-component-overview)
+  - [1.3 Key Data Flows](#13-key-data-flows)
+  - [1.4 Technology Stack & External Libraries](#14-technology-stack--external-libraries)
+  - [1.5 Architectural Decisions & Rationale](#15-architectural-decisions--rationale)
+- [2. Design Details](#2-design-details)
+  - [2.1 Android App Design](#21-android-app-design)
+  - [2.2 Backend Design](#22-backend-design)
+  - [2.3 Data Model](#23-data-model)
+  - [2.4 API Specification](#24-api-specification)
+  - [2.5 Menu Import Pipeline](#25-menu-import-pipeline)
+  - [2.6 AI Components](#26-ai-components)
+  - [2.7 Implementation-Level Decisions](#27-implementation-level-decisions)
+- [3. Design Patterns](#3-design-patterns)
+
+---
+
+## Document Revision History
+
+| Version | Date | Major Changes |
+|---|---|---|
+| 1.0 | 2026-10-04 | Initial document structure. |
+
+---
 
 ## 1. System Architecture
 
-To be added
+### 1.1 High-Level Architecture
 
-## 2. Major Components
+### 1.2 Component Overview
 
-| Component | Owner |
-|---|---|
-| Android app | Hojin Nam |
-| Backend (FastAPI) | Haeul Yang |
-| AI pipeline | Jinwoo Park |
+### 1.3 Key Data Flows
 
-Responsibilities: To be added
+### 1.4 Technology Stack & External Libraries
 
-## 3. Interfaces and Data Flow
+### 1.5 Architectural Decisions & Rationale
 
-To be added
+---
 
-## 4. Data Model
+## 2. Design Details
 
-To be added
+### 2.1 Android App Design
 
-## 5. Key Design Decisions
+TBD (The app currently has only screen and navigation skeletons. This section will describe the app's layered structure (UI screens, state holders, data/network layer), the navigation graph for the customer and operator flows, and a frontend class diagram once the architecture is agreed on and implemented.)
 
-To be added
+### 2.2 Backend Design
 
-## 6. AI Components
+### 2.3 Data Model
 
-| Component | Candidates | Output |
-|---|---|---|
-| Menu extraction | (A) OCR (Naver Clova / Google Vision) + LLM parsing; (B) vision LLM with JSON-schema output | Per line: text as written, price, pour size, confidence |
-| Entity resolution | Rules + Korean/English alias table → multilingual embedding (e.g. bge-m3) → LLM fallback | Catalog product ID or candidate list |
+#### ER Diagram
 
-The two extraction candidates are compared on the same labeled photos in Iteration 1.
+#### Table Groups & Key Tables
 
-## 7. Design Patterns
+#### Relationships & Constraints
 
-(Iteration 5)
+#### Data Flow Example
+
+### 2.4 API Specification
+
+#### Endpoint Summary & Common Rules
+
+#### Key Request & Response Examples
+
+#### Error Responses
+
+### 2.5 Menu Import Pipeline
+
+### 2.6 AI Components
+
+### 2.7 Implementation-Level Decisions
+
+#### Concurrency & Consistency
+
+#### External Side Effects
+
+#### Authentication
+
+#### Security Considerations
+
+---
+
+## 3. Design Patterns
+
+TBD (To be completed in Iteration 5. This section will list the design patterns applied in the codebase and document at least two in detail: where each is implemented, the problem that motivated it and why it was chosen over alternatives, its benefit, a short code snippet of the core logic, and the roles of the key components.)
