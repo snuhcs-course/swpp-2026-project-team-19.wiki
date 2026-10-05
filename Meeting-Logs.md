@@ -12,7 +12,7 @@
 **Decisions:**
 - Detailed md files are the working reference for now. Verified content moves to the wiki, and later the wiki becomes the single source.
 - Use squash merge for all PRs.
-- Stay on the free Gemini API tier and turn off training on inputs. Revisit a paid tier if usage grows. (Free-tier data terms still to be checked.)
+- Stay on the free Gemini API tier and turn off training on inputs. Revisit a paid tier if usage grows.
 - Matching accuracy target: 0.95.
 - Demo scope: photograph a menu, extract it, and save it to the DB, then search as a user. Show LLM matching, and fall back to exact search if it fails.
 - Run the demo on the assigned phone, not the emulator, because it needs the camera.
