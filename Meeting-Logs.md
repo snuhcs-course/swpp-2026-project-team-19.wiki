@@ -1,5 +1,36 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-10-04 14:00 — Weekly meeting
+**Attendees:** Jinwoo, Hojin, Haeul
+
+**Updates:**
+- Backend skeleton is in `backend/`: local DB, migrations, and a temporary login for testing APIs as an operator. Real login will use Supabase Auth (the app gets a token and the backend verifies it).
+- Haeul uploaded draft docs to the Drive Iteration1/backend folder: DBML v2 (includes glass and bottle prices), schema guide, API spec (app ↔ backend only), and AI matching flow.
+- Menu extraction test is done: 9 menu images, whisky items only, Gemini Flash-Lite with no tuning. Accuracy was 0.996 when spelling variants count as correct. Two runs used about 130 calls, within the free daily limit.
+- Hojin's notes from the bar visits: glare makes photos harder, and some event bottles are not on the printed menu.
+
+**Decisions:**
+- Detailed md files are the working reference for now. Verified content moves to the wiki, and later the wiki becomes the single source.
+- Use squash merge for all PRs.
+- Stay on the free Gemini API tier and turn off training on inputs. Revisit a paid tier if usage grows. (Free-tier data terms still to be checked.)
+- Matching accuracy target: 0.95.
+- Demo scope: photograph a menu, extract it, and save it to the DB, then search as a user. Show LLM matching, and fall back to exact search if it fails.
+- Run the demo on the assigned phone, not the emulator, because it needs the camera.
+- Extra online meeting on 10/06 (Tue) 19:00 to check the working demo before the TA check-in.
+
+**Action items:**
+- Jinwoo: send the matching input/output format and catalog data for DB loading (by 10/05); implement matching; test extraction on Hojin's phone photos.
+- Haeul: load the catalog data into the DB; answer questions on the API spec; write TA slides (Req & Spec / Design, Discussions).
+- Hojin: finish the UI on the P19 branch; move the Android code into an `android/` folder at the repo root; share phone photos of the menus; connect the app to the backend (10/06); install the APK on the assigned phone.
+- All: push work in progress often (TAs check commit history); prepare the TA meeting slides; quiz on 10/07.
+
+**Open issues:**
+- How to match menu lines that mix whisky with other drinks
+- Performance on harder photos (shadows, handwriting) is not tested yet
+- How owners can add event bottles that are not on the menu
+
+---
+
 ## 2026-09-30 — Weekly meeting
 **Attendees:** Jinwoo, Hojin, Haeul
 
