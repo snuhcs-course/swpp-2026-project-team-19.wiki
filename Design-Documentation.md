@@ -27,6 +27,7 @@
 |---|---|---|
 | 1.0 | 2026-10-04 | Initial document structure. |
 | 1.1 | 2026-10-07 | Filled in Section 1 (architecture, components, data flows, technology stack, decisions) and the endpoint summary in 2.4 based on the Iteration 1 implementation. |
+| 1.2 | 2026-10-07 | Marked the Iteration 1 implementation status in 2.2, 2.3, 2.5, and 2.6, and recorded the adopted extraction approach. |
 
 ---
 
@@ -115,6 +116,8 @@ The backend is a Python 3.12 **FastAPI** service backed by PostgreSQL through SQ
 
 - **API server** (Uvicorn): handles HTTP requests from the Android app, validates input, reads and writes the database, and enqueues AI jobs.
 - **AI worker** (planned): takes extraction jobs from a queue, calls external AI services, and stores the results. Slow and failure-prone AI calls are kept out of the HTTP request path (see [2.5 Menu Import Pipeline](#25-menu-import-pipeline)).
+
+> **Iteration 1:** There is no separate worker yet. Menu imports are processed by a FastAPI background task inside the API server process.
 
 #### Layered Structure
 
@@ -303,7 +306,7 @@ TBD (The per-request database session dependency, the common error response form
 
 ### 2.3 Data Model
 
-BottleMap stores all service data in a single **PostgreSQL** database (PostgreSQL 18 in local development; the RDS version for deployment is TBD). The logical schema is maintained as a DBML file, which is the source of truth; database changes are applied through Alembic migrations derived from it. So far, only the `users` table has been migrated.
+BottleMap stores all service data in a single **PostgreSQL** database (PostgreSQL 18 in local development; the RDS version for deployment is TBD). The logical schema is maintained as a DBML file, which is the source of truth; database changes are applied through Alembic migrations derived from it. Alembic migrations currently create the users, bar and catalog, menu board, and menu import tables.
 
 General conventions:
 
@@ -850,6 +853,8 @@ sequenceDiagram
     API-->>Op: Applied result
 ```
 
+> **Iteration 1:** There is no job queue yet. After the upload response, a FastAPI background task in the API server performs the steps shown for the queue and the worker.
+
 #### State Machines
 
 **Menu import (`menu_imports.status`)**
@@ -921,7 +926,7 @@ Products whose options are unchanged produce no change row. The import then move
 | Job queue implementation | TBD |
 | Retry count and backoff for failed runs | TBD |
 | Condition for marking an import `failed` (e.g. any image failing vs. all images failing) | TBD |
-| Extraction approach (OCR + LLM or vision LLM) | TBD after the Iteration 1 comparison (see [2.6](#26-ai-components)) |
+| Extraction approach (OCR + LLM or vision LLM) | Vision LLM, adopted in Iteration 1 (see [2.6](#26-ai-components)) |
 
 ### 2.6 AI Components
 
@@ -944,14 +949,16 @@ flowchart LR
     REV --> PUB["Published menu"]
 ```
 
+> **Iteration 1 status:** Menu extraction, format validation, normalization, and exact alias matching are implemented. A name printed as "Korean / English" is also looked up part by part, and an age or edition conflict keeps a match from being confirmed. Each line ends as `exact_match`, `ambiguous`, or `unmatched`. The brand step, similarity scoring, embeddings, and LLM reranking are planned for Iteration 2 (model TBD).
+
 #### Menu Extraction
 
-Two approaches are being compared on the same hand-labeled menu photos in Iteration 1; one will be chosen before deployment and used for every image.
+Two approaches were candidates. In Iteration 1 the vision LLM was evaluated first on the hand-labeled menu photos and adopted (see [1.5](#15-architectural-decisions--rationale)); OCR + LLM was not evaluated.
 
 | Approach | Pipeline | Candidate services |
 |---|---|---|
 | **A. OCR + LLM** (`ocr_llm`) | OCR returns words with bounding boxes → the backend groups words into lines by position → an LLM classifies each line and structures it | OCR: Naver Clova OCR or Google Cloud Vision; LLM: TBD |
-| **B. Vision LLM** (`vision_llm`) | The image and the same structuring rules are sent directly to a multimodal LLM with a JSON-schema output | TBD |
+| **B. Vision LLM** (`vision_llm`) | The image and the same structuring rules are sent directly to a multimodal LLM with a JSON-schema output | Google Gemini (`gemini-3.5-flash-lite`), adopted |
 
 Both approaches must return the same output format, so the rest of the pipeline does not depend on the choice. Every block on the menu is returned — not only products — with a first classification (`product`, `section_header`, `description`, or `unknown`):
 
@@ -985,7 +992,7 @@ Rules given to the model:
 
 The backend validates the JSON schema, the `lineType` value, string lengths, number ranges, and the price–size pairing. This is a **format** check only; whether a block is really a product is confirmed by the operator. The model, provider, and prompt are recorded on each run (`provider`, `model_name`, `pipeline_version`), so results from different versions can be compared.
 
-TBD (The final extraction approach, model, provider, and prompt after the Iteration 1 comparison.)
+**Adopted in Iteration 1:** vision LLM — Google Gemini `gemini-3.5-flash-lite` with thinking level medium, prompt v1 (`backend/app/extraction/prompt_v1.md`). The evaluation result is summarized in [1.5](#15-architectural-decisions--rationale).
 
 #### Normalization
 
