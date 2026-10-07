@@ -26,6 +26,7 @@
 | Version | Date | Major Changes |
 |---|---|---|
 | 1.0 | 2026-10-04 | Initial document structure. |
+| 1.1 | 2026-10-07 | Filled in Section 1 (architecture, components, data flows, technology stack, decisions) and the endpoint summary in 2.4 based on the Iteration 1 implementation. |
 
 ---
 
@@ -33,23 +34,72 @@
 
 ### 1.1 High-Level Architecture
 
-TBD (A high-level diagram of the Android app, the FastAPI API server, the AI worker, PostgreSQL, object storage, the job queue, external AI services, and the authentication provider, showing the interfaces and data flows between them.)
+BottleMap is a client-server system made of an Android app, a FastAPI backend, and a PostgreSQL database. All AI processing (menu extraction and product matching) runs on the server. The app talks only to the backend API over HTTPS.
+
+```mermaid
+flowchart LR
+    APP["Android app<br/>(Customer / Owner mode)"] -->|HTTPS| CADDY["Caddy<br/>(TLS termination)"]
+    subgraph EC2["AWS EC2 (Seoul region)"]
+        CADDY --> API["FastAPI server<br/>(Uvicorn, systemd)"]
+        API --> BG["Menu import processing<br/>(background task)"]
+    end
+    API --> DB[("PostgreSQL<br/>AWS RDS")]
+    BG --> DB
+    API --> S3[("Menu photos<br/>AWS S3, private")]
+    BG --> S3
+    BG -->|image + prompt| GEM["Gemini API<br/>(menu extraction)"]
+```
+
+- After an upload the app gets a response right away and checks the result by polling.
+- The database has no public access; only the EC2 server can connect to it.
+- Menu photos are kept in a private S3 bucket. The app sees them only through short-lived presigned URLs issued by the server.
 
 ### 1.2 Component Overview
 
-TBD (The responsibility and owner of each major component: the Android app, the backend API, the AI pipeline and worker, and the database.)
+| Component | Responsibility | Owner |
+|---|---|---|
+| Android app | Customer search and result screens; owner menu upload, review, and publish screens; API calls | Hojin Nam |
+| Backend API | Request validation, authentication, menu upload/review/publish, catalog and search APIs | Haeul Yang |
+| Menu import pipeline | Background processing after upload: extraction → matching → draft menu diff | Haeul Yang (extraction and matching modules: Jinwoo Park) |
+| AI modules | Menu extraction (Gemini vision LLM), name normalization, product matching, evaluation set and experiments | Jinwoo Park |
+| Database | Bars, catalog (brands, products, aliases), published menus, upload and extraction records | Haeul Yang (catalog content: Jinwoo Park) |
 
 ### 1.3 Key Data Flows
 
-TBD (Sequence diagrams for the main flows: menu upload and extraction, consolidated review and apply, and customer product search.)
+This section summarizes the three main flows. The full sequence for menu import is in [2.5 Menu Import Pipeline](#25-menu-import-pipeline).
+
+**Menu registration (owner)**
+1. The app picks a bar and uploads a menu photo with `POST /api/bars/{barId}/menu-imports`.
+2. The server stores the photo in S3, creates the import records, and returns `202` right away.
+3. A background task extracts each photo with Gemini, matches each product line against the catalog, builds a diff against the current menu, and sets the import to `ready_for_review`.
+4. The app polls `GET /api/menu-imports/{id}` until it receives the review data.
+
+**Review and publish (owner)**
+5. The owner submits all review decisions at once with `POST /api/menu-imports/{id}/review-and-apply`.
+6. The server re-validates the decisions and updates the catalog and the published menu in one transaction. AI is not called again at this step.
+
+**Whisky search (customer)**
+7. The app sends the search term to `GET /api/search/bars`.
+8. The server normalizes the term and resolves it to catalog products (exact alias → brand → partial match, stopping at the first step that finds a product). It returns the bars whose published menu includes that product, with price and glass/bottle options. Search does not use embeddings or an LLM.
 
 ### 1.4 Technology Stack & External Libraries
 
-TBD (Languages, frameworks, libraries, and external services used by each component, with versions; hosting and infrastructure once decided.)
+| Area | Technologies |
+|---|---|
+| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Retrofit 2.11, OkHttp, Moshi · minSdk 26, targetSdk 36 |
+| Backend | Python 3.12+, FastAPI, SQLAlchemy 2, Alembic, PyJWT, boto3, Pillow, uv (package manager) |
+| Database | PostgreSQL (18 in local development; AWS RDS in deployment) |
+| AI | Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK |
+| Infrastructure | AWS EC2 (Ubuntu 24.04), RDS, S3, Caddy (HTTPS), domain `bottlemap.o-r.kr` |
+| Testing and CI/CD | pytest, pytest-cov, GitHub Actions. Backend tests run on pull requests and on pushes to `main`; when `main` passes, it is deployed to EC2 automatically and the deployment is checked against the commit hash reported by `/health`. |
 
 ### 1.5 Architectural Decisions & Rationale
 
-TBD (Major architectural decisions with the alternatives considered and the rationale, such as client-server over on-device processing, an asynchronous worker with polling, REST over SSE/WebSocket, human review of all AI output, an external authentication provider, and rule-only resolution for customer search.)
+| Decision | Rationale |
+|---|---|
+| Menu imports are processed asynchronously, and the app checks the result by polling. | AI processing takes much longer than a normal HTTP request, so it cannot finish inside the upload request. Progress updates are one-way and infrequent, so polling was chosen over SSE or WebSocket. (See [2.5](#25-menu-import-pipeline).) |
+| Menu extraction uses a vision LLM (Gemini Flash-Lite, thinking level medium). | OCR + LLM parsing was the other candidate. The vision LLM was tested first and reached 0.996 item accuracy on the Iteration 1 evaluation set, above the adoption threshold of 0.85. With minimal thinking it reached only 0.674. (See [2.6](#26-ai-components).) |
+| External services (AI, storage) sit behind adapter interfaces. | Providers can be replaced, and tests can swap in fake implementations. (See [2.2](#22-backend-design).) |
 
 ---
 
@@ -728,7 +778,23 @@ flowchart LR
 
 #### Endpoint Summary & Common Rules
 
-TBD (A table of all endpoints with their purpose and access level, and the common rules: base path, authentication, JSON conventions, IDs, timestamps, and permissions. The API specification is still under revision.)
+Full request and response schemas are in the Swagger UI at `https://bottlemap.o-r.kr/docs`.
+
+| Method | Path | Purpose | Access |
+|---|---|---|---|
+| GET | `/health` | Server status and the deployed commit hash | Public |
+| POST | `/api/auth/temp-login` | Temporary login for the Iteration 1 demo | Public |
+| GET | `/api/me` | Current user | Signed in |
+| GET | `/api/search/bars` | Find bars that serve a whisky | Public |
+| GET | `/api/bars/{barId}/menu` | Published menu of a bar | Public (inactive bars: operator only) |
+| GET | `/api/catalog/brands`, `/api/catalog/products` | Catalog lookup | Operator |
+| GET | `/api/bars` | Bars an operator manages | Operator |
+| GET | `/api/bars/{barId}/menu-imports` | Import history of a bar; resume an unfinished import | Operator |
+| POST | `/api/bars/{barId}/menu-imports` | Upload menu photos | Operator |
+| GET | `/api/menu-imports/{menuImportId}` | Poll processing status; returns review data when ready | Operator |
+| POST | `/api/menu-imports/{menuImportId}/review-and-apply` | Submit the review and publish | Operator |
+
+TBD (Common rules: base path, authentication, JSON conventions, IDs, timestamps, and permissions.)
 
 #### Key Request & Response Examples
 
