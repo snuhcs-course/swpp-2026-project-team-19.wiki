@@ -1400,4 +1400,116 @@ host key 개념은 이해했어. 그럼 DEPLOY_KNOWN_HOSTS에 넣을 값은 어�
 
 ## Hojin (ChatGPT)
 
-[Prompts, verbatim, with date]
+### P10 Android skeleton — clarify branch and temporary entry
+
+**[1] 10-01 20:26**
+
+```
+현재 wireframe에는 두 flow 진입 방법이 없지만 우선 너가 말한대로 selectionscreen을 간단하게 (버튼 2개로 진입 가능하게)만 해줘. 실제로 지금 github 상에 프로젝트에 대한 commit이 없는 것이 맞으니 너의 계획대로 진행하면 되고 이때 우리가 사용할 branch는 새로 만들어야 해.
+android project properties 같은 경우는 아직 생각해보지 않아서 우선 proposal과 requirements & spec 문서를 읽고 임의로 설정해서 진행해도 될것 같아
+```
+
+### P10 Android skeleton — local setup context
+
+**[2] 10-01 21:23**
+
+```
+일단 지금까지 진행한 것을 github에서 확인했어. 우선 지금부터 내가 어떻게 해야 하는지 처음부터 차근차근 알려줘. github repo clone은 했으니 android studio에서 이 폴더(BottleMap)를 열고 그 다음부터 끝까지 자세하게 설명해줘. 참고로 지금 BottleMap 폴더는 ~.wiki 폴더만 있고 pull하지 않아서 아직 너가 commit 한 사항은 없어. 나는 windows 환경에서 앞으로 작업할거야
+```
+
+### P10 Android skeleton — narrowly scoped toolchain change
+
+**[3] 10-01 22:51**
+
+`````
+그다음 지금 branch:
+```
+feature/p10-android-skeleton
+```
+
+에서 별도의 작은 commit으로 toolchain만 바꾼다.
+
+예상 변경 파일은 정확히 이 정도다.
+```
+gradle/libs.versions.toml
+gradle/wrapper/gradle-wrapper.properties
+build.gradle.kts
+app/build.gradle.kts
+```
+
+Screen이나 Navigation Kotlin file은 건드리지 않는다.
+
+변경 후에는:
+```
+.\gradlew.bat --version
+.\gradlew.bat clean assembleDebug
+```
+
+를 실행한다.
+
+그 다음 네가 이미 했던 smoke test를 다시 한 번만 반복한다.
+```
+ModeSelection
+ ├ Customer → Search → Results → Back
+ └ Owner → Upload → Review → Back
+```
+
+그리고 configuration change 한 번.
+
+전부 통과하면:
+```
+git status
+git diff
+```
+
+로 의도하지 않은 파일이 없는지 확인한 뒤 commit한다.
+
+예를 들면:
+```
+git add gradle/libs.versions.toml
+git add gradle/wrapper/gradle-wrapper.properties
+git add build.gradle.kts
+git add app/build.gradle.kts
+
+git commit -m "chore(android): align toolchain baseline"
+git push origin feature/p10-android-skeleton
+```
+
+그 이후에야 **`feature/p10-android-skeleton → main` PR**을 만들면 된다.
+
+이 과정을 차근차근 자세하게 설명해주고 최종적으로 전체 properties를 md 파일로 작성해줘
+`````
+
+### P22 Customer UI — backend dependency and repository layout
+
+**[4] 10-05 23:37**
+
+```
+만약 p18 completed 이후에 작업하는 것이 나을 것 같다면 일단 대기하고 그렇지 않으면 너의 계획대로 진행해줘.
+추가적으로 github code를 보았을 때 backend에 해당하는 코드는 root에 backend 폴더에 정리한 것처럼 frontend 혹은 android 같은 폴더들을 만들어서 정리도 이번에 해줘.
+```
+
+### P25 integration — local PostgreSQL setup
+
+**[5] 10-06 19:17**
+
+```
+postgreSQL 설정을 위해 내 로컬 DB를 어떻게 확인해? 그리고 uv가 없어
+```
+
+### P25 integration — environment clarification
+
+**[6] 10-06 19:19**
+
+```
+윈도우 기준으로 설명해줘. psql 자체가 없어
+```
+
+### P25 integration — PostgreSQL authentication failure
+
+**[7] 10-06 20:25**
+
+```
+PostgreSQL 관리자 계정으로 접속 이것 모두 성공적으로 완료했고 `backend/.env`를 정확히 동일하게 맞추기  이것도 완료했는데 psql -U bottlemap -h localhost -p 5432 -d bottlemap 이거를 했을 때 똑같은 비밀번호를 입력했는데도 psql: error: connection to server at "localhost" (::1), port 5432 failed: 치명적오류:  사용자 "bottlemap"의 password 인증을 실패했습니다 이렇게 나와
+```
+
