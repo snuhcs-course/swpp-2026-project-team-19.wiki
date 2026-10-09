@@ -4,7 +4,8 @@ Back to [[AI Collaboration Report – Iteration 1]]
 Prompts are quoted exactly as sent, in the language they were sent (mostly Korean). Nothing was cleaned up or reworded.
 
 - **Jinwoo:** every message typed into Claude Code for BottleMap, taken from the local session logs on 2026-10-09. Sessions on other projects were left out. The long work orders were drafted in a Claude chat and edited before sending; that planning chat is not copied here.
-- **Haeul, Hojin:** ChatGPT prompts, added by each member below.
+- **Haeul (Codex), Hojin (ChatGPT):** added by each member below.
+- The report cites entries as J = Jinwoo, Y = Haeul, H = Hojin plus the number, e.g. J16, Y113, H3.
 - Following the TA Q&A, prompts that were already deleted were not recovered. From Iteration 2 we log prompts when we send them.
 
 ---
@@ -625,7 +626,7 @@ PR 올리면 링크랑 PR 번호 알려줘. 머지는 하지 마.
 
 ---
 
-## Haeul (ChatGPT)
+## Haeul (Codex, GPT-6 Sol)
 
 ### P12 catalog DB, seed data, and normalization — session `a0b3ed8c`
 
