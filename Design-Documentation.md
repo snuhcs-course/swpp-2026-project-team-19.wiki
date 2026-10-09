@@ -29,6 +29,7 @@
 | 1.1 | 2026-10-07 | Filled in Section 1 (architecture, components, data flows, technology stack, decisions) and the endpoint summary in 2.4 based on the Iteration 1 implementation. |
 | 1.2 | 2026-10-07 | Marked the Iteration 1 implementation status in 2.2, 2.3, 2.5, and 2.6, and recorded the adopted extraction approach. |
 | 1.3 | 2026-10-09 | Revised Section 1 against the deployed system: architecture diagram, component scope, technology stack, and three more architectural decisions. |
+| 1.4 | 2026-10-09 | Revised Section 2 against the implementation: wrote the Android app design (2.1), updated the backend structure, class diagrams, and request handling (2.2), corrected the data model rules (2.3), filled the API common rules, examples, and errors (2.4), rewrote the menu import pipeline for in-process background processing (2.5), documented the prompt v1 extraction format and Iteration 1 matching behavior (2.6), and filled the implementation-level decisions (2.7). |
 
 ---
 
@@ -104,211 +105,327 @@ This section summarizes the three main flows. The full sequence for menu import 
 
 ### 2.1 Android App Design
 
-TBD (The app currently has only screen and navigation skeletons. This section will describe the app's layered structure (UI screens, state holders, data/network layer), the navigation graph for the customer and operator flows, and a frontend class diagram once the architecture is agreed on and implemented.)
-
-### 2.2 Backend Design
-
-The backend is a Python 3.12 **FastAPI** service backed by PostgreSQL through SQLAlchemy 2. It runs as two kinds of processes that share the same code base and database:
-
-- **API server** (Uvicorn): handles HTTP requests from the Android app, validates input, reads and writes the database, and enqueues AI jobs.
-- **AI worker** (planned): takes extraction jobs from a queue, calls external AI services, and stores the results. Slow and failure-prone AI calls are kept out of the HTTP request path (see [2.5 Menu Import Pipeline](#25-menu-import-pipeline)).
-
-> **Iteration 1:** There is no separate worker yet. Menu imports are processed by a FastAPI background task inside the API server process.
+The app is a single-activity Kotlin app built with **Jetpack Compose** and Material 3. It has two modes chosen on the first screen: **Customer** (search for a whisky and see which bars sell it) and **Owner** (upload a menu photo, check the extraction, and publish it). It follows the MVVM pattern: screens render state, ViewModels hold it, and repositories talk to the backend.
 
 #### Layered Structure
 
 ```mermaid
 flowchart TB
-    subgraph API["API layer — app/api"]
+    subgraph UI["UI layer — ui/"]
+        SC["Compose screens<br/>(mode, customer, owner)"]
+        VM["ViewModels<br/>(StateFlow of UI state)"]
+    end
+    subgraph DATA["Data layer — data/"]
+        REP["CustomerRepository<br/>OwnerRepository"]
+        IMG["ImageUploadPreparer"]
+    end
+    subgraph NET["Network layer — network/"]
+        API["BottleMapApi<br/>(Retrofit)"]
+        CL["ApiClient<br/>(OkHttp, Moshi, error mapping)"]
+    end
+    SC --> VM --> REP
+    VM --> IMG
+    REP --> API --> CL --> BE["Backend API"]
+```
+
+| Layer | Responsibility | Main classes |
+|---|---|---|
+| UI | Screens and navigation. Each screen observes one UI state and sends user actions to its ViewModel. UI states are sealed types such as `Loading`, `Ready`, `Empty`, and `Error`. | `SearchScreen`, `SearchResultsScreen`, `MenuUploadScreen`, `ExtractionReviewScreen`, and their ViewModels |
+| Data | Calls the API for one mode and hides authentication and paging from the ViewModels. Prepares photos before upload. | `CustomerRepository`, `OwnerRepository`, `ImageUploadPreparer` |
+| Network | Retrofit interface for the endpoints, JSON models, and conversion of the backend's common error format into `BottleMapApiException`. | `BottleMapApi`, `ApiClient`, `ApiModels` |
+
+Repositories are shared single instances (`Repositories`); there is no dependency injection framework in Iteration 1.
+
+#### Navigation
+
+```mermaid
+flowchart LR
+    MODE["Mode selection"] --> CS["customer/search"]
+    CS -->|query| CR["customer/search-results"]
+    MODE --> OU["owner/menu-upload"]
+    OU -->|menuImportId| OR["owner/extraction-review"]
+```
+
+Customer and owner screens are grouped into two nested navigation graphs under one `NavHost`.
+
+#### Key Behaviors
+
+**Owner flow**
+1. `MenuUploadViewModel` loads the operator's bars with `GET /api/bars`. If a bar has an unfinished import (`activeMenuImport`), the owner can continue it instead of uploading again.
+2. The owner picks one photo. `ImageUploadPreparer` checks its type and size. When needed, it corrects the orientation and re-encodes the photo (at most 2400 px and 10 MB) so the upload stays within the backend limits.
+3. The upload sends an `Idempotency-Key`. A retry of the same selection reuses the key, so a repeated tap or a lost response does not create a second import.
+4. The ViewModel polls `GET /api/menu-imports/{id}` at the interval the server suggests (`pollAfterMs`). At `ready_for_review` it opens the review screen; at `failed` it shows the error so the owner can upload again.
+5. `ExtractionReviewViewModel` shows the extracted lines and proposed menu changes. In Iteration 1, publishing submits the AI proposal as is: proposed products are accepted, new products are created from the proposed draft, and every change is applied. Editing individual lines is not implemented yet.
+
+`OwnerRepository` gets a temporary operator token with `POST /api/auth/temp-login` on the first request. When a request fails with `UNAUTHENTICATED`, it gets a new token and retries once.
+
+**Customer flow**
+1. `SearchScreen` takes a whisky name and opens the results screen with the query.
+2. `SearchResultsViewModel` calls `GET /api/search/bars` (public, no token) and maps the response to one of three states: results, empty, or error. Empty results tell apart an unknown name (no matched product) from a known whisky that no bar sells now.
+
+#### Configuration & Errors
+
+- The backend address is a build setting (`-PBOTTLEMAP_API_BASE_URL=...`), not a constant in the source. Debug builds default to the emulator's host address, and release builds default to an invalid placeholder so a production address is never hard-coded by accident.
+- `ApiClient` turns HTTP errors into `BottleMapApiException` with the backend's error code and message, and connection failures into `NETWORK_ERROR`. Screens show these messages, and the search results and review screens offer a retry.
+
+### 2.2 Backend Design
+
+The backend is a Python 3.12+ **FastAPI** service backed by PostgreSQL through SQLAlchemy 2. It runs as a single Uvicorn process that handles HTTP requests from the Android app: it validates input, reads and writes the database, and stores menu photos.
+
+Menu import processing (extraction, matching, and the draft menu diff) is slow and calls an external AI service, so it is kept out of the HTTP request path. The upload request schedules it as a FastAPI background task in the same process and returns right away (see [2.5 Menu Import Pipeline](#25-menu-import-pipeline)). Processing is one function that the API only schedules, so it can later move to a separate worker or a job queue without changing the pipeline.
+
+#### Layered Structure
+
+```mermaid
+flowchart TB
+    subgraph API["API layer — app/api, app/schemas"]
         R["Routers<br/>(FastAPI APIRouter)"]
-        S["Request/response schemas<br/>(Pydantic)"]
-        D["Dependencies<br/>(auth, DB session)"]
+        S["Request/response schemas<br/>(Pydantic, camelCase)"]
+        D["Dependencies<br/>(auth, DB session, adapter selection)"]
     end
-    subgraph SVC["Service layer — planned"]
-        BS["Bar / Catalog / Search services"]
-        MI["Menu import & review services"]
-        ER["Entity resolution + normalization"]
+    subgraph SVC["Service layer — app/services"]
+        MI["Menu import<br/>(upload, processing, draft diff)"]
+        RV["Review & publish<br/>(validation, catalog entries, apply)"]
+        BS["Bars, menus & search"]
     end
-    subgraph DATA["Data layer — app/db, app/models"]
+    subgraph DOM["Matching & extraction — app/matching, app/extraction"]
+        MT["Normalization +<br/>product resolution"]
+        EX["Gemini extraction<br/>(prompt, schema, validation)"]
+    end
+    subgraph DATA["Data layer — app/models, app/db"]
         M["SQLAlchemy ORM models"]
         SE["Engine / session"]
     end
-    subgraph ADP["Adapters — planned"]
-        OS["Object storage client"]
-        Q["Job queue client"]
-        AIC["AI clients<br/>(extraction, embedding, LLM)"]
+    subgraph ADP["Adapters — app/adapters"]
+        ME["MenuExtractor<br/>(mock / Gemini)"]
+        IS["ImageStorage<br/>(local / S3)"]
     end
-    W["AI worker — planned"]
 
     R --> S
     R --> D
-    R --> BS
     R --> MI
-    MI --> ER
-    BS --> M
+    R --> RV
+    R --> BS
+    MI --> MT
+    MI --> ME
+    MI --> IS
+    RV --> M
     MI --> M
-    ER --> M
+    BS --> M
+    ME --> EX --> GEM["Gemini API"]
+    IS --> S3[("S3")]
     M --> SE --> PG[("PostgreSQL")]
-    MI --> OS
-    MI --> Q
-    Q --> W
-    W --> AIC
-    W --> ER
-    W --> M
 ```
 
 | Layer | Responsibility | Rule |
 |---|---|---|
-| API | HTTP routing, request/response validation, authentication and authorization | Contains no business rules; converts between camelCase JSON and internal objects. |
-| Service | Business logic: menu import, review and apply, entity resolution, search | Owns transaction boundaries. Does not depend on FastAPI types, so the worker can reuse it. |
+| API | HTTP routing, request/response validation, authentication and authorization, choosing adapters by configuration | Contains no business rules: a route parses the request, calls a service, and returns a schema. Converts between camelCase JSON and internal objects. |
+| Service | Business logic: menu upload and processing, draft diff, review validation, publishing, search, bar administration | Owns transaction boundaries. Takes plain arguments (session, storage, extractor) and raises `ApiError` instead of reading HTTP objects; only `start_processing` uses FastAPI, to schedule the background task. |
+| Matching & extraction | Name normalization, product resolution against the catalog, and the Gemini extraction module | No database writes. Matching reads the catalog through a small `CatalogLookup` interface (database or in-memory), so the same code runs in the API, scripts, and evaluations. |
 | Data | ORM models and database sessions | Mirrors the logical schema in [2.3 Data Model](#23-data-model); schema changes go through Alembic. |
-| Adapters | Object storage, job queue, and external AI APIs | Hidden behind small interfaces so providers can be replaced and mocked in tests. |
+| Adapters | External providers: photo storage and AI extraction | Hidden behind `MenuExtractor` and `ImageStorage` so providers can be replaced and faked in tests. |
 
 #### Package Layout
 
-Implemented modules are as of the current skeleton; planned modules are tentative and may be renamed.
-
 ```text
 backend/
-├── alembic/                  # Migrations (implemented: users table)
-└── app/
-    ├── main.py               # FastAPI app; mounts api_router
-    ├── api/
-    │   ├── router.py         # Collects all route modules
-    │   └── routes/
-    │       ├── health.py     # GET /health
-    │       ├── auth.py       # POST /api/auth/temp-login (local development only)
-    │       ├── users.py      # GET /api/me
-    │       ├── bars.py           (planned) bar management and public bar menu
-    │       ├── menu_imports.py   (planned) upload, status, review-and-apply
-    │       ├── catalog.py        (planned) brand/product search for reviewers
-    │       └── search.py         (planned) customer product search
-    ├── core/
-    │   ├── config.py         # Database URL from environment variables
-    │   ├── security.py       # get_current_user, require_operator
-    │   └── tokens.py         # JWT issuer, audience, algorithm, lifetime
-    ├── db/
-    │   ├── base.py           # SQLAlchemy DeclarativeBase
-    │   └── session.py        # Lazily created engine
-    ├── models/
-    │   └── user.py           # User, UserType
-    ├── services/                 (planned) business logic per domain
-    ├── matching/                 (planned) normalization and entity resolution
-    ├── adapters/                 (planned) storage, queue, AI clients
-    └── worker/                   (planned) AI job consumer
+├── alembic/                  # Migrations: users, bars and catalog, menu imports, menu boards
+├── app/
+│   ├── main.py               # FastAPI app; checks extractor and storage settings at start-up
+│   ├── api/
+│   │   ├── router.py         # Collects all route modules
+│   │   ├── deps.py           # Picks the extractor and image storage from settings
+│   │   └── routes/
+│   │       ├── health.py         # GET /health (status and running commit)
+│   │       ├── auth.py           # POST /api/auth/temp-login (temporary token login)
+│   │       ├── users.py          # GET /api/me
+│   │       ├── bars.py           # Operator bar list, upload history; public bar menu
+│   │       ├── menu_imports.py   # Upload, status and review data, review-and-apply
+│   │       ├── catalog.py        # Brand/product search for reviewers
+│   │       ├── search.py         # Customer search
+│   │       └── media.py          # Photo files for local development storage
+│   ├── schemas/              # Pydantic request/response models (camelCase)
+│   ├── core/
+│   │   ├── config.py         # Database URL and SSL mode from environment variables
+│   │   ├── errors.py         # Common error format and handlers
+│   │   ├── security.py       # get_current_user, require_operator
+│   │   ├── tokens.py         # JWT issuer, audience, algorithm, lifetime
+│   │   ├── normalize.py      # Name normalization shared by matching and search
+│   │   ├── pagination.py     # Cursor encoding for list APIs
+│   │   └── version.py        # Running commit reported by /health
+│   ├── db/                   # DeclarativeBase, engine and sessions
+│   ├── models/               # ORM models: user, bar, catalog, menu, menu_import
+│   ├── services/             # Business logic: upload, processing, draft diff, review, publish, search, bars
+│   ├── matching/             # Product resolution against the catalog (database or in-memory)
+│   ├── extraction/           # Gemini extraction: prompt, output schema, validation
+│   └── adapters/             # MenuExtractor (mock, Gemini) and ImageStorage (local, S3)
+├── scripts/                  # Seeding, alias maintenance, and demo reset
+├── tests/                    # pytest suite (PostgreSQL test database)
+└── deploy/                   # systemd service, Caddyfile, deploy.sh, production env template
 ```
 
 #### Class Diagram
 
-The diagram shows the implemented classes and the main planned components. Planned classes are marked `<<planned>>`; their names and methods are a roadmap for task division, not a fixed interface.
+Service logic is written as Python modules of functions, and the database tables are covered by the ER diagram in [2.3 Data Model](#23-data-model). The two diagrams below therefore show the classes that matter outside the database: the interfaces that keep external providers replaceable, and the data structures passed between extraction, matching, and review.
+
+**Interfaces and implementations.** A setting picks the implementation (`MENU_EXTRACTOR`, `IMAGE_STORAGE`); `CatalogLookup` is chosen by the caller (`DbCatalog` in the API, `InMemoryCatalog` in scripts and evaluation).
 
 ```mermaid
 classDiagram
-    class User {
-        <<implemented>>
-        +UUID id
-        +str auth_subject
-        +str email
-        +str display_name
-        +UserType user_type
-        +datetime created_at
-        +datetime updated_at
-    }
-    class UserType {
-        <<enumeration>>
-        CUSTOMER
-        OPERATOR
-    }
-    class Security {
-        <<implemented module>>
-        +get_current_user(credentials) dict
-        +require_operator(claims) dict
-    }
-    class MenuImportService {
-        <<planned>>
-        +create_import(bar_id, mode, images, idempotency_key)
-        +get_status_or_review(import_id)
-        +review_and_apply(import_id, decisions)
-    }
-    class ExtractionWorker {
-        <<planned>>
-        +handle(extraction_run_id)
-    }
+    direction LR
     class MenuExtractor {
         <<interface>>
-        +extract(image) ExtractionResult
+        +approach
+        +provider
+        +model_name
+        +pipeline_version
+        +extract(image, content_type, filename) ExtractionResult
     }
-    class OcrLlmExtractor {
-        <<planned>>
+    class MockMenuExtractor {
+        fixed results by file name
     }
-    class VisionLlmExtractor {
-        <<planned>>
+    class GeminiMenuExtractor {
+        +settings: ExtractionSettings
     }
-    class EntityResolver {
-        <<planned>>
-        +resolve(extracted_item) list~Candidate~
-    }
-    class Normalizer {
-        <<planned>>
-        +normalize(text) str
-    }
-    class CandidateReranker {
+    class ImageStorage {
         <<interface>>
-        +rerank(item, candidates) RerankResult
-    }
-    class DiffBuilder {
-        <<planned>>
-        +build(import, current_board) list~MenuChange~
-    }
-    class SearchService {
-        <<planned>>
-        +search_bars(query, location, limit)
-    }
-    class ObjectStorage {
-        <<interface>>
-        +put(key, bytes)
+        +save(key, data, content_type)
+        +read(key) bytes
         +delete(key)
-        +signed_url(key)
+        +url(key) tuple
     }
-    class JobQueue {
+    class LocalImageStorage {
+        +root: Path
+    }
+    class S3ImageStorage {
+        +bucket: str
+        +url_ttl: timedelta
+    }
+    class CatalogLookup {
         <<interface>>
-        +enqueue(extraction_run_id)
+        +find_product_ids_by_alias(normalized_alias) list~UUID~
+        +get_product(product_id) ProductInfo
+        +get_normalized_aliases(product_id) list~str~
     }
-
-    User --> UserType
-    MenuImportService --> ObjectStorage
-    MenuImportService --> JobQueue
-    MenuImportService --> DiffBuilder
-    MenuImportService --> EntityResolver : re-validates on apply
-    ExtractionWorker --> MenuExtractor
-    ExtractionWorker --> EntityResolver
-    ExtractionWorker --> DiffBuilder
-    MenuExtractor <|.. OcrLlmExtractor
-    MenuExtractor <|.. VisionLlmExtractor
-    EntityResolver --> Normalizer
-    EntityResolver --> CandidateReranker
-    SearchService --> Normalizer
+    class DbCatalog {
+        -session: Session
+    }
+    class InMemoryCatalog {
+        +from_seed(path)$ InMemoryCatalog
+    }
+    MenuExtractor <|.. MockMenuExtractor
+    MenuExtractor <|.. GeminiMenuExtractor
+    ImageStorage <|.. LocalImageStorage
+    ImageStorage <|.. S3ImageStorage
+    CatalogLookup <|.. DbCatalog
+    CatalogLookup <|.. InMemoryCatalog
 ```
 
-TBD (Replace the planned classes with the implemented ones as the service, adapter, and worker modules are built.)
+**Key data structures.** An extractor returns an `ExtractionResult`, stored as `extracted_items` and `extracted_options`. Each product line is converted to an `ExtractedProduct` and resolved against the catalog; the `ResolutionResult` and its candidates are stored as `resolution_candidates`. The owner's review comes back as one `ReviewAndApplyRequest` with exactly one decision per extracted line and per proposed menu change.
+
+```mermaid
+classDiagram
+    direction LR
+    class ExtractionResult {
+        +items: list~ExtractedItemData~
+        +raw_output: dict
+    }
+    class ExtractedItemData {
+        +item_order: int
+        +raw_text: str
+        +line_type: LineType
+        +product_name: str
+        +brand_text: str
+        +age_years: int
+        +edition_name: str
+        +abv: Decimal
+        +confidence: Decimal
+    }
+    class ExtractedOptionData {
+        +option_label: str
+        +pour_ml: int
+        +price_krw: int
+    }
+    class ExtractedProduct {
+        +product_name: str
+        +brand_name: str
+        +age_years: int
+        +edition_name: str
+        +abv: Decimal
+    }
+    class ResolutionResult {
+        +status: exact_match / ambiguous / unmatched
+        +proposed_product_id: UUID
+    }
+    class Candidate {
+        +product_id: UUID
+        +rank: int
+        +score: float
+        +method: alias / embedding / llm
+        +evidence: dict
+    }
+    class ReviewAndApplyRequest {
+        +reviewVersion: int
+    }
+    class ItemDecision {
+        <<union by action>>
+        +extractedItemId: UUID
+        +finalLineType
+    }
+    class SelectExistingProduct {
+        +productId: UUID
+        +aliasesToAdd
+    }
+    class CreateProduct {
+        +brand: existing or new
+        +product: NewProduct
+        +aliases
+    }
+    class ConfirmNonProduct
+    class Reject
+    class OptionDecision {
+        +extractedOptionId: UUID
+        +correctedOptionLabel
+        +correctedPriceKrw
+        +correctedPourMl
+    }
+    class ChangeDecision {
+        +changeId: UUID
+        +decision: apply / ignore
+    }
+
+    ExtractionResult *-- ExtractedItemData : items
+    ExtractedItemData *-- ExtractedOptionData : options
+    ExtractedItemData ..> ExtractedProduct : product fields
+    ExtractedProduct ..> ResolutionResult : resolve_product
+    ResolutionResult *-- Candidate : candidates
+    ReviewAndApplyRequest *-- ItemDecision : one per extracted line
+    ReviewAndApplyRequest *-- ChangeDecision : one per proposed change
+    ItemDecision <|-- SelectExistingProduct
+    ItemDecision <|-- CreateProduct
+    ItemDecision <|-- ConfirmNonProduct
+    ItemDecision <|-- Reject
+    SelectExistingProduct *-- OptionDecision : corrections
+    CreateProduct *-- OptionDecision : corrections
+```
 
 #### Request Handling
 
-- **Authentication and authorization** are FastAPI dependencies. `get_current_user` verifies the Bearer JWT (signature, issuer, audience, expiry, required claims) and returns its claims; `require_operator` additionally rejects non-operators with `403`. Public endpoints (customer search, public bar menu) use neither. The current verifier accepts only the local development token; it will be replaced by Supabase JWT verification without changing route code (see [2.7](#27-implementation-level-decisions)).
-- **Database access** will use a per-request session dependency. The engine is created lazily, so the server and `GET /health` start without a database connection.
-- **Configuration** is read from environment variables (`POSTGRES_*`, `TEMP_AUTH_*`); secrets are never committed. Local values live in an ignored `backend/.env`.
-
-TBD (The per-request database session dependency, the common error response format once the API specification is finalized, and token verification after the authentication provider is connected.)
+- **Authentication and authorization** are FastAPI dependencies in `core/security.py`. `get_current_user` verifies the Bearer JWT (signature, issuer, audience, expiry, required claims) and returns its claims; `require_operator` additionally rejects non-operators with `403`. `get_optional_user` serves public routes: without a token the caller is anonymous, and a token that is sent must be valid. Customer search needs no token; the public bar menu uses the optional user so that operators can also see inactive bars. The current verifier accepts only the temporary login token; it will be replaced by the authentication provider's JWT verification without changing route code (see [2.7](#27-implementation-level-decisions)).
+- **Database access** uses one session per request (`get_session`). Background processing opens its own sessions through a session factory, and review submission uses a separate `SERIALIZABLE` session factory. The engine is created lazily, so the server and `GET /health` start without a database connection.
+- **Adapters** are chosen in `api/deps.py` from settings (`MENU_EXTRACTOR`, `IMAGE_STORAGE`) and checked when the server starts, so a missing setting stops the server instead of failing the first upload. Tests replace these dependencies with fakes.
+- **Errors** use one format: `{"error": {"code", "message", "details", "fieldErrors"}}`. Services raise `ApiError` with a status and a code such as `BAR_NOT_FOUND`. Request validation errors become `422 VALIDATION_FAILED` with one `fieldErrors` entry per field (for example `itemDecisions[0].optionDecisions[1].correctedPriceKrw`), and `401`/`403`/`404` from authentication or routing become `UNAUTHENTICATED`, `FORBIDDEN`, and `NOT_FOUND`.
+- **Configuration** is read from environment variables (`POSTGRES_*`, `IMAGE_STORAGE` and `S3_*`, `MENU_EXTRACTOR` and the Gemini settings, `TEMP_AUTH_*`); secrets are never committed. Local values live in an ignored `backend/.env`; on the server the same file is loaded by systemd.
 
 ### 2.3 Data Model
 
-BottleMap stores all service data in a single **PostgreSQL** database (PostgreSQL 18 in local development; the RDS version for deployment is TBD). The logical schema is maintained as a DBML file, which is the source of truth; database changes are applied through Alembic migrations derived from it. Alembic migrations currently create the users, bar and catalog, menu board, and menu import tables.
+BottleMap stores all service data in a single **PostgreSQL 18** database (local development, CI, and AWS RDS). The schema is defined by the SQLAlchemy models in `app/models` and applied through Alembic migrations, which create the users, bar and catalog, menu board, and menu import tables.
 
 General conventions:
 
 - Primary keys are `uuid`. In the current implementation, IDs are generated by the application (`uuid4`).
 - Timestamps are `timestamptz` and stored in UTC.
-- Enumerated values use native PostgreSQL `ENUM` types, as in the existing `users` migration.
+- Enumerated values use native PostgreSQL `ENUM` types.
 - Prices are stored as integer KRW (`price_krw`), and pour sizes as integer milliliters (`pour_ml`).
 - Rows that carry history (bars, products, imports, images, AI results) are deactivated or retained rather than physically deleted.
 
@@ -321,7 +438,7 @@ The schema is divided into four table groups:
 | Published Menus | `bar_menu_items`, `menu_boards`, `menu_board_entries`, `menu_entry_options` | The menu each bar currently shows to customers |
 | AI Menu Import | `menu_imports`, `menu_images`, `extraction_runs`, `extracted_items`, `extracted_options`, `resolution_candidates`, `menu_import_changes` | A menu-photo upload, its AI extraction and matching results, and the operator's review |
 
-TBD (Evaluation data tables used to measure AI quality will be added after they are reviewed.)
+Evaluation data for AI quality (hand-labeled menu photos and their expected items) is kept as files in the repository.
 
 #### ER Diagram
 
@@ -598,7 +715,7 @@ erDiagram
 
 | Table | Role | Key design points |
 |---|---|---|
-| `users` | A logged-in account | Authentication is delegated to an external provider; `auth_subject` stores the provider's user ID, and no password is stored. `user_type` is `customer` or `operator`. Customers can search anonymously, so anonymous users have no row. |
+| `users` | A logged-in account | Authentication is delegated to an external provider; `auth_subject` stores the provider's user ID, and no password is stored. `user_type` is `customer` or `operator`. Customers can search anonymously, so anonymous users have no row. In Iteration 1 the temporary login issues tokens without creating `users` rows. |
 | `bars` | A registered bar | `latitude`/`longitude` are used to compute distance in customer search. Bars are never physically deleted; `status = inactive` hides them while keeping their import history. |
 
 **Product Catalog**
@@ -625,10 +742,10 @@ erDiagram
 |---|---|---|
 | `menu_imports` | One upload submitted by an operator | Holds the mode (`full_replace` or `partial_update`), the processing `status`, and `review_version` for optimistic locking. `idempotency_key` and `request_fingerprint` prevent duplicate imports when a mobile request is retried. |
 | `menu_images` | One photo in an upload | Stores an object-storage key, not image bytes. Original images are retained for evaluation and reprocessing. |
-| `extraction_runs` | The AI extraction of one image | Exactly one run per image; a failed attempt is retried on the same row. `raw_output` keeps the full model response. |
+| `extraction_runs` | The AI extraction of one image | Exactly one run per image. Retries happen inside one extraction call (up to `EXTRACTION_MAX_ATTEMPTS`, 6 by default); a run that still fails stays `failed`, and so does its import. `raw_output` keeps the full model response. |
 | `extracted_items` | One block recognized on the menu | Stores products **and** non-product blocks (section headers, descriptions, unknown). `extracted_line_type` and `initial_resolution_status` preserve the system's first decision and are never overwritten; the reviewer's decision is stored separately (`corrected_line_type`, `selected_product_id`, `review_status`). |
 | `extracted_options` | One price/size option of an extracted item | Extracted values and the reviewer's corrections are stored side by side. |
-| `resolution_candidates` | A candidate product for an extracted item | At most one row per product per item. Signals from alias, attribute, string, embedding, and LLM matching are merged into `evidence`; `method` records which one decided the rank. |
+| `resolution_candidates` | A candidate product for an extracted item | At most one row per product per item. In Iteration 1 candidates come from exact alias matches checked against age and edition, and `method` is `alias`; string, embedding, and LLM signals are planned to be merged into `evidence` later. |
 | `menu_import_changes` | One proposed add/update/remove against the current menu | Only the latest draft is kept. Regenerating the draft replaces all rows and increments `menu_imports.review_version`. |
 
 **Enum types**
@@ -687,23 +804,20 @@ erDiagram
 | `extracted_options` | `(extracted_item_id, option_order)` | Stable option order |
 | `resolution_candidates` | `(extracted_item_id, product_id)`, `(extracted_item_id, candidate_rank)` | Each product appears once per item, with a unique rank |
 
-**Rules enforced in the database (planned DDL)**
+**Rules enforced in the database**
 
-- **One unfinished import per bar:** a partial unique index on `menu_imports(bar_id)` where `status IN ('uploaded', 'processing', 'ready_for_review')`. The backend also locks the bar row when creating an import.
-- **Value ranges (`CHECK`):** `latitude` between -90 and 90, `longitude` between -180 and 180; `price_krw > 0`; `pour_ml` and `age_years` are positive when not null; confidence and score values are between 0 and 1.
-- **No redundant correction:** `corrected_line_type` is null or different from `extracted_line_type`.
-- **Time ordering:** `completed_at` is not earlier than `created_at`.
-- **Delete policy:** foreign keys to core history tables use `RESTRICT` or soft deletion so history is not lost.
+- The unique constraints above, `NOT NULL` columns, native enum types, and foreign keys.
+- **Delete policy:** foreign keys have no cascade (PostgreSQL's default `NO ACTION`), so a row that history still refers to cannot be deleted.
 
 **Rules enforced by the backend**
 
+- **One unfinished import per bar:** creating an import locks the bar row and rejects the upload with `409 ACTIVE_IMPORT_EXISTS` while another import is `uploaded`, `processing`, or `ready_for_review`.
+- **Value ranges** (`price_krw > 0`, positive `pour_ml` and `age_years`, confidence and score between 0 and 1) are checked by the API schemas and the extraction adapter. Bar coordinates come only from the seed files.
 - Every visible `menu_board_entries` row has at least one `menu_entry_options` row.
 - A `bar_menu_item` on a board belongs to the same bar as the board.
-- `normalized_alias` is always produced by the single backend normalization function. When the rule changes, all alias rows are regenerated in one migration before the new backend is activated.
+- `normalized_alias` is always produced by the single backend normalization function. When the rule changes, `scripts/renormalize_aliases.py` recomputes every alias row before the new backend is used.
 - `initial_resolution_status` is set only for items first classified as `product`, and is never changed by review.
 - Applying a review (catalog creation, extracted-result confirmation, diff recalculation, and menu update) runs in one `SERIALIZABLE` transaction, so customers never see a half-updated menu. Details are in [2.7 Implementation-Level Decisions](#27-implementation-level-decisions).
-
-TBD (Update with the actual indexes and constraints once the DDL is written as Alembic migrations.)
 
 #### Data Flow Example
 
@@ -739,6 +853,8 @@ flowchart LR
 | `extracted_items` | `item-007`: `raw_text = 딘스톤 12년 15ml 8.0 / 30ml 15.0`, `extracted_line_type = product`, `extracted_product_name = 딘스톤 12년`, `extracted_brand_name = 딘스톤`, `extracted_age_years = 12`, `review_status = pending` |
 | `extracted_options` | `option-001`: 15 ml, ₩8,000 · `option-002`: 30 ml, ₩15,000 (both under `item-007`) |
 
+The rows are shown in the full common item format, as the mock extractor returns it. With Gemini and prompt v1, `raw_text` is the name only, options carry the glass/bottle label, and the section header, brand, and age are not produced (see [2.6](#26-ai-components)).
+
 **4. Matching** — `딘스톤 12년` is normalized to `딘스톤12`, which exactly matches one alias of Deanston 12 with no attribute conflict.
 
 | Table | Row |
@@ -771,7 +887,7 @@ flowchart LR
 1. The query is normalized to `deanston12` and matches the alias of Deanston 12 in `product_aliases`.
 2. `bar_menu_items` gives every bar that has served Deanston 12.
 3. Only items linked to an active bar's current `menu_board_entries` are kept.
-4. The result shows Gwanak Whisky Bar with both options from `menu_entry_options`, the distance computed from `bars.latitude`/`longitude`, and `menu_boards.published_at` as the menu update date.
+4. The result shows Gwanak Whisky Bar with both options from `menu_entry_options`, the distance computed from `bars.latitude`/`longitude` when the app sends its location, and `menu_boards.published_at` as the menu update date.
 
 ### 2.4 API Specification
 
@@ -793,19 +909,137 @@ Full request and response schemas are in the Swagger UI at `https://bottlemap.o-
 | GET | `/api/menu-imports/{menuImportId}` | Poll processing status; returns review data when ready | Operator |
 | POST | `/api/menu-imports/{menuImportId}/review-and-apply` | Submit the review and publish | Operator |
 
-TBD (Common rules: base path, authentication, JSON conventions, IDs, timestamps, and permissions.)
+**Common rules**
+
+- **Base URL:** `https://bottlemap.o-r.kr`. API paths start with `/api`; `/health` is at the root.
+- **Authentication:** `Authorization: Bearer <token>`. Operator endpoints return `403` to customers. Customer search needs no token; the public bar menu accepts an optional one.
+- **JSON:** field names are camelCase. Review submissions reject unknown fields and trim surrounding spaces in strings.
+- **IDs** are UUID strings. A malformed ID in a path is answered like a missing one (`404`).
+- **Times** are ISO 8601 in UTC (`2026-10-09T11:47:58Z`). **Prices** are integer KRW (`priceKrw`) and **pour sizes** integer milliliters (`pourMl`).
+- **Lists** use cursor pagination: send `limit`, and pass the returned `nextCursor` back as `cursor` until it is `null`.
+- **Uploads** are `multipart/form-data` with an `Idempotency-Key` header: at most 5 JPEG or PNG photos, 10 MB each and 30 MB in total. Retrying with the same key and the same content returns the same import.
 
 #### Key Request & Response Examples
 
-TBD (Request and response examples for the main endpoints: menu upload, import status and review payload, review-and-apply, and customer product search.)
+IDs are shortened. Values come from a run with the mock extractor.
+
+**Upload** — `POST /api/bars/{barId}/menu-imports` → `202`
+
+```json
+{ "menuImportId": "9a6759bf-…", "status": "processing", "imageCount": 1,
+  "statusUrl": "/api/menu-imports/9a6759bf-…", "pollAfterMs": 3000 }
+```
+
+**Polling** — `GET /api/menu-imports/{menuImportId}` → `200`. While processing:
+
+```json
+{ "menuImportId": "9a6759bf-…", "status": "processing",
+  "progress": { "totalImages": 1, "completedImages": 0, "failedImages": 0 }, "pollAfterMs": 3000 }
+```
+
+At `ready_for_review`, the same request returns the review data: every extracted line with its options and candidate products, and the proposed changes to the current menu (one line shown):
+
+```json
+{
+  "menuImportId": "ad94c19a-…", "barId": "0294e9d1-…", "mode": "full_replace",
+  "status": "ready_for_review", "reviewVersion": 1,
+  "images": [{
+    "imageId": "…", "imageOrder": 1,
+    "imageUrl": "https://bottlemap-menu-photos.s3.ap-northeast-2.amazonaws.com/…", "imageUrlExpiresAt": "…",
+    "items": [{
+      "extractedItemId": "75c33a88-…", "itemOrder": 2,
+      "rawText": "글렌피딕 12년 15ml 9.0 / 30ml 17.0",
+      "effectiveLineType": "product", "initialResolutionStatus": "exact_match",
+      "extractedProductName": "글렌피딕 12년", "extractedAgeYears": 12,
+      "proposedProductId": "137a3098-…",
+      "options": [
+        { "extractedOptionId": "bdce533d-…", "extractedPourMl": 15, "extractedPriceKrw": 9000 },
+        { "extractedOptionId": "369581a3-…", "extractedPourMl": 30, "extractedPriceKrw": 17000 }
+      ],
+      "candidates": [{
+        "productId": "137a3098-…", "candidateRank": 1, "displayName": "Glenfiddich 12",
+        "matchMethod": "alias", "score": 1.0,
+        "evidence": { "aliasExact": true, "matchedAlias": "글렌피딕12", "ageExact": true }
+      }]
+    }]
+  }],
+  "proposedChanges": [{
+    "changeId": "052adaac-…", "changeType": "update", "extractedItemId": "75c33a88-…",
+    "before": { "displayName": "Glenfiddich 12", "options": [{ "pourMl": 15, "priceKrw": 8000 }, { "pourMl": 30, "priceKrw": 17000 }] },
+    "after":  { "displayName": "Glenfiddich 12", "options": [{ "pourMl": 15, "priceKrw": 9000 }, { "pourMl": 30, "priceKrw": 17000 }] }
+  }]
+}
+```
+
+**Review and publish** — `POST /api/menu-imports/{menuImportId}/review-and-apply`. The request has one decision per extracted line and one per proposed change:
+
+```json
+{
+  "reviewVersion": 1,
+  "itemDecisions": [
+    { "action": "select_existing_product", "extractedItemId": "75c33a88-…", "finalLineType": "product", "productId": "137a3098-…" },
+    { "action": "create_product", "extractedItemId": "…", "finalLineType": "product",
+      "brand": { "type": "new", "canonicalName": "Unknown Distillery" },
+      "product": { "displayName": "Unknown Distillery 25", "ageYears": 25 } },
+    { "action": "confirm_non_product", "extractedItemId": "…", "finalLineType": "section_header" },
+    { "action": "reject", "extractedItemId": "…", "finalLineType": "product" }
+  ],
+  "changeDecisions": [{ "changeId": "052adaac-…", "decision": "apply" }]
+}
+```
+
+→ `200`
+
+```json
+{ "menuImportId": "ad94c19a-…", "status": "applied", "reviewVersion": 1,
+  "appliedAt": "2026-10-09T11:47:58.275650Z", "menuBoardId": "b7a21837-…",
+  "result": { "added": 1, "updated": 1, "removed": 1, "ignored": 0, "createdBrands": 1, "createdProducts": 1 } }
+```
+
+**Customer search** — `GET /api/search/bars?query=글렌피딕 12년` → `200`
+
+```json
+{
+  "query": "글렌피딕 12년", "matchType": "alias_exact",
+  "matchedProducts": [{ "productId": "137a3098-…", "displayName": "Glenfiddich 12", "brandName": "Glenfiddich", "ageYears": 12, "resultCount": 1 }],
+  "items": [{
+    "barId": "0294e9d1-…", "barName": "Test Bar", "latitude": 37.478, "longitude": 126.951, "distanceMeters": null,
+    "productDisplayName": "Glenfiddich 12", "menuDisplayName": "글렌피딕 12년",
+    "options": [{ "pourMl": 15, "priceKrw": 9000, "sortOrder": 1 }, { "pourMl": 30, "priceKrw": 17000, "sortOrder": 2 }],
+    "menuUpdatedAt": "2026-10-09T11:47:58.275650Z"
+  }],
+  "truncated": false
+}
+```
 
 #### Error Responses
 
-TBD (The common error response format and the main error codes with their HTTP status and expected client handling.)
+Every error has the same shape. Clients branch on `code`; `message` is a default text that can be shown to users.
+
+```json
+{ "error": { "code": "ACTIVE_IMPORT_EXISTS", "message": "이 업장에 진행 중인 메뉴 등록 작업이 있습니다.",
+  "details": { "menuImportId": "9a6759bf-…", "status": "ready_for_review" }, "fieldErrors": [] } }
+```
+
+| Status | Code | When | Client handling |
+|---|---|---|---|
+| 401 | `UNAUTHENTICATED` | Missing, invalid, or expired token | Get a new token and retry once |
+| 403 | `FORBIDDEN` | A customer calls an operator endpoint | Show that the action needs an operator |
+| 404 | `BAR_NOT_FOUND`, `MENU_IMPORT_NOT_FOUND` | Unknown or malformed ID, or an inactive bar for a non-operator | Go back to the list |
+| 409 | `ACTIVE_IMPORT_EXISTS` | The bar already has an unfinished import | Open `details.menuImportId` instead of uploading again |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | The same key was sent with different content | Retry with a new key |
+| 409 | `INVALID_IMPORT_STATE` | The import is not `ready_for_review` | Reload the import |
+| 409 | `REVIEW_OUTDATED` | The review data changed after it was loaded | Reload from `details.reviewUrl` and review again |
+| 409 | `DUPLICATE_BRAND_FOUND`, `DUPLICATE_PRODUCT_FOUND` | A "new" brand or product already exists | Select the existing one |
+| 413 / 415 | `UPLOAD_TOO_LARGE`, `UNSUPPORTED_IMAGE_TYPE` | Too many or too large photos, or not JPEG/PNG | Choose other photos |
+| 422 | `VALIDATION_FAILED` | Invalid input; `fieldErrors` lists each field with a `path` and a `code` | Show the message next to the field |
+| 503 | `TEMPORARY_WRITE_CONFLICT` | A review kept conflicting with concurrent writes | Retry shortly |
+
+A failed import is not an HTTP error: polling returns `200` with `status: "failed"` and `failure.code` (`IMAGE_EXTRACTION_FAILED` or `PROCESSING_FAILED`), and the owner starts a new upload.
 
 ### 2.5 Menu Import Pipeline
 
-A menu import turns an operator's menu photos into a reviewed, published menu. AI processing takes much longer than a normal HTTP request, so the pipeline is **asynchronous**: the upload request returns as soon as the work is scheduled, an AI worker processes the images in the background, and the app polls for the result.
+A menu import turns an operator's menu photos into a reviewed, published menu. AI processing takes much longer than a normal HTTP request, so the pipeline is **asynchronous**: the upload request returns as soon as the work is scheduled, a background task in the API process handles the images, and the app polls for the result.
 
 Nothing an AI produces reaches customers directly. The pipeline stops at `ready_for_review`, and only the operator's single final submission changes the catalog and the published menu.
 
@@ -816,40 +1050,37 @@ sequenceDiagram
     autonumber
     actor Op as Operator (Android)
     participant API as API server
-    participant OS as Object storage
+    participant BG as Background task<br/>(same process)
+    participant S3 as S3
     participant DB as PostgreSQL
-    participant Q as Job queue
-    participant W as AI worker
-    participant AI as External AI
+    participant AI as Gemini API
 
     Op->>API: POST /api/bars/{barId}/menu-imports<br/>(photos, mode, Idempotency-Key)
     API->>API: Validate request, check idempotency<br/>and active import
-    API->>OS: Upload original images
+    API->>S3: Store original images
     API->>DB: Create menu_imports, menu_images,<br/>extraction_runs (one transaction)
-    API->>Q: Enqueue each extractionRunId (after commit)
-    API-->>Op: 202 Accepted + menuImportId
+    API->>DB: status = processing
+    API->>BG: Schedule processing (after commit)
+    API-->>Op: 202 Accepted + menuImportId, pollAfterMs
 
-    loop For each image
-        Q->>W: extractionRunId
-        W->>OS: Read image
-        W->>AI: Extract menu items
-        AI-->>W: Structured items + options
-        W->>DB: Save raw_output, extracted_items, extracted_options
+    loop For each image, in order
+        BG->>S3: Read image
+        BG->>AI: Extract menu items
+        AI-->>BG: Structured items + options
+        BG->>DB: Save raw_output, extracted_items, extracted_options
     end
-    W->>W: Entity resolution (see 2.6)
-    W->>DB: Save resolution_candidates and draft menu_import_changes<br/>status = ready_for_review
+    BG->>BG: Entity resolution (see 2.6)
+    BG->>DB: Save resolution_candidates and draft menu_import_changes<br/>status = ready_for_review
 
-    loop Every 2–3 s until a final state
+    loop Every pollAfterMs until a final state
         Op->>API: GET /api/menu-imports/{id}
-        API-->>Op: Status, or the full review payload
+        API-->>Op: Progress, or the full review payload
     end
 
     Op->>API: POST /api/menu-imports/{id}/review-and-apply
-    API->>DB: SERIALIZABLE transaction:<br/>re-validate, create catalog rows,<br/>recompute diff, update menu
+    API->>DB: SERIALIZABLE transaction:<br/>check version and board, validate,<br/>create catalog rows, update menu
     API-->>Op: Applied result
 ```
-
-> **Iteration 1:** There is no job queue yet. After the upload response, a FastAPI background task in the API server performs the steps shown for the queue and the worker.
 
 #### State Machines
 
@@ -858,31 +1089,30 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> uploaded: images stored, rows created
-    uploaded --> processing: all jobs enqueued
-    uploaded --> uploaded: enqueue failed (retried later)
+    uploaded --> processing: processing scheduled
     processing --> ready_for_review: all images extracted,<br/>candidates and draft diff created
-    processing --> failed: extraction failed after retries
-    ready_for_review --> ready_for_review: draft regenerated<br/>(review_version + 1)
+    processing --> failed: an image failed extraction,<br/>or processing raised an error
+    ready_for_review --> ready_for_review: board changed before submission,<br/>draft regenerated (review_version + 1)
     ready_for_review --> applied: review submitted and applied
     applied --> [*]
     failed --> [*]
 ```
 
-There is no intermediate `approved` state: confirming the review and applying it to the menu happen in the same transaction, so the import moves directly from `ready_for_review` to `applied`. A `failed` import is not resumed; the operator starts a new upload.
+`uploaded` lasts only until the upload request commits; the same request moves the import to `processing`. There is no intermediate `approved` state: confirming the review and applying it to the menu happen in the same transaction, so the import moves directly from `ready_for_review` to `applied`. A `failed` import is not resumed; the operator starts a new upload. An import that is `processing` when the server restarts stays there (a known limitation; see [1.5](#15-architectural-decisions--rationale)).
 
 **Extraction run (`extraction_runs.status`)**
 
 ```mermaid
 stateDiagram-v2
     [*] --> queued
-    queued --> running: worker picks up job
+    queued --> running: processing reaches this image
     running --> succeeded: response validated and stored
-    running --> failed: AI error or invalid response
-    failed --> queued: retry on the same row
+    running --> failed: AI error, invalid response,<br/>or unreadable image
     succeeded --> [*]
+    failed --> [*]
 ```
 
-Each image has exactly one run. A retry reuses the same row instead of creating a new one, so per-image results stay easy to trace.
+Each image has exactly one run. Retries happen inside one extraction call: connection errors and HTTP 429/5xx are retried with backoff (5, 10, 20, 40, 60 s), up to `EXTRACTION_MAX_ATTEMPTS` (6 by default). A run that still fails stays `failed`, and the error and any model output are kept in `raw_output`.
 
 #### Stage Details
 
@@ -890,17 +1120,17 @@ Each image has exactly one run. A retry reuses the same row instead of creating 
 
 - the caller is an operator, and the bar exists and is active;
 - `mode` is `full_replace` or `partial_update`;
-- file count, size, and type are within limits (proposed: JPEG/PNG/HEIC, up to 5 images, 10 MB each, 30 MB total), and the declared MIME type matches the actual file;
-- the `Idempotency-Key` was not already used (a retry of the same request returns the existing import; reuse with different content is rejected with `409`);
-- the bar has no other unfinished import (`uploaded`, `processing`, or `ready_for_review`).
+- file count, size, and type: JPEG or PNG only, up to 5 images, 10 MB each and 30 MB in total. The type is detected from the file contents, and a declared MIME type that disagrees is rejected;
+- the `Idempotency-Key` was not already used (a retry of the same request returns the existing import; reuse with different content is rejected with `409 IDEMPOTENCY_KEY_REUSED`);
+- the bar has no other unfinished import (`uploaded`, `processing`, or `ready_for_review`); the bar row is locked for this check.
 
-**2. Storage and records.** The API generates the import ID first, uploads the images to object storage under `menus/{barId}/{menuImportId}/page-{n}.{ext}`, and then creates the import, image, and run rows in one database transaction. Because object storage and the database cannot share a transaction, already-uploaded images are deleted if a later upload or the database transaction fails.
+**2. Storage and records.** The API generates the import ID first, stores the images under `menus/{barId}/{menuImportId}/page-{n}.{ext}`, and then creates the import, image, and run rows in one database transaction. Because object storage and the database cannot share a transaction, already-stored images are deleted if a later image or the database transaction fails.
 
-**3. Enqueue.** Jobs are enqueued only **after** the transaction commits, so a worker never receives a run ID that is not yet visible in the database. If enqueueing fails, the rows and images are kept with `status = uploaded` and can be re-enqueued later.
+**3. Scheduling.** Only **after** the rows are committed does the API set the import to `processing` and schedule the processing function as a FastAPI background task, so the task never reads rows that are not yet visible. The response (`202`) carries `statusUrl` and `pollAfterMs`.
 
-**4. Extraction (worker).** For each run, the worker loads the image, calls the extraction model, validates the response format, stores the full response in `raw_output`, and saves one `extracted_items` row per recognized block with its `extracted_options`. Non-product blocks (section headers, descriptions) are stored too. See [2.6 AI Components](#26-ai-components).
+**4. Extraction.** The background task processes images in order. For each one it reads the photo, calls the extractor, validates the response format, stores the full response in `raw_output`, and saves one `extracted_items` row per recognized block with its `extracted_options`. Non-product blocks (section headers, descriptions) are stored too. No database transaction is held open during the model call. The first image that fails stops the import: the remaining runs stay `queued` and the import becomes `failed`. See [2.6 AI Components](#26-ai-components).
 
-**5. Matching and draft diff.** When every image has been extracted, the backend runs entity resolution on product items, takes each item's top candidate as a provisional product, and compares the result with the bar's current menu:
+**5. Matching and draft diff.** When every image has been extracted, the backend runs entity resolution on product items, takes each item's rank-1 candidate as its provisional product, and compares the result with the bar's current menu:
 
 | Change | Meaning | `full_replace` | `partial_update` |
 |---|---|---|---|
@@ -910,26 +1140,33 @@ Each image has exactly one run. A retry reuses the same row instead of creating 
 
 Products whose options are unchanged produce no change row. The import then moves to `ready_for_review`. This diff is only a proposal; the published menu is not touched.
 
-**6. Polling.** The app polls `GET /api/menu-imports/{id}` every 2–3 seconds. While processing, the response contains progress (total, completed, and failed images); at `ready_for_review` it contains the full review payload — all extracted items and options, candidate products with evidence, proposed new products, and the draft changes. Polling was chosen over SSE or WebSocket because updates are one-way and infrequent.
+**6. Polling.** The app polls `GET /api/menu-imports/{id}` at the interval the server returns (`pollAfterMs`, 3 seconds). While processing, the response contains progress (total, completed, and failed images); at `ready_for_review` it contains the full review payload — all extracted items and options, candidate products with evidence, proposed new products, and the draft changes; at `failed` it contains the failure code. Polling was chosen over SSE or WebSocket because updates are one-way and infrequent.
 
-**7. Review and apply.** The operator reviews everything on one screen and submits all decisions in one request together with the `reviewVersion` they saw. The backend does **not** call AI again; it re-validates the decisions, creates any new brands, products, and aliases, recalculates the diff from the confirmed results, and applies it — all in one `SERIALIZABLE` transaction. If the recalculated diff differs from what the operator saw, nothing is applied and the latest review data is returned (`REVIEW_OUTDATED`). Concurrency details are in [2.7 Implementation-Level Decisions](#27-implementation-level-decisions).
+**7. Review and apply.** The operator submits all decisions in one request together with the `reviewVersion` they saw. The backend does **not** call AI again. In one `SERIALIZABLE` transaction it locks the import, then:
 
-#### Open Decisions
+1. rejects the submission with `REVIEW_OUTDATED` if `reviewVersion` is not current, or if the bar's menu changed after the draft was built. In the second case it first regenerates the draft and increments `review_version`; the app reloads the review from `details.reviewUrl`;
+2. validates the decisions against the stored items and the draft;
+3. creates any new brands, products, and aliases;
+4. writes the published menu from the confirmed results and the applied changes, and marks the import `applied`.
 
-| Item | Status |
+Sending the same submission again after it was applied returns the same result without applying it twice. Concurrency details are in [2.7 Implementation-Level Decisions](#27-implementation-level-decisions).
+
+#### Decisions
+
+| Item | Decision |
 |---|---|
-| Object storage service | TBD |
-| Job queue implementation | TBD |
-| Retry count and backoff for failed runs | TBD |
-| Condition for marking an import `failed` (e.g. any image failing vs. all images failing) | TBD |
-| Extraction approach (OCR + LLM or vision LLM) | Vision LLM, adopted in Iteration 1 (see [2.6](#26-ai-components)) |
+| Object storage | AWS S3, private bucket; photos are served through presigned URLs |
+| Job queue | None in Iteration 1: a FastAPI background task in the API process (see [1.5](#15-architectural-decisions--rationale)) |
+| Retries for failed extraction | Inside one extraction call: backoff 5, 10, 20, 40, 60 s, up to 6 attempts |
+| When an import becomes `failed` | When any image fails extraction; the remaining images are not processed |
+| Extraction approach | Vision LLM, adopted in Iteration 1 (see [2.6](#26-ai-components)) |
 
 ### 2.6 AI Components
 
 BottleMap uses AI in exactly two places, and both only **propose** data for a human to confirm:
 
 1. **Menu extraction** — reading product names, prices, and pour sizes from a menu photo.
-2. **Candidate reranking** — ordering existing catalog products when rules alone cannot decide which bottle a menu line refers to.
+2. **Candidate reranking** (planned, not in Iteration 1) — ordering existing catalog products when rules alone cannot decide which bottle a menu line refers to.
 
 AI components never read or write the database directly. The backend sends them only the input they need, validates every response, and stores the results. Everything deterministic — normalization, exact alias lookup, attribute conflict checks, the menu diff, and the final apply — is implemented as ordinary backend code.
 
@@ -945,7 +1182,7 @@ flowchart LR
     REV --> PUB["Published menu"]
 ```
 
-> **Iteration 1 status:** Menu extraction, format validation, normalization, and exact alias matching are implemented. A name printed as "Korean / English" is also looked up part by part, and an age or edition conflict keeps a match from being confirmed. Each line ends as `exact_match`, `ambiguous`, or `unmatched`. The brand step, similarity scoring, embeddings, and LLM reranking are planned for Iteration 2 (model TBD).
+> **Iteration 1 status:** Menu extraction, format validation, normalization, and exact alias matching are implemented. A name printed as "Korean / English" is also looked up part by part, and an age or edition conflict keeps a match from being confirmed. Each line ends as `exact_match`, `ambiguous`, or `unmatched`. The brand step, similarity scoring, embeddings, and LLM reranking are planned for Iteration 2 (models not chosen yet).
 
 #### Menu Extraction
 
@@ -953,42 +1190,45 @@ Two approaches were candidates. In Iteration 1 the vision LLM was evaluated firs
 
 | Approach | Pipeline | Candidate services |
 |---|---|---|
-| **A. OCR + LLM** (`ocr_llm`) | OCR returns words with bounding boxes → the backend groups words into lines by position → an LLM classifies each line and structures it | OCR: Naver Clova OCR or Google Cloud Vision; LLM: TBD |
-| **B. Vision LLM** (`vision_llm`) | The image and the same structuring rules are sent directly to a multimodal LLM with a JSON-schema output | Google Gemini (`gemini-3.5-flash-lite`), adopted |
+| **A. OCR + LLM** (`ocr_llm`) | OCR returns words with bounding boxes → the backend groups words into lines by position → an LLM classifies each line and structures it | OCR: Naver Clova OCR or Google Cloud Vision; LLM: not chosen |
+| **B. Vision LLM** (`vision_llm`) | The image and the structuring rules are sent directly to a multimodal LLM with a JSON-schema output | Google Gemini (`gemini-3.5-flash-lite`), adopted |
 
-Both approaches must return the same output format, so the rest of the pipeline does not depend on the choice. Every block on the menu is returned — not only products — with a first classification (`product`, `section_header`, `description`, or `unknown`):
+Extraction has two formats. The **model output** is whatever a prompt asks for; an adapter converts it into the **common item format** that the rest of the pipeline uses, so a new prompt or approach does not change anything downstream.
+
+**Model output (prompt v1).** The prompt (`backend/app/extraction/prompt_v1.md`) asks for one entry per drink and price unit, with four fields:
+
+```json
+{ "items": [
+  { "raw_name": "딘스톤 12년", "price_krw": 8000, "pour_ml": 15, "unit": "glass" },
+  { "raw_name": "딘스톤 12년", "price_krw": 120000, "pour_ml": null, "unit": "bottle" }
+] }
+```
+
+Main rules in the prompt:
+
+- Copy the name exactly as printed, typos included; a name printed in two languages is written as `한글 / English`.
+- Convert prices to won. Use `null` for a missing, market, or unreadable price, and give `pour_ml` only when the menu states it.
+- A line with both a glass and a bottle price becomes two entries.
+- Do not output sets or tasting flights, items derived from footnotes, section titles, column headers, tasting notes, or items under non-whisky sections (cocktails, wine, beer, food, and so on).
+
+**Common item format.** The adapter groups adjacent glass and bottle entries with the same name into one item with two options (`잔`, `병`):
 
 ```json
 {
-  "items": [
-    {
-      "itemOrder": 7,
-      "rawText": "딘스톤 12년 15ml 8.0 / 30ml 15.0",
-      "lineType": "product",
-      "productName": "딘스톤 12년",
-      "brandText": "딘스톤",
-      "ageYears": 12,
-      "editionName": null,
-      "abv": null,
-      "options": [
-        { "optionLabel": null, "pourMl": 15, "priceKrw": 8000 },
-        { "optionLabel": null, "pourMl": 30, "priceKrw": 15000 }
-      ],
-      "confidence": 0.92
-    }
+  "itemOrder": 7, "rawText": "딘스톤 12년", "lineType": "product", "productName": "딘스톤 12년",
+  "brandText": null, "ageYears": null, "editionName": null, "abv": null, "confidence": null,
+  "options": [
+    { "optionLabel": "잔", "pourMl": 15, "priceKrw": 8000 },
+    { "optionLabel": "병", "pourMl": null, "priceKrw": 120000 }
   ]
 }
 ```
 
-Rules given to the model:
+The common format can also carry non-product lines (`section_header`, `description`, `unknown`) and brand, age, edition, ABV, and confidence. Prompt v1 fills none of them: every item is a `product`, and those fields are `null`. The age stays inside the name (`딘스톤 12년`), and normalization turns it into part of the lookup key. The mock extractor used in development returns the full format. Prompt v1 is kept as evaluated; a prompt that fills the full common format (prompt v2) is a follow-up task and will be evaluated as a new run before it replaces v1.
 
-- Do not invent values that are not visible on the menu; return `null` when unsure.
-- Keep each price paired with its pour size.
-- Do not treat section titles as products.
+The backend validates the model output against its schema, then the converted items (`lineType` values, string lengths, number ranges). This is a **format** check only; whether a line is really the right product is confirmed by the operator. The provider, model, and pipeline version (prompt version and thinking level) are recorded on each run, so results from different versions can be compared.
 
-The backend validates the JSON schema, the `lineType` value, string lengths, number ranges, and the price–size pairing. This is a **format** check only; whether a block is really a product is confirmed by the operator. The model, provider, and prompt are recorded on each run (`provider`, `model_name`, `pipeline_version`), so results from different versions can be compared.
-
-**Adopted in Iteration 1:** vision LLM — Google Gemini `gemini-3.5-flash-lite` with thinking level medium, prompt v1 (`backend/app/extraction/prompt_v1.md`). The evaluation result is summarized in [1.5](#15-architectural-decisions--rationale).
+**Adopted in Iteration 1:** Google Gemini `gemini-3.5-flash-lite` with thinking level medium and prompt v1. The evaluation result is summarized in [1.5](#15-architectural-decisions--rationale).
 
 #### Normalization
 
@@ -1004,7 +1244,7 @@ Before any lookup, names are converted to a canonical string by one deterministi
 
 Normalization is **not** translation: `Deanston` and `딘스톤` stay different strings and are linked by being aliases of the same brand.
 
-AI is deliberately not used here. The same input must always produce the same key, or exact lookups between extracted text and stored aliases would break; deterministic rules are also testable, reproducible when debugging a wrong match, free, and fast. When the rules change, all stored `normalized_alias` values are regenerated in one migration before the new backend is activated, so old and new rules never coexist.
+AI is deliberately not used here. The same input must always produce the same key, or exact lookups between extracted text and stored aliases would break; deterministic rules are also testable, reproducible when debugging a wrong match, free, and fast. When the rules change, `scripts/renormalize_aliases.py` recomputes every stored `normalized_alias` before the new backend is used, so old and new rules never coexist.
 
 #### Entity Resolution
 
@@ -1045,6 +1285,8 @@ The first outcome is stored in `extracted_items.initial_resolution_status` and i
 | Edition (`edition_name`) | Strong positive signal | Never auto-confirmed | Candidate removed |
 | Category | Preferred | — | Deprioritized (MVP: whisky only) |
 | ABV | Weak supporting signal | Ignored (often missing on menus) | Not used as an identity key |
+
+**Iteration 1:** a conflict does not remove the candidate. It keeps the line from `exact_match` (the line becomes `ambiguous`) and is recorded in `evidence` (`ageConflict`, `editionConflict`, `editionOnlyInExtracted`). An age is compared only when both sides have one. An extracted edition must match the product's edition or appear in its aliases (menus may write editions in Korean); an edition only on the product side is not a conflict. Prompt v1 extracts no age or edition, so with Gemini these checks do not trigger yet, and the age printed in the name is matched through normalization instead.
 
 **Scoring.** Each remaining candidate gets four scores between 0 and 1:
 
@@ -1088,32 +1330,51 @@ If the same product is found through several paths, it is kept as one candidate 
 
 The LLM may answer "no match". The backend checks that the returned ID was one of the candidates, that the product is active, and that it has no age or edition conflict; only then does it update the ranking and add `confidence` and `reasonCode` to the evidence. The reranked top candidate is still only a proposal shown to the operator. The reranking model and prompt are versioned in backend configuration.
 
-**Operator decision.** On the review screen the operator can accept the top candidate, choose another candidate, search the catalog, or create a new product (choosing an existing brand or defining a new one). Accepting the top candidate keeps its `method`; any other choice is recorded as `manual`. Right before creating a new brand or product, the backend checks again for an existing duplicate, because another review may have created it in the meantime.
+**Operator decision.** On the review screen the operator can accept the top candidate, choose another candidate, search the catalog, or create a new product (choosing an existing brand or defining a new one). Accepting the top candidate keeps its `method`; any other choice is recorded as `manual`. Right before creating a new brand or product, the backend checks again for an existing duplicate, because another review may have created it in the meantime. The backend supports all of these choices; the Iteration 1 app only accepts the proposals as they are (see [2.1](#21-android-app-design)).
 
-TBD (The chosen embedding model and reranking LLM, and scoring weights tuned on evaluation data.)
+Not decided yet (planned for Iteration 2): the embedding model, the reranking LLM, and scoring weights tuned on evaluation data.
 
 #### Search-Time Resolution
 
-Customer search reuses the same normalization and alias tables but **does not call embeddings or an LLM**. A query is resolved by an exact product-alias match, then an exact brand-alias match (all products of that brand), then a partial alias match, stopping at the first step that returns products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. Because operators register Korean and English aliases for every product, alias lookup covers the common spellings in the MVP.
+Customer search reuses the same normalization and alias tables but **does not call embeddings or an LLM**. A query is resolved by an exact product-alias match, then an exact brand-alias match (all products of that brand), then a partial alias match, stopping at the first step that returns products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. The seed catalog carries Korean and English aliases for its products, and reviews add new spellings, so alias lookup covers the common spellings in the MVP.
 
 
 ### 2.7 Implementation-Level Decisions
 
 #### Concurrency & Consistency
 
-TBD (Idempotency key and request fingerprint for uploads, one unfinished import per bar, optimistic locking with reviewVersion, and the SERIALIZABLE apply transaction with up to three retries on serialization failure.)
+- **Idempotent uploads.** Every upload carries an `Idempotency-Key` (unique in `menu_imports`) and is stored with a request fingerprint: a SHA-256 of the bar, mode, note, and each image's hash, leaving out values that change between retries such as file names. A retry with the same key and fingerprint returns the existing import (`202` again); the same key with different content is `409 IDEMPOTENCY_KEY_REUSED`. If two identical requests race, the one that loses the unique-key insert returns the winner's import.
+- **One unfinished import per bar.** Creating an import locks the bar row (`SELECT … FOR UPDATE`) and rejects the upload with `409 ACTIVE_IMPORT_EXISTS` while another import is `uploaded`, `processing`, or `ready_for_review`, so two uploads cannot build drafts against the same menu at once.
+- **Optimistic locking for reviews.** `menu_imports.review_version` identifies the draft the operator saw. It is incremented whenever the draft is regenerated, and a submission with another version is rejected with `REVIEW_OUTDATED`.
+- **Serializable apply with retries.** Review submission runs in one `SERIALIZABLE` transaction that first locks the import row. On a serialization failure or deadlock (SQLSTATE `40001` / `40P01`) the whole submission is retried, up to three attempts, and then answered with `503 TEMPORARY_WRITE_CONFLICT`. A submission for an import that is already `applied` returns the stored result, so a repeated request never applies twice.
+- **Shared creations within one review.** When two lines in one submission create the same new brand or product, they share one new row. A "new" brand or product that already exists in the catalog is rejected with `409 DUPLICATE_BRAND_FOUND` / `DUPLICATE_PRODUCT_FOUND`.
+- **Short transactions during processing.** Each image's results are committed separately, and no transaction is open while the model is called, which can take minutes.
 
 #### External Side Effects
 
-TBD (Compensating deletion of uploaded images when a later step fails, enqueueing only after commit, keeping AI and storage calls out of the retried apply transaction, and a possible outbox pattern.)
+Photo storage and the Gemini API cannot take part in a database transaction, so the code orders their calls around commits:
+
+- **Upload:** images are stored first, then the rows are created in one transaction. If a later image or the transaction fails, the already-stored images are deleted. A failure while deleting is logged and does not replace the original error.
+- **Scheduling:** processing is scheduled only after the rows are committed, so the background task never reads rows that are not yet visible.
+- **Processing:** the photo is read and the model is called outside any transaction; results are written afterwards.
+- **Review apply:** the retried transaction touches only the database (no AI or storage calls), so retrying it has no outside effects.
+- **Demo reset:** `scripts/reset_demo.py` deletes photo files only after its database transaction commits.
+
+No outbox table is used. The gap this leaves is a restart between the commit and the background task: the import stays in `processing` (see [1.5](#15-architectural-decisions--rationale)).
 
 #### Authentication
 
-TBD (The current local development JWT, and the plan to verify Supabase Auth tokens, map the token subject to users.auth_subject, and approve operator accounts manually.)
+- **Iteration 1: temporary login.** When `TEMP_AUTH_ENABLED=true`, `POST /api/auth/temp-login` issues an HS256 JWT signed with `TEMP_AUTH_JWT_SECRET` (at least 32 characters): issuer `bottlemap-local`, audience `bottlemap-api`, a 3-hour lifetime, and the user type from `TEMP_AUTH_USER_TYPE`. The deployed server enables it with type `operator` for the demo, so anyone who reaches the server can get an operator token; it is to be turned off when the demo period ends.
+- **Planned for a later iteration:** verify tokens from Supabase Auth instead, map the token subject to `users.auth_subject`, and approve operator accounts manually. Routes depend only on `get_current_user` / `require_operator`, so this replaces the verifier without changing route code.
 
 #### Security Considerations
 
-TBD (Token verification, operator-only routes, upload validation (file type, size, and actual MIME type), signed image URLs, and handling of secrets.)
+- **Transport and access:** the API is served only over HTTPS (Caddy with a Let's Encrypt certificate). The database has no public access and is reached from the EC2 server over SSL.
+- **Tokens and roles:** every protected route verifies the token's signature, issuer, audience, expiry, and required claims. Operator routes also require `user_type = operator`; public routes are limited to customer search, the public bar menu, temporary login, and `/health`.
+- **Uploads:** at most 5 JPEG or PNG images, 10 MB each and 30 MB in total. The type is detected from the file contents, and a declared MIME type that disagrees is rejected. The reverse proxy also caps request bodies at 35 MB. Storage keys are generated by the server; local storage rejects keys that would leave its directory.
+- **Photos:** kept in a private S3 bucket. Clients get presigned GET URLs that expire after 15 minutes.
+- **Secrets:** the database password, JWT secret, and Gemini API key live only in the server's `backend/.env` and are never committed. The server reaches S3 through its EC2 instance role, so no AWS keys are stored. The GitHub Actions deploy key can only run `deploy.sh`, and tests never call the real Gemini API.
+- **AI data:** the server currently uses a free-tier Gemini key. On the free tier, Google may use the uploaded menu photos to improve its services; this was accepted for Iteration 1 because bar menus are usually public already (many are posted online). Switching to a paid-tier key stops this use and needs only a configuration change.
 
 ---
 
