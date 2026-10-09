@@ -1,5 +1,16 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-10-07 — TA check-in
+
+**TA feedback:**
+- Because the problem is hard, the AI accuracy needs to be correspondingly high.
+- Q: If we do a live demo at the midterm presentation like today, how complete should it be? A: The late-October midterm will be graded with a much higher completeness bar than last year's course. Treat it as an almost finished app, and put care into the UI as well.
+
+## 2026-10-06 19:00 — Final sync before TA check-in (online)
+
+**Decisions:**
+- Ran a final sync together to prepare the demo and slides for the 10/07 TA check-in.
+
 ## 2026-10-04 14:00 — Weekly meeting
 **Attendees:** Jinwoo, Hojin, Haeul
 
