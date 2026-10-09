@@ -21,4 +21,4 @@ Bar menus are registered by photo, and AI turns them into structured data.
 - [[Testing Documentation]]
 - [[AI Collaboration Report]]
 - [[Risk Management]]
-- [[Meeting Logs]]
+- [[Daily Standup Meeting Log]]
