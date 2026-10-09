@@ -1,0 +1,634 @@
+# Iteration 1 – Prompt Log
+Back to [[AI Collaboration Report – Iteration 1]]
+
+Prompts are quoted exactly as sent, in the language they were sent (mostly Korean). Nothing was cleaned up or reworded.
+
+- **Jinwoo:** every message typed into Claude Code for BottleMap, taken from the local session logs on 2026-10-09. Sessions on other projects were left out. The long work orders were drafted in a Claude chat and edited before sending; that planning chat is not copied here.
+- **Haeul, Hojin:** ChatGPT prompts, added by each member below.
+- Following the TA Q&A, prompts that were already deleted were not recovered. From Iteration 2 we log prompts when we send them.
+
+---
+
+## Claude Code sessions (Jinwoo)
+
+Every message Jinwoo typed into Claude Code in the BottleMap workspaces, in time order, extracted from the local session logs (`~/.claude/projects/*.jsonl`). Tool results and Claude Code replies are not included. Times are KST.
+
+
+### P14 Vision LLM extraction experiment — session `d5d0e9a7`
+
+**[1] 10-04 10:23**
+
+````text
+CLAUDE.md와 ai/docs/의 문서 3개를 먼저 전부 읽어줘. 이번 작업은 P14 추출 실험이야.
+아래 단계를 순서대로 진행하고, [멈춤]이 있는 곳에서는 반드시 내 확인을 받은 뒤 넘어가.
+
+## 0단계: 이해 확인 [멈춤]
+코드를 쓰기 전에 아래 형식으로만 답해줘.
+1. 이 실험이 답하려는 질문 한 줄
+2. 조건 A/B의 모델 ID
+3. 만들 파일 5개와 각각의 역할 한 줄씩
+4. 절대 하면 안 되는 것 4가지 (CLAUDE.md 기준)
+5. 판정 규칙 3줄
+6. 문서끼리 서로 안 맞거나 애매한 점이 있으면 목록으로. 없으면 "없음"
+
+## 1단계: 환경 점검 [멈춤]
+- Python은 conda 환경 swpp3를 써. 버전을 출력해줘
+- Gemini 공식 문서에서 지금 권장하는 Python SDK, 구조화 출력(JSON 스키마) 방법, temperature 권장 사항을 확인하고 요약해줘. 확인한 문서 URL도 같이
+- .env에 GEMINI_API_KEY가 있는지 "있음/없음"만 출력해. 키 값은 절대 출력하지 마
+- eval/labels_v1.json의 SHA-256을 계산해서 CLAUDE.md의 값과 같은지 확인해줘
+- 사진 9장의 크기와 EXIF 회전값을 표로 보여줘
+
+## 2단계: 프롬프트 검토 [멈춤]
+- ai/extract/prompt_v1.md를 작성하고 전문을 보여줘
+- 가이드라인 v2.1의 규칙 중 프롬프트에 빠진 게 없는지 체크리스트로 대조해줘
+  (항목 규칙, 값 규칙 표의 8개 케이스, 비위스키 목록과 "섞인 제목은 유지", "이름으로 판단 금지")
+- 예시가 data/fewshot/와 가이드라인 예시에서만 왔는지 명시해줘
+
+## 3단계: 채점기 먼저 [멈춤]
+- ai/eval/score.py를 eval_plan.md대로 작성해줘
+- 실제 API를 부르기 전에 테스트로 검증해:
+  a) 정답을 정답과 비교하면 모든 지표가 1.0
+  b) 같은 이름의 glass/bottle 두 줄이 서로 섞이지 않고 짝지어짐
+  c) "글렌" ↔ "글랜" 한 글자 차이는 관대 일치에서만 짝
+  d) "한글 / 영문" 병기에서 한쪽만 일치해도 짝
+  e) 정답이 빈 목록인 사진에서 출력은 전부 오탐으로 집계
+  f) 항목 정답률 분모에 오탐이 포함됨
+- 테스트 결과를 보여줘
+
+## 4단계: 스모크 테스트 [멈춤]
+- 평가셋 사진이 아니라 data/fewshot/fewshot_78_kr_en_glass_bottle.png 1장으로, 조건 A 1회만 호출해줘
+- 출력 JSON 전체, 토큰 수, 응답 시간을 보여줘
+- 프롬프트를 고쳐야 하면 여기서 고쳐. 평가셋 사진으로 프롬프트를 고치는 건 금지야
+
+## 5단계: 본 실행
+- 내가 확인하면 평가셋 9장 × 3회 × 2모델 = 54회를 한 번에 실행해
+- 프롬프트는 4단계에서 확정한 버전으로 고정. 실행 도중에 고치지 마
+- 호출 실패는 재시도 3회까지 하고, 그래도 실패하면 기록만 남기고 계속 진행
+- 결과를 보고 프롬프트를 바꾸고 싶어지면 prompt_v2로 따로 만들고, v1 결과는 그대로 둬
+
+## 6단계: 결과 정리 [멈춤]
+- ai/runs/<날짜>_summary.md 작성: 조건별 지표 표(3회 평균과 최소~최대), 사진별 항목 정답률,
+  오류 유형 표와 유형별 대표 사례 2개, 판정 결과 한 줄, 사진 1장당 평균 토큰·응답 시간
+- summary 전문을 보여줘
+
+## 7단계: 커밋 [멈춤]
+- feature/ai-eval-set에서 feature/ai-extract-poc 브랜치를 만들어
+- 커밋 전에 git status를 보여주고 data/와 .env가 목록에 없는지 확인해줘
+- 내가 확인하면 커밋하고 push. PR은 아직 만들지 마
+
+작업 내내 ai/runs/ai_usage_log.md에 단계별로 무엇을 했고, 무엇을 검증했는지, 대략 걸린 시간을 기록해줘.
+````
+
+
+### P14 Vision LLM extraction experiment (continued) — session `28d7599d`
+
+**[2] 10-04 10:34**
+
+````text
+기존 bottlemap-p14 폴더를 bottlemap-p14-v2.zip 내용으로 교체했어. CLAUDE.md와 ai/docs/ 3개를 다시 읽어줘.
+네가 올린 6개 이슈는 이렇게 확정했어:
+1) 사진은 영문 파일명 + data/eval_photos/photo_map.json으로 연결
+2) 관대 일치 = 숫자 부분 완전 일치 + 나머지 Levenshtein ≤ 1. 테스트에 "글렌피딕12y ↔ 글렌피딕15y는 짝 아님" 케이스 추가
+3) unit 정확도 지표 삭제, "잔·병 혼동 건수" 진단으로 대체 (네 제안대로)
+4) 하이볼 섹션 제외
+5) 프롬프트 예시는 가이드라인 텍스트만, 이미지 없음
+6) 클론 위치는 Desktop/swpp-2026-project-team-19, 사진은 BOTTLEMAP_DATA_DIR로 레포 밖에서 읽기
+바뀐 내용을 반영해서 0단계 답변을 다시 해주고, 1단계부터 이어가자.
+````
+
+**[3] 10-04 10:37**
+
+````text
+이어서 진행해.
+````
+
+**[4] 10-04 10:45**
+
+````text
+2단계 조사 잘 봤어. 네 제안을 기본으로 하되, 아래처럼 보강해서 확정하자.
+ai/docs/experiment_p14.md와 ai/docs/eval_plan.md를 네가 직접 고치고, 고친 부분을 diff로 보여준 뒤 멈춰줘.
+이제부터는 레포의 ai/docs/가 기준 문서야.
+
+## 그대로 확정 (네 제안)
+- Interactions API, store=False
+- temperature는 넘기지 않음 (기본값 1.0, 기록에는 1.0)
+- media_resolution 기본값 (1장당 1120토큰)
+- seed 미설정
+- EXIF 회전값이 있을 때만 회전 + EXIF 제거 JPEG(q95) 재인코딩, 없으면 원본 바이트. 픽셀 크기는 유지
+
+## 보강 1: 반복 5회
+temperature 1.0이라 변동이 커. 판정이 우연에 좌우되지 않게 사진당 반복을 3회에서 5회로 늘려.
+판정은 5회 평균, 보고는 평균과 최소~최대.
+
+## 보강 2: 조건 A2 추가
+A(Flash-Lite, thinking minimal)와 B(Flash, thinking medium)는 thinking 수준이 달라서, 차이가 모델 때문인지 thinking 때문인지 구분이 안 돼.
+조건 A2 = gemini-3.5-flash-lite + thinking medium 을 추가해. 총 9장 × 5회 × 3조건 = 135회.
+eval_plan.md의 판정 규칙을 실행 전에 이렇게 바꿔:
+- A ≥ 0.85 → Flash-Lite 기본값으로 계속
+- A < 0.85, A2 ≥ 0.85 → Flash-Lite + thinking medium 채택 (thought 토큰 비용 기록)
+- A·A2 < 0.85, B ≥ 0.85 → 모델 상향을 비용과 함께 결정
+- 셋 다 < 0.85 → 리스크 R1 비상 대응 (OCR + LLM 파싱 검토)
+
+## 보강 3: 전처리는 사진당 한 번만
+호출마다 전처리하지 말고, 사진당 한 번 처리해서 $BOTTLEMAP_DATA_DIR/prepared/ 에 저장하고 모든 호출이 같은 파일을 쓰게 해.
+prepared 파일의 SHA-256을 메타데이터에 남겨. 이 폴더도 사진이라 레포 밖에 둬.
+
+## 보강 4: 메타데이터 항목
+호출마다 남길 것: 조건 ID(A/A2/B), 모델 ID, SDK 버전, API 종류(Interactions), store=False, temperature(1.0), thinking 수준,
+media_resolution, prepared 파일 SHA-256, 입력·출력·thought 토큰, 응답 시간, 시각, 프롬프트 버전.
+
+## 보강 5: 분석에 추가
+summary의 사진별 항목 정답률에서 빽빽한 사진(007_bokchun_01, 77항목)에 오류가 몰리면, "다음 실험 후보: media_resolution"으로 적어줘. 이번 범위에서 해상도는 바꾸지 않아.
+
+## 보강 6: 무료 등급 기록
+지금 키는 무료 등급이야. 무료 등급은 입력이 서비스 개선에 쓰일 수 있고, store=False로도 이건 막을 수 없어.
+이번 실험은 그대로 진행하되, ai_usage_log.md와 summary에 "무료 등급 사용, 업주 동의 범위 관련 확인 필요"를 명시해줘.
+스모크 테스트 후에는 그 토큰 수로 135회 전체를 유료 등급으로 돌렸을 때의 예상 비용도 계산해줘.
+
+문서 diff 확인 후 3단계(프롬프트 검토)로 넘어가자.
+````
+
+**[5] 10-04 10:47**
+
+````text
+1번 동의하고, 2번은 CLAUDE.md를 직접 고치면 어떨까? 문제가 되려나
+````
+
+**[6] 10-04 10:48**
+
+````text
+진행하자.
+````
+
+**[7] 10-04 10:52**
+
+````text
+추가 3개랑 예시 다 그대로 두고 extract.py 진행해
+````
+
+**[8] 10-04 10:57**
+
+````text
+키 넣었어, 스모크 테스트 진행해
+````
+
+**[9] 10-04 11:05**
+
+````text
+그대로 두고, 무료로 하자. 메뉴판은 다른 사람들도 블로그에 찍어올리는 경우가 많아서 괜찮을 거 같고,  외래어를 임의로 고쳐서 고치면 안될게 고쳐져서 문제 일어나는게 문제있을 수 있을 거 같은데, 그건 그 때 가이드라인까지 같이 수정하는 방식으로 하면 될 거 같아. 진행하자!!
+````
+
+**[10] 10-04 12:10**
+
+````text
+1번은 혹시 그렇게 한 이유가 있는거야? 이름 속의 슬래시는 이해하는데, 그걸 앞뒤 공백으로 구별할 수 있는지는 조금 의심스러운데
+````
+
+**[11] 10-04 12:11**
+
+````text
+그래 그렇게 바꾸자.
+````
+
+**[12] 10-04 12:12**
+
+````text
+좋아. 시작하자.
+````
+
+**[13] 10-04 12:15**
+
+````text
+끝나면 채점하고 summary 보여줘
+````
+
+**[14] 10-04 13:25**
+
+````text
+300초 타임아웃은 혹시 왜 된 거야?
+````
+
+**[15] 10-04 13:30**
+
+````text
+일단 300초로 끝까지 가고 이상한 건 나중에 잡으면 될듯하네. 난 단지 토큰을 다 썼나 해서 그랬어
+````
+
+**[16] 10-04 13:37**
+
+````text
+그럼 일단 Flashlite 비교실험만 오늘 다 끝내자.
+````
+
+**[17] 10-04 13:47**
+
+````text
+gemini 토큰 사용량은 혹시 그럼 어느정도라고 감안하면 돼? 아직 남아돈다고 생각하면 되나?
+````
+
+
+### P17 matching (first attempt, restarted) — session `e5195277`
+
+**[18] 10-05 20:01**
+
+````text
+BottleMap 매칭 함수(P17)를 구현해줘. Iteration 1 범위는 "정규화 + 별칭 정확 일치"까지야.
+
+[먼저 읽을 것]
+- 드라이브 iter1/backend의 BottleMap_menu_ai_matching_flow_v2.md 6~8장, 10장
+  (특히 7장 정규화 규칙, 8장 정확 일치, 10장 연수·에디션 충돌)
+- BottleMap_schema_guide_v2.md 6장(카탈로그), 8.4·8.6(extracted_items, resolution_candidates)
+- seed 데이터: catalog_v1_draft.json, labels_v1_1.json (README 포함)
+- 레포 backend/ 구조 (FastAPI + SQLAlchemy 2 + uv)
+코드 쓰기 전에 무엇을 어디에 만들지 계획부터 보여줘.
+
+[만들 것]
+1. backend/app/core/normalize.py
+   - normalize(text: str) -> str. 매칭 플로우 7장 규칙 그대로:
+     NFKC, 앞뒤·연속 공백 정리, 영문 소문자, 불필요한 특수문자 제거,
+     숫자 뒤 연수 표현 정리(12년, 12 Years Old, 12 YO, 12Y → 12), 특수 대시 통일.
+   - 7장에 없는 규칙(예: "aged" 삭제)은 추가하지 마. 표기 변형은 별칭으로 처리하기로 했어.
+   - 소수점은 남겨야 해 (예: "옥토모어 16.1").
+2. backend/app/matching/resolve.py
+   - resolve_product(item: ExtractedProduct, catalog: CatalogLookup) -> ResolutionResult
+   - ExtractedProduct: product_name, brand_name, age_years, edition_name, abv (모두 nullable)
+   - Candidate: product_id, rank, score, method("alias"|"embedding"|"llm"), evidence(dict)
+   - ResolutionResult: status("exact_match"|"ambiguous"|"unmatched"), candidates, proposed_product_id
+   - CatalogLookup은 Protocol로: 정규화된 별칭으로 상품 목록 조회, 상품 속성 조회.
+     DB 모델에 직접 의존하지 마 (카탈로그 모델은 아직 없고 백엔드 담당 영역이야).
+   - 동작:
+     · product_name이 null → unmatched
+     · normalize(product_name)이 정확히 한 상품의 별칭과 일치 + 연수·에디션 충돌 없음
+       → exact_match, 후보 1개(score 1.0, method alias, evidence {"aliasExact": true, ...})
+     · 여러 상품과 일치, 또는 하나지만 충돌 → ambiguous, 일치한 상품 전부
+     · 일치 없음 → unmatched (브랜드 단계는 Iteration 1에서 제외)
+     · 충돌 = 추출값과 상품값이 둘 다 있고 다를 때만. 한쪽이 null이면 충돌 아님.
+   - 함수는 읽기 전용. DB 저장은 하지 않아.
+3. seed JSON을 읽는 메모리용 CatalogLookup 구현 (테스트·평가용).
+   normalized_alias는 seed에 없으니 로드할 때 normalize로 계산해.
+4. 테스트 (pytest):
+   - normalize: 7장 예시(" 딘스톤 12年 " → "딘스톤12"), 12Y/12년/12 Years Old, 대소문자, 대시, 소수점
+   - resolve: exact_match, 여러 상품 일치, 연수 충돌, 일치 없음, product_name null
+5. 평가 스크립트: labels_v1_1.json의 각 항목 raw_name(한/영 병기는 " / "로 나눠 각각)을
+   resolve에 넣고, product_id 정답과 비교해서 exact_match 비율·정답률·오매칭 수를 출력.
+   코냑 4개는 unmatched가 정답이야.
+
+[지킬 것]
+- backend/app/models, 마이그레이션, API 라우터는 건드리지 마 (백엔드 담당 영역).
+- pytest가 없으면 dev 의존성으로만 추가하고 PR 설명에 적어줘.
+- 브랜치 feature/ai-matching에서 작업하고, 끝나면 PR 초안까지 (squash merge 규칙).
+- 이 작업의 AI 사용 내역을 ai/runs/ai_usage_log.md에 이어서 기록해줘.
+````
+
+
+### P17 matching (second attempt, restarted) — session `68471478`
+
+**[19] 10-05 20:05**
+
+````text
+[먼저 읽을 것]
+- _ref/BottleMap_menu_ai_matching_flow_v2.md 6~8장, 10장
+  (특히 7장 정규화 규칙, 8장 정확 일치, 10장 연수·에디션 충돌)
+- _ref/BottleMap_schema_guide_v2.md 6장(카탈로그), 8.4·8.6(extracted_items, resolution_candidates)
+- ai/catalog/ 의 seed 데이터와 README (catalog_v1_draft.json, labels_v1_1.json)
+- 레포 backend/ 구조 (FastAPI + SQLAlchemy 2 + uv)
+코드 쓰기 전에 무엇을 어디에 만들지 계획부터 보여줘.
+````
+
+
+### P17 matching + seed data PR (#4, #5) — session `aec05438`
+
+**[20] 10-05 20:11**
+
+````text
+[먼저 읽을 것]
+- _ref/BottleMap_menu_ai_matching_flow_v2.md 6~8장, 10장
+  (특히 7장 정규화 규칙, 8장 정확 일치, 10장 연수·에디션 충돌)
+- _ref/BottleMap_schema_guide_v2.md 6장(카탈로그), 8.4·8.6(extracted_items, resolution_candidates)
+- ai/catalog/ 의 seed 데이터와 README (catalog_v1_draft.json, labels_v1_1.json)
+- 레포 backend/ 구조 (FastAPI + SQLAlchemy 2 + uv)
+코드 쓰기 전에 무엇을 어디에 만들지 계획부터 보여줘.BottleMap 매칭 함수(P17)를 구현해줘. Iteration 1 범위는 "정규화 + 별칭 정확 일치"까지야.
+
+[만들 것]
+1. backend/app/core/normalize.py
+   - normalize(text: str) -> str. 매칭 플로우 7장 규칙 그대로:
+     NFKC, 앞뒤·연속 공백 정리, 영문 소문자, 불필요한 특수문자 제거,
+     숫자 뒤 연수 표현 정리(12년, 12 Years Old, 12 YO, 12Y → 12), 특수 대시 통일.
+   - 7장에 없는 규칙(예: "aged" 삭제)은 추가하지 마. 표기 변형은 별칭으로 처리하기로 했어.
+   - 소수점은 남겨야 해 (예: "옥토모어 16.1").
+2. backend/app/matching/resolve.py
+   - resolve_product(item: ExtractedProduct, catalog: CatalogLookup) -> ResolutionResult
+   - ExtractedProduct: product_name, brand_name, age_years, edition_name, abv (모두 nullable)
+   - Candidate: product_id, rank, score, method("alias"|"embedding"|"llm"), evidence(dict)
+   - ResolutionResult: status("exact_match"|"ambiguous"|"unmatched"), candidates, proposed_product_id
+   - CatalogLookup은 Protocol로: 정규화된 별칭으로 상품 목록 조회, 상품 속성 조회.
+     DB 모델에 직접 의존하지 마 (카탈로그 모델은 아직 없고 백엔드 담당 영역이야).
+   - 동작:
+     · product_name이 null → unmatched
+     · normalize(product_name)이 정확히 한 상품의 별칭과 일치 + 연수·에디션 충돌 없음
+       → exact_match, 후보 1개(score 1.0, method alias, evidence {"aliasExact": true, ...})
+     · 여러 상품과 일치, 또는 하나지만 충돌 → ambiguous, 일치한 상품 전부
+     · 일치 없음 → unmatched (브랜드 단계는 Iteration 1에서 제외)
+     · 충돌 = 추출값과 상품값이 둘 다 있고 다를 때만. 한쪽이 null이면 충돌 아님.
+   - 함수는 읽기 전용. DB 저장은 하지 않아.
+3. seed JSON을 읽는 메모리용 CatalogLookup 구현 (테스트·평가용).
+   normalized_alias는 seed에 없으니 로드할 때 normalize로 계산해.
+4. 테스트 (pytest):
+   - normalize: 7장 예시(" 딘스톤 12年 " → "딘스톤12"), 12Y/12년/12 Years Old, 대소문자, 대시, 소수점
+   - resolve: exact_match, 여러 상품 일치, 연수 충돌, 일치 없음, product_name null
+5. 평가 스크립트: labels_v1_1.json의 각 항목 raw_name(한/영 병기는 " / "로 나눠 각각)을
+   resolve에 넣고, product_id 정답과 비교해서 exact_match 비율·정답률·오매칭 수를 출력.
+   코냑 4개는 unmatched가 정답이야.
+
+[지킬 것]
+- backend/app/models, 마이그레이션, API 라우터는 건드리지 마 (백엔드 담당 영역).
+- pytest가 없으면 dev 의존성으로만 추가하고 PR 설명에 적어줘.
+- 브랜치 feature/ai-matching에서 작업하고, 끝나면 PR 초안까지 (squash merge 규칙).
+- 이 작업의 AI 사용 내역을 ai/runs/ai_usage_log.md에 이어서 기록해줘.
+````
+
+**[21] 10-05 20:15**
+
+````text
+계획 좋아. 아래만 반영해서 진행해줘.
+
+[결정]
+1. uv: pip install uv로 설치하고 uv add --dev pytest로 lock까지 갱신해줘.
+2. ai/catalog/는 별도 PR로 먼저 올려줘 (브랜치 feature/ai-catalog-seed).
+   .gitignore의 _ref/ 추가도 그 PR에 같이 넣어줘. 그다음 feature/ai-matching 진행.
+
+[에디션 충돌 판정 수정]
+카탈로그 edition_name은 영어인데 추출값은 한글일 수 있어 (Lasanta vs 라산타).
+- 추출 에디션을 정규화한 값이 상품의 edition_name(정규화) 또는 그 상품 별칭(정규화) 중
+  하나에 포함되면 일치(editionExact), 어디에도 없으면 충돌(editionConflict).
+- 상품에만 에디션이 있으면 충돌 아님 → exact 허용.
+- 추출값에만 에디션이 있으면 exact 금지 → ambiguous (evidence에 editionOnlyInExtracted).
+- 10.2를 엄격히 읽은 것과 다르다는 점을 PR 설명에 적어줘.
+  이를 위해 CatalogLookup에 상품의 정규화 별칭 목록을 얻는 메서드를 추가해도 돼.
+
+[A / B 병기 처리를 resolve_product에 추가]
+- product_name 전체로 먼저 정확 일치를 찾고, 없고 " / "가 들어 있으면 나눠서 각 부분을 찾아.
+- 두 부분이 같은 상품 → 그 상품으로 진행, 서로 다른 상품 → ambiguous(후보 합침),
+  한쪽만 일치 → 그 결과 사용. evidence에 splitBilingual: true 기록.
+- 평가 스크립트도 직접 나누지 말고 raw_name을 통째로 resolve_product에 넣게 바꿔줘.
+  그래야 이 처리까지 같이 검증돼.
+
+나머지(normalize 순서, 공백 전부 제거, 순위 규칙, 테스트 3종, 사용 로그 신규 생성)는 계획대로 좋아.
+````
+
+**[22] 10-05 20:25**
+
+````text
+gh 설치하려면 어떻게 해야해
+````
+
+**[23] 10-05 20:27**
+
+````text
+로그인까지 끝났어. 이제 PR 만들자.
+````
+
+**[24] 10-05 20:29**
+
+````text
+잠깐만. 사용 로그를 바꾸어 수정했다는게, 혹시 다른 사람걸 이야기하는 건 아닌거지? 그냥 네가 #4를 push 했다가 이제 #5가 생겼다 이런식으로 받아들이면 되는거지?
+````
+
+**[25] 10-05 20:30**
+
+````text
+#4를 squash merge하면 #5는 아래 명령으로 main 위로 옮기고 base를 main으로 바꿔야 합니다. 머지되면 알려 주세요. 제가 rebase하고 base도 바꿔 드리겠습니다. 이건 무슨 말이야?
+````
+
+**[26] 10-05 20:30**
+
+````text
+아하. 그러니까 sqaush를 하려면 반드시 #4를 먼저 머지하고 그다음 5를 머지해야 한다?
+````
+
+**[27] 10-05 20:31**
+
+````text
+근데 머지 반드시 한 명의 accept 더 있어야 하지 않나? 독자적으로 머지 가능한가?
+````
+
+**[28] 10-05 20:32**
+
+````text
+아하. 아니야. 그런 약속은 없었어. 그러면 네가 머지하고 #5 바꾸고 하는 작업까지 일괄적으로 진행하자 리뷰어는 필요없어
+````
+
+**[29] 10-05 20:34**
+
+````text
+#5도 Draft 해제하고 머지해줘. 그리고 최종 결과 보고서 만들어줘.
+````
+
+
+### A4 extraction module (PR #10) — session `33356de5`
+
+**[30] 10-06 12:10**
+
+````text
+이번 작업은 P14 추출 실험 코드를 팀 레포에 올리고, 백엔드에서 호출할 수 있는 추출 함수로 정리하는 거야.
+아래 단계를 순서대로 진행하고, [멈춤]에서는 반드시 내 확인을 받고 넘어가.
+Python은 conda 환경 swpp3를 써.
+
+## 참고 자료
+- 이 폴더(bottlemap-p14): P14 실험 코드, CLAUDE.md, ai/docs/, ai/runs/ 결과
+- 팀 레포: https://github.com/snuhcs-course/swpp-2026-project-team-19 (이 PC에 이미 클론돼 있으면 그걸 쓰고, 없으면 새로 클론)
+- 레포의 backend/ 구조, 특히 backend/app/matching/ (P17, 내가 만든 코드)와 backend/pyproject.toml
+- 출력 형식 기준: 드라이브의 BottleMap_menu_ai_matching_flow_v2.md 4.3장 (아래 "출력 형식"에 요약)
+
+## 0단계: 현황 파악 [멈춤]
+코드를 쓰기 전에 아래만 보고해줘.
+1. 이 폴더의 실험 코드 파일 목록과 각 역할 한 줄
+2. P14에서 채택한 조건(A2: Flash-Lite + thinking medium)의 정확한 모델 ID와 호출 설정
+3. ai/runs/의 결과 파일 목록과 summary.md의 핵심 수치
+4. 레포가 이 PC 어디에 있는지, main이 최신인지
+5. git에 올리면 안 되는 것(사진, .env, API 키)이 실험 폴더 어디에 있는지
+
+## 1단계: 설계 확인 [멈춤]
+실험 출력 형식과 아래 4.3장 형식의 차이를 표로 정리하고, 어떻게 변환할지 제안해줘.
+특히 이 세 가지는 꼭 짚어줘:
+- 잔/병 가격(unit)을 options의 optionLabel·pourMl로 어떻게 옮길지
+- 실험에서는 비위스키 섹션을 아예 빼고 추출했는데, 4.3장은 section_header·description·unknown도 lineType으로 반환하라고 함. 이 차이를 어떻게 처리할지
+- 실험 프롬프트를 그대로 쓸 수 있는지, 바꿔야 한다면 무엇을
+
+출력 형식 (4.3장):
+{ "items": [ { "itemOrder", "rawText", "lineType": "product|section_header|description|unknown",
+  "productName", "brandText", "ageYears", "editionName", "abv",
+  "options": [ { "optionLabel", "pourMl", "priceKrw" } ], "confidence" } ] }
+
+## 2단계: 구현
+브랜치: main에서 feature/ai-extraction 생성
+1. ai/extract/ 에 P14 실험 코드와 결과 요약(summary.md)을 그대로 보존 (P14 기록용)
+2. backend/app/extraction/ 에 추출 모듈:
+   - 함수 하나: 이미지 바이트와 MIME 타입을 받아 4.3장 형식 결과를 반환
+   - 모델 ID와 thinking 설정은 하드코딩하지 말고 설정(환경변수)으로
+   - API 키는 환경변수 GEMINI_API_KEY에서만 읽기
+   - 응답 검증: lineType 값, 숫자 범위, 옵션 구조. 검증 실패 시 명확한 예외
+   - DB에 쓰지 않음. 호출하는 쪽(해울의 P18)이 저장함
+3. Gemini SDK 의존성은 backend에서 uv로 추가하고 lock 갱신
+4. 테스트: Gemini 응답을 가짜(mock)로 넣은 단위 테스트. 테스트에서 실제 API를 부르지 말 것
+5. 실제 API 확인은 사진 1장 × 1회만, 결과를 나한테 보여줘 [멈춤]
+
+## 3단계: 마무리 [멈춤]
+- 기존 테스트 포함 전체 pytest 통과 확인
+- ai/runs/ai_usage_log.md에 이번 작업 기록 추가 (기존 형식 그대로: 도구, 사람 결정, AI가 만든 것, 검증, 문제)
+- 커밋 목록에 사진·.env·키가 없는지 확인
+- PR 생성 (base: main). 제목 예: "A4: Add menu extraction module from P14 (Vision LLM)"
+- PR 설명에 4.3장 대비 결정 사항과 P18에서 호출하는 방법 예시를 적어줘
+
+## 절대 하지 말 것
+- 머지하지 마. PR까지만. 팀 규칙상 승인 1명 후 머지야
+- 해울 영역(backend/app/api/, models/, alembic/, P18 관련 코드)은 수정하지 마
+- 사진, .env, API 키를 커밋하지 마
+- 태스크 번호를 근거 없이 붙이지 마. 이 작업은 A4야
+````
+
+**[31] 10-06 12:13**
+
+````text
+결정할게.
+1. Python: swpp3에 uv 설치하고 uv가 관리하는 3.12로 backend/.venv 만들어 (P17 때와 같은 방식).
+2. ai/runs/: summary.md뿐 아니라 run JSON, manifest, scores, run.log까지 전부 올려. 재현과 검증 근거로 필요해. 단, 커밋 전에 JSON 안에 이미지 base64나 키가 없는지 한 번 더 검사해줘.
+3. ai/eval/: 포함해. score.py, test_score.py, report.py 전부.
+4. ai_usage_log.md: 제안대로 main 형식에 P14 기록을 이어 붙여. 덮어쓰지 마.
+5. 첫 커밋은 .gitignore 보강(루트 .env 차단)으로 하고, git status로 .env가 안 보이는지 확인해줘.
+6. 브랜치는 origin/main(fb398b9)에서 feature/ai-extraction으로 따.
+7. backend 모듈은 실험과 같은 호출 방식(google-genai 2.28.0, Interactions API, A2 설정)을 써서 실험 결과와 동작이 같게 해줘. 버전도 고정해.
+
+이대로 1단계(4.3장 대비 설계)로 넘어가.
+````
+
+**[32] 10-06 13:22**
+
+````text
+결정할게.
+1. 비상품 줄: 추천안대로. 이번 PR은 product만 반환하고, 4.3장과의 차이와 그 대가(검수에서 제외된 줄이 안 보임)를 PR에 명시해. 프롬프트 v2는 후속 과제로 PR에 적어둬.
+2. confidence, brandText, ageYears, editionName, abv: null로 가. PR에 "현재 항상 null"이라고 눈에 띄게 적어줘.
+3. 반환값: {"items": [...], "meta": {...}} 구조로. items는 4.3장 형식 그대로 두고, meta에는 모델 ID, thinking 설정, 프롬프트 해시, 토큰(입력/출력/thought), 지연시간, 재시도 횟수, 그리고 변환 전 원본 v1 출력(JSON)까지 넣어줘. P18이 raw_output으로 저장할 수 있게.
+4. 재시도: 기본값은 실험 값(6회, 요청 300초, 전체 330초) 그대로 두고 환경변수로 바꿀 수 있게. PR 설명에 "최악의 경우 수 분 소요 → P18에서는 요청 안에서 동기로 부르지 말고 백그라운드 작업으로 호출해야 함"을 적어줘.
+
+그 외에는 설계안대로 2단계 구현 진행해. 실제 API 확인(사진 1장 × 1회)에서 멈추고 결과 보여줘.
+````
+
+**[33] 10-06 13:38**
+
+````text
+좋아, 3단계로 가. 그 전에 두 가지만 확인해줘.
+1. backend에서 uvicorn으로 앱을 띄워서 정상 기동하는지 확인하고 바로 꺼줘 (websockets 다운그레이드 영향 확인용).
+2. git ls-files로 루트 .env.example과 backend/.env.example이 추적되고 있는지 확인해줘.
+
+3단계 진행할 때 PR 설명에 이것들을 넣어줘:
+- 이번 실제 API 확인은 프롬프트 예시 사진(fewshot_78)이라 정확도 근거가 아니고 "P14와 동작이 같다"는 확인용임. 정확도 근거는 P14 A2 결과(0.996)
+- websockets 17.2 → 16.1.1 다운그레이드와 기동 확인 결과
+- DB 테스트 41개는 로컬에 Postgres가 없어서 건너뜀 → 리뷰어 환경에서 확인 부탁
+- 4.3장과의 차이(product만 반환, 각종 필드 null, confidence null, rawText에 가격 없음, itemOrder가 메뉴판 순서를 보장하지 않음)
+- P18 호출 예시와 "백그라운드 작업으로 호출해야 함"
+- 후속 과제: 프롬프트 v2(4.3 전체 반환)
+리뷰어는 양해울과 남호진 둘 다 지정해줘. 둘 중 한 명만 승인하면 돼. 머지는 하지 마.
+````
+
+
+### A6 connect extractor to upload (PR #14) — session `7cc776e3`
+
+**[34] 10-06 17:25**
+
+````text
+이번 작업은 A4 추출 모듈(extract_menu)을 P18 업로드 처리에 실제로 연결하는 거야.
+지금 서버는 MENU_EXTRACTOR=mock만 지원해서, 업로드한 사진과 상관없이 가짜 결과가 나와.
+아래 단계를 순서대로 진행하고, [멈춤]에서는 반드시 내 확인을 받고 넘어가.
+
+## 환경
+- 레포: C:\Users\user\Desktop\Bottlemap_P14\swpp-2026-project-team-19
+- 먼저 git fetch 하고 origin/main(ad453b0 이후)에서 브랜치 feature/a6-gemini-extractor를 따
+- backend/.venv (uv, Python 3.12)는 A4 때 만든 걸 써
+
+## 0단계: 현황 파악 [멈춤]
+코드를 쓰기 전에 아래를 읽고 보고해줘.
+1. backend/app/adapters/extraction.py: MenuExtractor 규격, ExtractionResult와 ExtractedItemData 필드, ExtractionError(raw_output), parse_extraction_response, MockMenuExtractor가 결과를 채우는 방식
+2. backend/app/api/deps.py: 추출기를 고르는 방식
+3. 업로드 처리 쪽 서비스: 추출기를 어디서 어떻게 부르고, 결과와 raw_output을 어떻게 저장하는지, 백그라운드로 도는지
+4. backend/app/extraction/ (A4): extract_menu 입력·반환({"items", "meta"}), 예외 종류
+5. 연결할 때 맞춰야 하는 것을 표로:
+   - ExtractionResult의 각 필드를 A4 결과의 무엇으로 채울지 (특히 approach, 모델 정보, raw_output)
+   - A4 예외 4종을 adapter의 ExtractionError로 어떻게 바꿀지
+   - 업로드 API가 받는 이미지 형식과 A4가 받는 형식(jpeg/png)이 같은지. 다르면 어떻게 할지
+   - filename 인자를 쓸 일이 있는지
+
+## 1단계: 구현
+1. 새 파일 backend/app/adapters/gemini_extraction.py에 GeminiMenuExtractor 클래스
+   - MenuExtractor 규격을 그대로 구현
+   - 안에서 extract_menu(image, content_type)를 부르고, items는 parse_extraction_response에 통과시켜
+   - raw_output에는 A4의 meta 전체(원본 v1 출력, 모델 ID, 토큰, 지연시간, 재시도 횟수)를 넣어
+   - A4 예외는 모두 adapter의 ExtractionError로 바꾸고, 원본 출력이 있으면 raw_output에 담아
+   - 기존 adapters/extraction.py는 import만 하고 수정하지 않는 걸 원칙으로 해. 꼭 바꿔야 하면 [멈춤]하고 이유를 말해줘
+2. backend/app/api/deps.py: MENU_EXTRACTOR=gemini 선택지 추가
+   - gemini를 골랐는데 GEMINI_API_KEY나 모델 설정이 없으면, 첫 업로드 때가 아니라 서버 시작 시점에 명확한 에러가 나게 해
+   - 에러 메시지의 supported 목록도 갱신
+3. backend/.env.example과 README의 환경변수 표 갱신 (기본값은 mock 그대로)
+
+## 2단계: 테스트
+1. extract_menu를 가짜로 바꾼 단위 테스트: 정상 변환, 예외 4종 변환, raw_output 보존, deps의 gemini 선택, 설정 누락 시 시작 에러
+2. 테스트에서 실제 API를 부르지 마
+3. 기존 테스트 포함 전체 pytest. DB 테스트가 건너뛰어지면 몇 개 건너뛰었는지 보고해줘
+
+## 3단계: 실제 확인 [멈춤]
+1. 로컬 Postgres가 있으면: MENU_EXTRACTOR=gemini로 서버를 띄우고, 실제 업로드 API로 bottlemap-p14/data/fewshot의 사진 1장을 올린 다음, 처리가 끝날 때까지 상태를 조회하고 리뷰 데이터를 받아와. 항목 수와 첫 3개 항목, 매칭 결과를 보여줘
+2. Postgres가 없으면: GeminiMenuExtractor를 직접 불러서 같은 사진 1장으로 확인하고, 서버 확인은 못 했다고 명시해
+3. 실제 API 호출은 사진 1장 × 1회만
+
+## 4단계: 마무리 [멈춤]
+- ai/runs/ai_usage_log.md에 이번 작업 기록 추가 (기존 형식 그대로)
+- 커밋에 .env, 키, 사진이 없는지 확인
+- PR 생성 (base: main). 제목: "A6: Connect the Gemini extractor to menu import processing"
+- PR 설명에: 사용법(MENU_EXTRACTOR=gemini + 필요한 환경변수), 필드 매핑 표, 예외 처리, 테스트 결과(건너뛴 테스트 수 포함), 실제 확인 결과
+- 리뷰어: 양해울, 남호진. 머지하지 마
+
+## 절대 하지 말 것
+- A4 추출 로직, 프롬프트, 설정값 변경
+- 업로드 처리 서비스의 동작 변경, models/와 alembic/ 수정
+- 기본값을 gemini로 바꾸기 (mock 유지. 테스트와 팀원 환경이 키 없이 돌아가야 해)
+- 머지
+````
+
+**[35] 10-06 17:28**
+
+````text
+네 가지 다 제안대로 가.
+1. main.py lifespan 추가 OK. PR 설명에 "공용 파일 변경: 서버 시작 시 추출기 설정 검사, mock일 때는 영향 없음"을 눈에 띄게 적어줘.
+2. adapters/extraction.py는 import만.
+3. 3단계는 GeminiMenuExtractor 직접 호출 방식으로 해. PR에 서버 경유 확인은 못 했다고 명시해줘.
+4. ModelCallError는 raw_output={"attempts": n}으로.
+매핑 표와 pipeline_version 이름도 제안대로 진행해. 1단계 시작해줘.
+````
+
+**[36] 10-06 17:35**
+
+````text
+좋아, 4단계 진행해. 커밋 점검 때 두 가지 추가해줘.
+1. git diff origin/main --stat으로 uv.lock과 pyproject.toml이 바뀌지 않았는지 확인해. 바뀌었으면 되돌리고 알려줘. (로컬 venv가 3.14라서 확인 필요)
+2. PR 설명에 넣어줘:
+   - 로컬 테스트는 Python 3.14 venv에서 실행했고, DB 테스트 186개는 Postgres가 없어서 건너뜀
+   - 실제 확인 사진은 가이드라인 예시 원본이라 매칭률(18/21)이 실제보다 높을 수 있음. 일반 성능 근거는 평가셋 기준 결과
+   - main.py lifespan 변경은 공용 파일 변경이라는 점
+PR 올리면 링크랑 PR 번호 알려줘. 머지는 하지 마.
+````
+
+**[37] 10-06 17:38**
+
+````text
+스케줄 시트에 넣을 AGENT HOURS, TOKENS 정리해줘
+````
+
+---
+
+## Haeul (ChatGPT)
+
+[Prompts, verbatim, with date]
+
+## Hojin (ChatGPT)
+
+[Prompts, verbatim, with date]
