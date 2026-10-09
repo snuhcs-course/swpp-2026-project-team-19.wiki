@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="500" fill="#ffffff"/>
+
+  <!-- AWS region -->
+  <rect x="220" y="30" width="550" height="440" rx="14" fill="#fff7ed" stroke="#f59e0b" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="240" y="58" font-size="15" font-weight="600" fill="#b45309">AWS · Seoul region</text>
+
+  <!-- EC2 -->
+  <rect x="250" y="80" width="270" height="350" rx="12" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="268" y="106" font-size="14" font-weight="600" fill="#b45309">EC2</text>
+
+  <rect x="275" y="125" width="220" height="80" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="385" y="160" font-size="17" font-weight="700" fill="#1e3a8a" text-anchor="middle">FastAPI server</text>
+  <text x="385" y="184" font-size="13" fill="#334155" text-anchor="middle">REST API</text>
+
+  <rect x="275" y="300" width="220" height="90" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="385" y="337" font-size="17" font-weight="700" fill="#1e3a8a" text-anchor="middle">Menu import</text>
+  <text x="385" y="358" font-size="17" font-weight="700" fill="#1e3a8a" text-anchor="middle">processing</text>
+  <text x="385" y="379" font-size="13" fill="#334155" text-anchor="middle">background task</text>
+
+  <line x1="385" y1="205" x2="385" y2="296" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="395" y="255" font-size="12" fill="#475569">after upload</text>
+
+  <!-- RDS -->
+  <g transform="translate(590,90)">
+    <path d="M0,16 A80,16 0 0,1 160,16 L160,94 A80,16 0 0,1 0,94 Z" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+    <path d="M0,16 A80,16 0 0,0 160,16" fill="none" stroke="#10b981" stroke-width="1.5"/>
+    <text x="80" y="58" font-size="17" font-weight="700" fill="#065f46" text-anchor="middle">PostgreSQL</text>
+    <text x="80" y="80" font-size="13" fill="#334155" text-anchor="middle">RDS · no public access</text>
+  </g>
+
+  <!-- S3 -->
+  <g transform="translate(590,235)">
+    <path d="M0,16 A80,16 0 0,1 160,16 L160,94 A80,16 0 0,1 0,94 Z" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+    <path d="M0,16 A80,16 0 0,0 160,16" fill="none" stroke="#10b981" stroke-width="1.5"/>
+    <text x="80" y="58" font-size="17" font-weight="700" fill="#065f46" text-anchor="middle">Menu photos</text>
+    <text x="80" y="80" font-size="13" fill="#334155" text-anchor="middle">S3 · private bucket</text>
+  </g>
+
+  <!-- EC2 to stores -->
+  <line x1="520" y1="145" x2="586" y2="145" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="520" y1="290" x2="586" y2="290" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Android app -->
+  <rect x="25" y="70" width="130" height="190" rx="22" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <rect x="70" y="81" width="40" height="6" rx="3" fill="#94a3b8"/>
+  <text x="90" y="155" font-size="17" font-weight="700" fill="#0f172a" text-anchor="middle">Android app</text>
+  <text x="90" y="179" font-size="13" fill="#334155" text-anchor="middle">Customer mode</text>
+  <text x="90" y="197" font-size="13" fill="#334155" text-anchor="middle">Owner mode</text>
+
+  <line x1="155" y1="165" x2="271" y2="165" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="187" y="155" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">HTTPS</text>
+
+  <!-- Gemini -->
+  <rect x="805" y="375" width="170" height="80" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="890" y="408" font-size="17" font-weight="700" fill="#4c1d95" text-anchor="middle">Gemini API</text>
+  <text x="890" y="431" font-size="13" fill="#334155" text-anchor="middle">menu extraction</text>
+
+  <path d="M495,370 C600,420 700,425 801,415" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="690" y="404" font-size="12" fill="#475569" text-anchor="middle">photo + prompt</text>
+</svg>

@@ -28,6 +28,7 @@
 | 1.0 | 2026-10-04 | Initial document structure. |
 | 1.1 | 2026-10-07 | Filled in Section 1 (architecture, components, data flows, technology stack, decisions) and the endpoint summary in 2.4 based on the Iteration 1 implementation. |
 | 1.2 | 2026-10-07 | Marked the Iteration 1 implementation status in 2.2, 2.3, 2.5, and 2.6, and recorded the adopted extraction approach. |
+| 1.3 | 2026-10-09 | Revised Section 1 against the deployed system: architecture diagram, component scope, technology stack, and three more architectural decisions. |
 
 ---
 
@@ -35,23 +36,12 @@
 
 ### 1.1 High-Level Architecture
 
-BottleMap is a client-server system made of an Android app, a FastAPI backend, and a PostgreSQL database. All AI processing (menu extraction and product matching) runs on the server. The app talks only to the backend API over HTTPS.
+BottleMap is a client-server system made of an Android app, a FastAPI backend, and a PostgreSQL database. The app talks only to the backend API over HTTPS. The server does all AI work; the app never calls Gemini directly.
 
-```mermaid
-flowchart LR
-    APP["Android app<br/>(Customer / Owner mode)"] -->|HTTPS| CADDY["Caddy<br/>(TLS termination)"]
-    subgraph EC2["AWS EC2 (Seoul region)"]
-        CADDY --> API["FastAPI server<br/>(Uvicorn, systemd)"]
-        API --> BG["Menu import processing<br/>(background task)"]
-    end
-    API --> DB[("PostgreSQL<br/>AWS RDS")]
-    BG --> DB
-    API --> S3[("Menu photos<br/>AWS S3, private")]
-    BG --> S3
-    BG -->|image + prompt| GEM["Gemini API<br/>(menu extraction)"]
-```
+![High-level architecture](docs/images/design/architecture.svg)
 
 - After an upload the app gets a response right away and checks the result by polling.
+- Menu processing runs as a background task inside the API process, not on a separate worker.
 - The database has no public access; only the EC2 server can connect to it.
 - Menu photos are kept in a private S3 bucket. The app sees them only through short-lived presigned URLs issued by the server.
 
@@ -60,47 +50,53 @@ flowchart LR
 | Component | Responsibility | Owner |
 |---|---|---|
 | Android app | Customer search and result screens; owner menu upload, review, and publish screens; API calls | Hojin Nam |
-| Backend API | Request validation, authentication, menu upload/review/publish, catalog and search APIs | Haeul Yang |
+| Backend API | Request validation, temporary token login, menu upload/review/publish, operator bar list and upload history, catalog and search APIs | Haeul Yang |
 | Menu import pipeline | Background processing after upload: extraction → matching → draft menu diff | Haeul Yang (extraction and matching modules: Jinwoo Park) |
 | AI modules | Menu extraction (Gemini vision LLM), name normalization, product matching, evaluation set and experiments | Jinwoo Park |
-| Database | Bars, catalog (brands, products, aliases), published menus, upload and extraction records | Haeul Yang (catalog content: Jinwoo Park) |
+| Data storage | PostgreSQL: bars, catalog (brands, products, aliases), published menus, upload and extraction records. <br>S3: uploaded menu photos | Haeul Yang (catalog content: Jinwoo Park) |
 
 ### 1.3 Key Data Flows
 
 This section summarizes the three main flows. The full sequence for menu import is in [2.5 Menu Import Pipeline](#25-menu-import-pipeline).
 
 **Menu registration (owner)**
+
 1. The app picks a bar and uploads a menu photo with `POST /api/bars/{barId}/menu-imports`.
 2. The server stores the photo in S3, creates the import records, and returns `202` right away.
 3. A background task extracts each photo with Gemini, matches each product line against the catalog, builds a diff against the current menu, and sets the import to `ready_for_review`.
 4. The app polls `GET /api/menu-imports/{id}` until it receives the review data.
 
 **Review and publish (owner)**
+
 5. The owner submits all review decisions at once with `POST /api/menu-imports/{id}/review-and-apply`.
 6. The server re-validates the decisions and updates the catalog and the published menu in one transaction. AI is not called again at this step.
 
 **Whisky search (customer)**
+
 7. The app sends the search term to `GET /api/search/bars`.
-8. The server normalizes the term and resolves it to catalog products (exact alias → brand → partial match, stopping at the first step that finds a product). It returns the bars whose published menu includes that product, with price and glass/bottle options. Search does not use embeddings or an LLM.
+8. The server normalizes the term and resolves it to catalog products (exact alias → brand → partial match, stopping at the first step that finds a product). It returns the bars whose published menu includes those products, with price and glass/bottle options. Search does not use embeddings or an LLM.
 
 ### 1.4 Technology Stack & External Libraries
 
 | Area | Technologies |
 |---|---|
 | Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Retrofit 2.11, OkHttp, Moshi · minSdk 26, targetSdk 36 |
-| Backend | Python 3.12+, FastAPI, SQLAlchemy 2, Alembic, PyJWT, boto3, Pillow, uv (package manager) |
-| Database | PostgreSQL (18 in local development; AWS RDS in deployment) |
+| Backend | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, psycopg 3, PyJWT, boto3, Pillow, uv (package manager) |
+| Database | PostgreSQL 18 (local development, CI, and AWS RDS) |
 | AI | Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK |
 | Infrastructure | AWS EC2 (Ubuntu 24.04), RDS, S3, Caddy (HTTPS), domain `bottlemap.o-r.kr` |
-| Testing and CI/CD | pytest, pytest-cov, GitHub Actions. Backend tests run on pull requests and on pushes to `main`; when `main` passes, it is deployed to EC2 automatically and the deployment is checked against the commit hash reported by `/health`. |
+| Testing and CI/CD | Android: JUnit 4 unit tests. <br>Backend: pytest, pytest-cov.  <br>GitHub Actions runs the backend tests on pull requests and on pushes to `main`; when `main` passes, it is deployed to EC2 automatically and the deployment is checked against the commit hash reported by `/health`. |
 
 ### 1.5 Architectural Decisions & Rationale
 
 | Decision | Rationale |
 |---|---|
+| AI results are never published directly; the operator confirms them in a review step before the menu changes. | Extraction and matching can be wrong, and a wrong product or price on a published menu misleads customers. The published menu changes only through `review-and-apply`, which accepts per-line corrections (product, name, prices, rejected lines, ignored changes). The Iteration 1 app confirms the AI proposal as is; editing in the app is not implemented yet. (See [2.5](#25-menu-import-pipeline).) |
 | Menu imports are processed asynchronously, and the app checks the result by polling. | AI processing takes much longer than a normal HTTP request, so it cannot finish inside the upload request. Progress updates are one-way and infrequent, so polling was chosen over SSE or WebSocket. (See [2.5](#25-menu-import-pipeline).) |
+| Background processing runs inside the API process, without a separate queue or worker. | At demo scale this avoids running queue infrastructure. The cost is a single Uvicorn worker, and an import being processed when the server restarts stays in `processing`. |
 | Menu extraction uses a vision LLM (Gemini Flash-Lite, thinking level medium). | OCR + LLM parsing was the other candidate. The vision LLM was tested first and reached 0.996 item accuracy on the Iteration 1 evaluation set, above the adoption threshold of 0.85. With minimal thinking it reached only 0.674. (See [2.6](#26-ai-components).) |
-| External services (AI, storage) sit behind adapter interfaces. | Providers can be replaced, and tests can swap in fake implementations. (See [2.2](#22-backend-design).) |
+| Review submission and publishing run in one `SERIALIZABLE` transaction. | A review is applied completely or not at all, concurrent requests cannot publish a mixed menu, and a review based on outdated data is rejected with `REVIEW_OUTDATED`. (See [2.7](#27-implementation-level-decisions).) |
+| The backend reaches Gemini and photo storage only through two small interfaces of its own, `MenuExtractor` and `ImageStorage`. A setting picks the implementation. | The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. (See [2.2](#22-backend-design).) |
 
 ---
 
