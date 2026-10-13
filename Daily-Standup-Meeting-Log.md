@@ -1,5 +1,22 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-10-11 — Iteration 2 Kick-off
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Decisions:**
+- Finalized the Iteration 2 task plan, focusing on a usable Android beta and whisky-search experience for the 10/21 midterm presentation.
+- Prioritize Google login and allow guest search. Defer Kakao login and owner registration/authentication UI to later iterations. Iteration 2 user testing will focus on customer search; owner features and testing move to Iteration 3.
+- Confirmed the API contracts. Use a UX flow diagram to define navigation, then refine individual screens in Figma. Implement Bar Detail after integrating the map API.
+- Experiment with Naver Search API for registering new products in the database. Determine confidence thresholds only after evaluating accuracy.
+- Compare Google Vision AI and CLOVA OCR with the current extraction approach in terms of accuracy and cost. Set further AI accuracy targets after beta testing.
+
+**Action items:**
+- **Hojin:** Refine customer UX flows and Figma screens; implement Google login, search UI, and map-connected Bar Detail.
+- **Haeul:** Support Google authentication, search/detail APIs, map integration, and testing.
+- **Jinwoo:** Evaluate OCR alternatives, experiment with Naver-assisted product registration, and measure matching accuracy.
+- **All:** Follow the agreed Iteration 2 schedule and prepare for customer-focused testing and the 10/21 presentation.
+
 ## 2026-10-07 — TA check-in
 
 **TA feedback:**
