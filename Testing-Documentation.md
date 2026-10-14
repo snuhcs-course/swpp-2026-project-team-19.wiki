@@ -30,6 +30,12 @@
 
 ## Document Revision History
 
+| Version | Date | Major Changes |
+|---|---|---|
+| 1.0 | 2026-10-14 | Initial document structure. Filled in Section 1 (test responsibility and schedule), and the shared test-case format in 3.1. |
+
+---
+
 ## 1. Test Responsibility & Schedule (Iteration 2)
 
 ### 1.1 Test Ownership by Component
