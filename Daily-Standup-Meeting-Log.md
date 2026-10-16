@@ -1,5 +1,24 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-10-14 — Iteration 2 Progress Check
+
+**Attendees:** Jinwoo, Hojin, Haeul
+
+**Decisions:**
+- Use CLOVA OCR together with Google's LLM to improve menu extraction accuracy. Consider using a local GPU server for embeddings.
+- Explore Naver Search API for identifying official product information and Korean aliases.
+- Implement Google login using Supabase Auth.
+- Display bar locations as markers in an embedded Kakao Map, using coordinates provided by the backend.
+- Add a nearby-bars feature: a swipeable carousel of bars within 500 m and a map view showing nearby bars.
+- Include the owner menu-registration flow (photo upload → extraction → menu publication) in the Android app for the 10/21 presentation.
+- Each member will complete the testing documentation for their own area.
+
+**Action items:**
+- **Hojin:** Implement the Kakao Map, nearby-bar carousel, and owner menu-registration UI for the midterm demo.
+- **Haeul:** Provide bar coordinates through the backend and support Supabase Google login integration.
+- **Jinwoo:** Integrate the OCR/LLM approach and investigate Naver-based Korean aliases and embeddings.
+- **All:** Complete area-specific testing documentation and prepare for the 10/17 feature freeze.
+
 ## 2026-10-11 — Iteration 2 Kick-off
 
 **Attendees:** Hojin, Haeul, Jinwoo
