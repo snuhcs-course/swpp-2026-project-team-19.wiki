@@ -1,5 +1,26 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-10-18 — Midterm Preparation & AI Progress Review
+
+**Attendees:** Jinwoo, Hojin, Haeul
+
+**Updates:**
+- AI menu extraction achieved **94.5% item accuracy** on 14 photos from two previously unseen bars; price accuracy was **100% among correctly identified items**. Average processing time was about 30 seconds per photo.
+- Product matching automatically resolved 173 of 308 lines, with one incorrect match. Korean whisky aliases remain an important improvement area.
+- Reviewed remaining Android implementation, backend testing, and midterm demo preparation.
+
+**Decisions:**
+- Hojin will coordinate the English midterm slides for submission by **10/19 23:59**. Implementation and demo verification may continue on 10/20.
+- Prioritize a stable customer search and bar-detail demo. Distinguish verified features from planned improvements in presentation materials.
+- Plan to complete AI CI on 10/20. Backend work will focus on testing and search filtering; Android work will focus on remaining features, device testing, and developer/user build variants.
+- For Iteration 3, investigate similarity-based search and embeddings, and improve the owner review flow for products missing from the catalog.
+
+**Action items:**
+- **Hojin:** Finalize slides; complete and test the Android demo; prepare distribution builds.
+- **Haeul:** Finish backend tests and improve search filtering.
+- **Jinwoo:** Prepare AI evaluation evidence and complete AI CI.
+- **All:** Verify actual implementation status and rehearse the midterm demo.
+
 ## 2026-10-14 — Iteration 2 Progress Check
 
 **Attendees:** Jinwoo, Hojin, Haeul
