@@ -32,6 +32,7 @@
 | 1.4 | 2026-10-09 | Revised Section 2 against the implementation: wrote the Android app design (2.1), updated the backend structure, class diagrams, and request handling (2.2), corrected the data model rules (2.3), filled the API common rules, examples, and errors (2.4), rewrote the menu import pipeline for in-process background processing (2.5), documented the prompt v1 extraction format and Iteration 1 matching behavior (2.6), and filled the implementation-level decisions (2.7). |
 | 1.5 | 2026-10-20 | Updated the AI parts for Iteration 2: hybrid extraction (CLOVA OCR + Gemini) adopted over the vision LLM alone, the matching rules S1–S3 now used in menu import, the LLM matching layer and Naver Search results (evaluated, not on the server), and the AI tests in CI (1.2–1.5, 2.3, 2.5, 2.6). |
 | 1.6 | 2026-10-21 | Revised Section 1 for Iteration 2: new architecture diagram (Supabase Auth, Kakao Maps, Caddy, CLOVA OCR, GitHub Actions, customer features), sign-in, public customer APIs, and hosting in 1.1; component table with links to Section 2 in 1.2; sign-in, map, and nearby-bar flows and the corrected search order in 1.3; sign-in, maps, and CI/CD rows in 1.4; four new decisions (alias-only search, Supabase sign-in, public customer features, CI-gated deployment) and a list layout in 1.5. |
+| 1.7 | 2026-10-21 | Revised Section 2 for Iteration 2: rewrote the Android app design for the customer and developer builds, sign-in, the map, and the nearby carousel (2.1); updated the backend layers with a new diagram, the package layout, the class diagrams (split in three), and request handling for Supabase sign-in, public routes, `500` errors, and the access log (2.2); bar coordinate checks, user creation, and UUIDv5 seed ids (2.3); the new public search endpoints, examples, and errors (2.4); hybrid extraction and the matching rules in the pipeline (2.5); the corrected search order (2.6); and Supabase authentication, the temporary login still used by the developer build, location privacy, and CLOVA OCR in the security notes (2.7). |
 
 ---
 
@@ -161,170 +162,163 @@ The upload and processing code never depends on a specific provider, so a provid
 
 ### 2.1 Android App Design
 
-The app is a single-activity Kotlin app built with **Jetpack Compose** and Material 3. It has two modes chosen on the first screen: **Customer** (search for a whisky and see which bars sell it) and **Owner** (upload a menu photo, check the extraction, and publish it). It follows the MVVM pattern: screens render state, ViewModels hold it, and repositories talk to the backend.
+The app is a single-activity Kotlin app built with **Jetpack Compose** and Material 3. It follows the MVVM pattern: screens render state, ViewModels hold it, and repositories talk to the backend and to device services.
+
+It is built in two product flavors from one code base:
+
+- **customer**: the app for customers. It opens on whisky search and contains only customer screens.
+- **developer**: the same customer screens, plus an owner flow for the team (menu photo upload, review, and publish). It opens on a mode selection screen. The owner code lives in the `developer` source set, so it is not compiled into the customer APK.
+
+Until owner sign-up and approval (spec 3.11) exist in Iteration 3, the owner flow uses a temporary operator login, so it stays out of the customer build.
 
 #### Layered Structure
 
 ```mermaid
 flowchart TB
     subgraph UI["UI layer — ui/"]
-        SC["Compose screens<br/>(mode, customer, owner)"]
+        SC["Compose screens<br/>(customer, auth; owner in developer build)"]
         VM["ViewModels<br/>(StateFlow of UI state)"]
+        KM["Kakao Maps SDK<br/>(map views)"]
     end
     subgraph DATA["Data layer — data/"]
-        REP["CustomerRepository<br/>OwnerRepository"]
-        IMG["ImageUploadPreparer"]
+        REP["Customer, nearby, map-bar,<br/>place search repositories"]
+        AUTH["AuthRepository<br/>(Supabase session)"]
+        DEV["Location (Fused), Geocoder"]
+        OWN["OwnerRepository, photo preparation<br/>(developer build)"]
     end
     subgraph NET["Network layer — network/"]
-        API["BottleMapApi<br/>(Retrofit)"]
+        API["BottleMapApi, OwnerApi<br/>(Retrofit)"]
         CL["ApiClient<br/>(OkHttp, Moshi, error mapping)"]
     end
-    SC --> VM --> REP
-    VM --> IMG
-    REP --> API --> CL --> BE["Backend API"]
+    SC --> VM
+    SC --> KM
+    VM --> REP
+    VM --> AUTH
+    VM --> DEV
+    VM --> OWN
+    REP --> API
+    AUTH --> API
+    OWN --> API
+    API --> CL --> BE["Backend API"]
+    AUTH --> SB["Supabase Auth"]
 ```
 
 | Layer | Responsibility | Main classes |
 |---|---|---|
-| UI | Screens and navigation. Each screen observes one UI state and sends user actions to its ViewModel. UI states are sealed types such as `Loading`, `Ready`, `Empty`, and `Error`. | `SearchScreen`, `SearchResultsScreen`, `MenuUploadScreen`, `ExtractionReviewScreen`, and their ViewModels |
-| Data | Calls the API for one mode and hides authentication and paging from the ViewModels. Prepares photos before upload. | `CustomerRepository`, `OwnerRepository`, `ImageUploadPreparer` |
-| Network | Retrofit interface for the endpoints, JSON models, and conversion of the backend's common error format into `BottleMapApiException`. | `BottleMapApi`, `ApiClient`, `ApiModels` |
+| UI | Screens and navigation. Each screen observes one UI state and sends user actions to its ViewModel. UI states are sealed types such as `Loading`, `Success`, `Empty`, and `Error`. | Customer: `SearchScreen`, `SearchResultsScreen`, `BarDetailScreen`, `BarLocationMapScreen`, `NearbyBarsScreen` (map and carousel). Auth: `AccountScreens`, `AuthViewModel`. Owner: `MenuUploadScreen`, `ExtractionReviewScreen`. Each with its ViewModel |
+| Data | Calls the backend and device services and hides tokens, retries, and validation from the ViewModels. | `CustomerRepository`, `BackendNearbyBarsRepository`, `BackendMapBarsRepository`, `BackendBarNameSearchSource`, `AndroidMapPlaceSearchSource`, `AndroidNearbyLocationSource`, `AuthRepository`; developer build: `OwnerRepository`, `ImageUploadPreparer`, `MenuPhotoBatch` |
+| Network | Retrofit interfaces for the endpoints, JSON models, and conversion of the backend's common error format into `BottleMapApiException`. | `BottleMapApi`, `ApiClient`, `ApiModels`; developer build: `OwnerApi`, `OwnerApiModels` |
 
-Repositories are shared single instances (`Repositories`); there is no dependency injection framework in Iteration 1.
+Dependencies are wired by hand: repositories are shared single instances (`Repositories`, `OwnerRepositories`), and there is no dependency injection framework.
 
 #### Navigation
 
 ```mermaid
 flowchart LR
-    MODE["Mode selection"] --> CS["customer/search"]
-    CS -->|query| CR["customer/search-results"]
+    MODE["Mode selection<br/>(developer build)"] --> CS
     MODE --> OU["owner/menu-upload"]
     OU -->|menuImportId| OR["owner/extraction-review"]
+    CS["customer/search"] -->|query| CR["customer/search-results"]
+    CR -->|barId| BD["customer/bar-detail"]
+    BD -->|barId| BM["customer/bar-map"]
+    CS --> NB["customer/nearby<br/>(map discovery)"]
+    NB -->|barId| BD
+    CS --> AC["customer/account"] --> LG["customer/login"]
 ```
 
-Customer and owner screens are grouped into two nested navigation graphs under one `NavHost`.
+Customer screens form one nested graph that both flavors share; each flavor adds its own start screen (`VariantNavigation`). The developer build adds the mode selection and the owner graph.
 
 #### Key Behaviors
 
-**Owner flow**
+**Customer flow**
+1. `SearchScreen` takes a whisky name, rejects a blank or too long query on the device, and opens the results screen. It also shows the bars within 1 km of the user as a carousel (`GET /api/search/nearby-bars`) when location permission is granted.
+2. `SearchResultsViewModel` calls `GET /api/search/bars` (public, no token) and shows results, empty, or error. Empty results tell apart an unknown name from a known whisky that no bar sells now. A late response for an older query cannot replace the latest one.
+3. `BarDetailViewModel` loads the bar and its whole published menu with one call to `GET /api/bars/{barId}/menu`. It tells apart a bar with no published menu from a menu with no items, and on `BAR_NOT_FOUND` it goes back and refreshes the results. The location opens a single-bar Kakao map after its coordinates are checked.
+4. The map screen (`NearbyBarsScreen`) loads the bars in the visible area with `GET /api/search/map-bars` after the camera stops moving. It skips the request and asks the user to zoom in when the area is wider than the API allows. Its search looks up bar names and addresses with `GET /api/search/bar-names`, and falls back to the device geocoder for other places. Returning from a bar detail restores the last camera position.
+
+**Sign-in (optional)**
+- `AuthViewModel` signs in with Google through Android Credential Manager and the Supabase SDK, then calls `GET /api/me`. The Supabase SDK stores and refreshes the session, so a restarted app is still signed in.
+- Signing in is never required: a guest can use every customer screen, and a failed or cancelled sign-in returns to guest use.
+
+**Owner flow (developer build)**
 1. `MenuUploadViewModel` loads the operator's bars with `GET /api/bars`. If a bar has an unfinished import (`activeMenuImport`), the owner can continue it instead of uploading again.
-2. The owner picks one photo. `ImageUploadPreparer` checks its type and size. When needed, it corrects the orientation and re-encodes the photo (at most 2400 px and 10 MB) so the upload stays within the backend limits.
-3. The upload sends an `Idempotency-Key`. A retry of the same selection reuses the key, so a repeated tap or a lost response does not create a second import.
+2. The owner picks up to five photos from the gallery or takes them with the camera. `ImageUploadPreparer` checks each photo's type and size, and corrects the orientation and re-encodes it when needed (at most 2400 px and 10 MB), so the upload stays within the backend limits.
+3. The upload sends an `Idempotency-Key`. A retry of the same selection reuses the key and the prepared bytes, so a repeated tap or a lost response does not create a second import.
 4. The ViewModel polls `GET /api/menu-imports/{id}` at the interval the server suggests (`pollAfterMs`). At `ready_for_review` it opens the review screen; at `failed` it shows the error so the owner can upload again.
-5. `ExtractionReviewViewModel` shows the extracted lines and proposed menu changes. In Iteration 1, publishing submits the AI proposal as is: proposed products are accepted, new products are created from the proposed draft, and every change is applied. Editing individual lines is not implemented yet.
+5. `ExtractionReviewViewModel` shows the extracted lines and proposed menu changes. Publishing submits the AI proposal as is; editing individual lines is planned for Iteration 3.
 
 `OwnerRepository` gets a temporary operator token with `POST /api/auth/temp-login` on the first request. When a request fails with `UNAUTHENTICATED`, it gets a new token and retries once.
-
-**Customer flow**
-1. `SearchScreen` takes a whisky name and opens the results screen with the query.
-2. `SearchResultsViewModel` calls `GET /api/search/bars` (public, no token) and maps the response to one of three states: results, empty, or error. Empty results tell apart an unknown name (no matched product) from a known whisky that no bar sells now.
 
 #### Configuration & Errors
 
 - The backend address is a build setting (`-PBOTTLEMAP_API_BASE_URL=...`), not a constant in the source. Debug builds default to the emulator's host address, and release builds default to an invalid placeholder so a production address is never hard-coded by accident.
-- `ApiClient` turns HTTP errors into `BottleMapApiException` with the backend's error code and message, and connection failures into `NETWORK_ERROR`. Screens show these messages, and the search results and review screens offer a retry.
+- The Kakao native app key, the Supabase URL and publishable key, and the Google web client ID are also build settings, kept in each developer's local Gradle properties and never committed.
+- `ApiClient` turns HTTP errors into `BottleMapApiException` with the backend's error code and message, and connection failures into `NETWORK_ERROR`. Screens show these messages and offer a retry where it can help. Its debug log skips the requests that carry the user's location (`nearby-bars`, `map-bars`).
 
 ### 2.2 Backend Design
 
 The backend is a Python 3.12+ **FastAPI** service backed by PostgreSQL through SQLAlchemy 2. It runs as a single Uvicorn process that handles HTTP requests from the Android app: it validates input, reads and writes the database, and stores menu photos.
 
-Menu import processing (extraction, matching, and the draft menu diff) is slow and calls an external AI service, so it is kept out of the HTTP request path. The upload request schedules it as a FastAPI background task in the same process and returns right away (see [2.5 Menu Import Pipeline](#25-menu-import-pipeline)). Processing is one function that the API only schedules, so it can later move to a separate worker or a job queue without changing the pipeline.
+Menu import processing (extraction, matching, and the draft menu diff) is slow and calls external AI services (CLOVA OCR and Gemini), so it is kept out of the HTTP request path. The upload request schedules it as a FastAPI background task in the same process and returns right away (see [2.5 Menu Import Pipeline](#25-menu-import-pipeline)). Processing is one function that the API only schedules, so it can later move to a separate worker or a job queue without changing the pipeline.
 
 #### Layered Structure
 
-```mermaid
-flowchart TB
-    subgraph API["API layer — app/api, app/schemas"]
-        R["Routers<br/>(FastAPI APIRouter)"]
-        S["Request/response schemas<br/>(Pydantic, camelCase)"]
-        D["Dependencies<br/>(auth, DB session, adapter selection)"]
-    end
-    subgraph SVC["Service layer — app/services"]
-        MI["Menu import<br/>(upload, processing, draft diff)"]
-        RV["Review & publish<br/>(validation, catalog entries, apply)"]
-        BS["Bars, menus & search"]
-    end
-    subgraph DOM["Matching & extraction — app/matching, app/extraction"]
-        MT["Normalization +<br/>product resolution"]
-        EX["Gemini extraction<br/>(prompt, schema, validation)"]
-    end
-    subgraph DATA["Data layer — app/models, app/db"]
-        M["SQLAlchemy ORM models"]
-        SE["Engine / session"]
-    end
-    subgraph ADP["Adapters — app/adapters"]
-        ME["MenuExtractor<br/>(mock / Gemini)"]
-        IS["ImageStorage<br/>(local / S3)"]
-    end
-
-    R --> S
-    R --> D
-    R --> MI
-    R --> RV
-    R --> BS
-    MI --> MT
-    MI --> ME
-    MI --> IS
-    RV --> M
-    MI --> M
-    BS --> M
-    ME --> EX --> GEM["Gemini API"]
-    IS --> S3[("S3")]
-    M --> SE --> PG[("PostgreSQL")]
-```
+![Backend layers](docs/images/design/backend-layers.drawio.svg)
 
 | Layer | Responsibility | Rule |
 |---|---|---|
-| API | HTTP routing, request/response validation, authentication and authorization, choosing adapters by configuration | Contains no business rules: a route parses the request, calls a service, and returns a schema. Converts between camelCase JSON and internal objects. |
+| API | HTTP routing, request/response validation, token verification (Supabase or temporary login) and permissions from the database, choosing adapters by configuration | Contains no business rules: a route parses the request, calls a service, and returns a schema. Converts between camelCase JSON and internal objects. |
 | Service | Business logic: menu upload and processing, draft diff, review validation, publishing, search, bar administration | Owns transaction boundaries. Takes plain arguments (session, storage, extractor) and raises `ApiError` instead of reading HTTP objects; only `start_processing` uses FastAPI, to schedule the background task. |
-| Matching & extraction | Name normalization, product resolution against the catalog, and the Gemini extraction module | No database writes. Matching reads the catalog through a small `CatalogLookup` interface (database or in-memory), so the same code runs in the API, scripts, and evaluations. |
+| Matching & extraction | Name normalization, product resolution against the catalog (exact alias and rules S1–S3), and the extraction module (Gemini alone or CLOVA OCR + Gemini) | No database writes. Matching reads the catalog through a small `CatalogLookup` interface (database or in-memory), so the same code runs in the API, scripts, and evaluations. |
 | Data | ORM models and database sessions | Mirrors the logical schema in [2.3 Data Model](#23-data-model); schema changes go through Alembic. |
-| Adapters | External providers: photo storage and AI extraction | Hidden behind `MenuExtractor` and `ImageStorage` so providers can be replaced and faked in tests. |
+| Adapters | External providers: photo storage, AI extraction, and Supabase signing keys | Hidden behind `MenuExtractor` and `ImageStorage` so providers can be replaced and faked in tests. The signing keys are cached for ten minutes, and refetches are at least 30 seconds apart. |
 
 #### Package Layout
 
 ```text
 backend/
-├── alembic/                  # Migrations: users, bars and catalog, menu imports, menu boards
+├── alembic/                  # Migrations: users, bars and catalog, menu imports, menu boards, bar coordinate checks
 ├── app/
-│   ├── main.py               # FastAPI app; checks extractor and storage settings at start-up
+│   ├── main.py               # FastAPI app; checks extractor, storage and Supabase settings at start-up; access-log filter
 │   ├── api/
 │   │   ├── router.py         # Collects all route modules
-│   │   ├── deps.py           # Picks the extractor and image storage from settings
+│   │   ├── deps.py           # Picks the extractor (mock, Gemini, hybrid) and image storage from settings
 │   │   └── routes/
 │   │       ├── health.py         # GET /health (status and running commit)
-│   │       ├── auth.py           # POST /api/auth/temp-login (temporary token login)
+│   │       ├── auth.py           # POST /api/auth/temp-login (temporary login for development)
 │   │       ├── users.py          # GET /api/me
 │   │       ├── bars.py           # Operator bar list, upload history; public bar menu
 │   │       ├── menu_imports.py   # Upload, status and review data, review-and-apply
 │   │       ├── catalog.py        # Brand/product search for reviewers
-│   │       ├── search.py         # Customer search
+│   │       ├── search.py         # Public search: products, nearby bars, map area, bar names
 │   │       └── media.py          # Photo files for local development storage
 │   ├── schemas/              # Pydantic request/response models (camelCase)
 │   ├── core/
 │   │   ├── config.py         # Database URL and SSL mode from environment variables
 │   │   ├── errors.py         # Common error format and handlers
-│   │   ├── security.py       # get_current_user, require_operator
-│   │   ├── tokens.py         # JWT issuer, audience, algorithm, lifetime
+│   │   ├── security.py       # Token checks (Supabase or temporary), get_current_user, require_operator
+│   │   ├── auth_config.py    # Supabase URL, audience and allowed algorithms
+│   │   ├── tokens.py         # Temporary-login token issuer and lifetime
+│   │   ├── access_log.py     # Removes location parameters from the access log
 │   │   ├── normalize.py      # Name normalization shared by matching and search
 │   │   ├── pagination.py     # Cursor encoding for list APIs
 │   │   └── version.py        # Running commit reported by /health
 │   ├── db/                   # DeclarativeBase, engine and sessions
 │   ├── models/               # ORM models: user, bar, catalog, menu, menu_import
-│   ├── services/             # Business logic: upload, processing, draft diff, review, publish, search, bars
-│   ├── matching/             # Product resolution against the catalog (database or in-memory)
-│   ├── extraction/           # Gemini extraction: prompt, output schema, validation
-│   └── adapters/             # MenuExtractor (mock, Gemini) and ImageStorage (local, S3)
-├── scripts/                  # Seeding, alias maintenance, and demo reset
+│   ├── services/             # Business logic: upload, processing, draft diff, review, publish, search, nearby and map bars, bars, users
+│   ├── matching/             # Product resolution against the catalog: exact alias and rules S1–S3 (database or in-memory)
+│   ├── extraction/           # Extraction with Gemini or CLOVA OCR + Gemini: prompts, output schema, validation
+│   └── adapters/             # MenuExtractor (mock, Gemini, hybrid), ImageStorage (local, S3), Supabase signing keys
+├── scripts/                  # Catalog and menu seeding, alias maintenance and evaluation, demo reset
 ├── tests/                    # pytest suite (PostgreSQL test database)
-└── deploy/                   # systemd service, Caddyfile, deploy.sh, production env template
+└── deploy/                   # systemd service, Caddyfile, deploy.sh, seed.sh, production env template
 ```
 
 #### Class Diagram
 
-Service logic is written as Python modules of functions, and the database tables are covered by the ER diagram in [2.3 Data Model](#23-data-model). The two diagrams below therefore show the classes that matter outside the database: the interfaces that keep external providers replaceable, and the data structures passed between extraction, matching, and review.
+Service logic is written as Python modules of functions, and the database tables are covered by the ER diagram in [2.3 Data Model](#23-data-model). The diagrams below therefore show the classes that matter outside the database: the interfaces that keep external providers replaceable, and the data structures passed between extraction, matching, and review.
 
-**Interfaces and implementations.** A setting picks the implementation (`MENU_EXTRACTOR`, `IMAGE_STORAGE`); `CatalogLookup` is chosen by the caller (`DbCatalog` in the API, `InMemoryCatalog` in scripts and evaluation).
+**Interfaces and implementations.** Settings pick the implementation (`MENU_EXTRACTOR` and `EXTRACTION_MODE` for the extractor, `IMAGE_STORAGE` for photo storage); `CatalogLookup` is chosen by the caller (`DbCatalog` in the API, `InMemoryCatalog` in scripts and evaluation); tests replace the signing keys with keys held in memory.
 
 ```mermaid
 classDiagram
@@ -342,6 +336,10 @@ classDiagram
     }
     class GeminiMenuExtractor {
         +settings: ExtractionSettings
+    }
+    class HybridMenuExtractor {
+        +settings: ExtractionSettings
+        CLOVA OCR, then Gemini
     }
     class ImageStorage {
         <<interface>>
@@ -362,6 +360,10 @@ classDiagram
         +find_product_ids_by_alias(normalized_alias) list~UUID~
         +get_product(product_id) ProductInfo
         +get_normalized_aliases(product_id) list~str~
+        +find_brand_ids_by_alias(normalized_alias) list~UUID~
+        +get_brand_product_ids(brand_id) list~UUID~
+        +list_normalized_aliases() list
+        +list_normalized_brand_aliases() list
     }
     class DbCatalog {
         -session: Session
@@ -369,15 +371,26 @@ classDiagram
     class InMemoryCatalog {
         +from_seed(path)$ InMemoryCatalog
     }
+    class SigningKeyProvider {
+        <<interface>>
+        +get_signing_key(kid) PyJWK
+    }
+    class JwksSigningKeyProvider {
+        Supabase JWKS, cached 10 min
+    }
     MenuExtractor <|.. MockMenuExtractor
     MenuExtractor <|.. GeminiMenuExtractor
+    MenuExtractor <|.. HybridMenuExtractor
     ImageStorage <|.. LocalImageStorage
     ImageStorage <|.. S3ImageStorage
     CatalogLookup <|.. DbCatalog
     CatalogLookup <|.. InMemoryCatalog
+    SigningKeyProvider <|.. JwksSigningKeyProvider
 ```
 
-**Key data structures.** An extractor returns an `ExtractionResult`, stored as `extracted_items` and `extracted_options`. Each product line is converted to an `ExtractedProduct` and resolved against the catalog; the `ResolutionResult` and its candidates are stored as `resolution_candidates`. The owner's review comes back as one `ReviewAndApplyRequest` with exactly one decision per extracted line and per proposed menu change.
+The brand and alias-list methods of `CatalogLookup` serve the matching rules S1–S3 (brand + age, edit distance).
+
+**Extraction and matching data.** An extractor returns an `ExtractionResult`, stored as `extracted_items` and `extracted_options`. Each product line is converted to an `ExtractedProduct` and resolved against the catalog with the matching rules; the `ResolutionResult` and its candidates are stored as `resolution_candidates`. A line naming two products of different brands comes back as `multi`, with one result per product in `parts`, and is stored as `ambiguous` with both products as candidates. `Candidate.method` also allows `embedding` and `llm` for later stages; the server stores `alias` today.
 
 ```mermaid
 classDiagram
@@ -410,8 +423,9 @@ classDiagram
         +abv: Decimal
     }
     class ResolutionResult {
-        +status: exact_match / ambiguous / unmatched
+        +status: exact_match / ambiguous / unmatched / multi
         +proposed_product_id: UUID
+        +parts: ResolutionResult list
     }
     class Candidate {
         +product_id: UUID
@@ -420,6 +434,19 @@ classDiagram
         +method: alias / embedding / llm
         +evidence: dict
     }
+
+    ExtractionResult *-- ExtractedItemData : items
+    ExtractedItemData *-- ExtractedOptionData : options
+    ExtractedItemData ..> ExtractedProduct : product fields
+    ExtractedProduct ..> ResolutionResult : resolve_product_staged (rules S1–S3)
+    ResolutionResult *-- Candidate : candidates
+```
+
+**Review request.** The owner's review comes back as one `ReviewAndApplyRequest` with exactly one decision per extracted line and per proposed menu change.
+
+```mermaid
+classDiagram
+    direction LR
     class ReviewAndApplyRequest {
         +reviewVersion: int
     }
@@ -450,11 +477,6 @@ classDiagram
         +decision: apply / ignore
     }
 
-    ExtractionResult *-- ExtractedItemData : items
-    ExtractedItemData *-- ExtractedOptionData : options
-    ExtractedItemData ..> ExtractedProduct : product fields
-    ExtractedProduct ..> ResolutionResult : resolve_product
-    ResolutionResult *-- Candidate : candidates
     ReviewAndApplyRequest *-- ItemDecision : one per extracted line
     ReviewAndApplyRequest *-- ChangeDecision : one per proposed change
     ItemDecision <|-- SelectExistingProduct
@@ -467,11 +489,40 @@ classDiagram
 
 #### Request Handling
 
-- **Authentication and authorization** are FastAPI dependencies in `core/security.py`. `get_current_user` verifies the Bearer JWT (signature, issuer, audience, expiry, required claims) and returns its claims; `require_operator` additionally rejects non-operators with `403`. `get_optional_user` serves public routes: without a token the caller is anonymous, and a token that is sent must be valid. Customer search needs no token; the public bar menu uses the optional user so that operators can also see inactive bars. The current verifier accepts only the temporary login token; it will be replaced by the authentication provider's JWT verification without changing route code (see [2.7](#27-implementation-level-decisions)).
-- **Database access** uses one session per request (`get_session`). Background processing opens its own sessions through a session factory, and review submission uses a separate `SERIALIZABLE` session factory. The engine is created lazily, so the server and `GET /health` start without a database connection.
-- **Adapters** are chosen in `api/deps.py` from settings (`MENU_EXTRACTOR`, `IMAGE_STORAGE`) and checked when the server starts, so a missing setting stops the server instead of failing the first upload. Tests replace these dependencies with fakes.
-- **Errors** use one format: `{"error": {"code", "message", "details", "fieldErrors"}}`. Services raise `ApiError` with a status and a code such as `BAR_NOT_FOUND`. Request validation errors become `422 VALIDATION_FAILED` with one `fieldErrors` entry per field (for example `itemDecisions[0].optionDecisions[1].correctedPriceKrw`), and `401`/`403`/`404` from authentication or routing become `UNAUTHENTICATED`, `FORBIDDEN`, and `NOT_FOUND`.
-- **Configuration** is read from environment variables (`POSTGRES_*`, `IMAGE_STORAGE` and `S3_*`, `MENU_EXTRACTOR` and the Gemini settings, `TEMP_AUTH_*`); secrets are never committed. Local values live in an ignored `backend/.env`; on the server the same file is loaded by systemd.
+**Authentication** (`core/security.py`)
+- `get_current_user` accepts two kinds of Bearer token:
+  - Supabase access tokens from Google sign-in, verified with the project's public keys.
+  - Temporary-login tokens, only while `TEMP_AUTH_ENABLED` is true.
+- A bad or expired token is `401`. If the server cannot check tokens at all (no `SUPABASE_URL`, keys out of reach), protected routes answer `503`, so the app keeps the session and retries.
+
+**Authorization**
+- `require_operator` reads the role from `users.user_type` on every request. The token never grants a role.
+- Public routes need no token:
+  - The search routes (products, nearby bars, map area, bar names) do not read the `Authorization` header.
+  - The bar menu accepts an optional token, so operators can also see inactive bars. A token the server cannot check counts as none.
+
+**Database**
+- One session per request (`get_session`).
+- Background processing opens its own sessions; review submission uses a `SERIALIZABLE` session.
+- The engine is created on first use, so the server and `GET /health` start without a database.
+
+**Adapters**
+- Chosen in `api/deps.py` from settings (`MENU_EXTRACTOR`, `EXTRACTION_MODE`, `IMAGE_STORAGE`).
+- Checked at start-up with the Supabase settings, so a wrong setting stops the server instead of failing the first request.
+- Replaced with fakes in tests.
+
+**Errors**
+- One format: `{"error": {"code", "message", "details", "fieldErrors"}}`. Services raise `ApiError` with a status and a code such as `BAR_NOT_FOUND`.
+- Invalid requests are `422 VALIDATION_FAILED`, with one `fieldErrors` entry per field (for example `itemDecisions[0].optionDecisions[1].correctedPriceKrw`).
+- `401`, `403`, and `404` from authentication or routing become `UNAUTHENTICATED`, `FORBIDDEN`, and `NOT_FOUND`.
+- Any unexpected exception is `500 INTERNAL_ERROR` with no internal details; the traceback goes only to the server log.
+
+**Logging**
+- The access log drops location parameters (`lat`, `lng`, and the map area) and keeps the rest of the query.
+
+**Configuration**
+- Environment variables: `POSTGRES_*`, `IMAGE_STORAGE` and `S3_*`, `MENU_EXTRACTOR` and `EXTRACTION_*`, the Gemini and CLOVA OCR settings, `SUPABASE_*`, `TEMP_AUTH_*`.
+- Local values live in an ignored `backend/.env`; on the server, systemd loads the same file. Secrets are never committed.
 
 ### 2.3 Data Model
 
@@ -479,7 +530,7 @@ BottleMap stores all service data in a single **PostgreSQL 18** database (local 
 
 General conventions:
 
-- Primary keys are `uuid`. In the current implementation, IDs are generated by the application (`uuid4`).
+- Primary keys are `uuid`. In the current implementation, IDs are generated by the application (`uuid4`); seeded catalog and bar rows use UUIDv5 ids derived from fixed keys, so loading the seed again updates the same rows.
 - Timestamps are `timestamptz` and stored in UTC.
 - Enumerated values use native PostgreSQL `ENUM` types.
 - Prices are stored as integer KRW (`price_krw`), and pour sizes as integer milliliters (`pour_ml`).
@@ -544,7 +595,7 @@ erDiagram
     }
 ```
 
-`users` and `bars` are not linked in the MVP. Bars are registered by operators, and bar-owner accounts are planned after the MVP.
+`users` and `bars` are not linked in the MVP. Bars are registered by operators. Bar owners (`bar_owners`, owner applications; spec 3.11) are planned for Iteration 3.
 
 **Product Catalog**
 
@@ -771,8 +822,8 @@ erDiagram
 
 | Table | Role | Key design points |
 |---|---|---|
-| `users` | A logged-in account | Authentication is delegated to an external provider; `auth_subject` stores the provider's user ID, and no password is stored. `user_type` is `customer` or `operator`. Customers can search anonymously, so anonymous users have no row. In Iteration 1 the temporary login issues tokens without creating `users` rows. |
-| `bars` | A registered bar | `latitude`/`longitude` are used to compute distance in customer search. Bars are never physically deleted; `status = inactive` hides them while keeping their import history. |
+| `users` | A logged-in account | Authentication is delegated to an external provider; `auth_subject` stores the provider's user ID, and no password is stored. `user_type` is `customer` or `operator`. Customers can search anonymously, so anonymous users have no row. The first `GET /api/me` creates the row (`customer` for a Supabase user); the role is read from this row on every request. |
+| `bars` | A registered bar | `latitude`/`longitude` (WGS84, checked to -90..90 and -180..180) place the bar on the map and give the distance in search and nearby bars. Bars are never physically deleted; `status = inactive` hides them while keeping their import history. |
 
 **Product Catalog**
 
@@ -863,12 +914,13 @@ erDiagram
 **Rules enforced in the database**
 
 - The unique constraints above, `NOT NULL` columns, native enum types, and foreign keys.
+- **Bar coordinates:** `CHECK` constraints keep `latitude` within -90..90 and `longitude` within -180..180 (`ck_bars_latitude_range`, `ck_bars_longitude_range`).
 - **Delete policy:** foreign keys have no cascade (PostgreSQL's default `NO ACTION`), so a row that history still refers to cannot be deleted.
 
 **Rules enforced by the backend**
 
 - **One unfinished import per bar:** creating an import locks the bar row and rejects the upload with `409 ACTIVE_IMPORT_EXISTS` while another import is `uploaded`, `processing`, or `ready_for_review`.
-- **Value ranges** (`price_krw > 0`, positive `pour_ml` and `age_years`, confidence and score between 0 and 1) are checked by the API schemas and the extraction adapter. Bar coordinates come only from the seed files.
+- **Value ranges** (`price_krw > 0`, positive `pour_ml` and `age_years`, confidence and score between 0 and 1) are checked by the API schemas and the extraction adapter.
 - Every visible `menu_board_entries` row has at least one `menu_entry_options` row.
 - A `bar_menu_item` on a board belongs to the same bar as the board.
 - `normalized_alias` is always produced by the single backend normalization function. When the rule changes, `scripts/renormalize_aliases.py` recomputes every alias row before the new backend is used.
@@ -954,9 +1006,12 @@ Full request and response schemas are in the Swagger UI at `https://bottlemap.o-
 | Method | Path | Purpose | Access |
 |---|---|---|---|
 | GET | `/health` | Server status and the deployed commit hash | Public |
-| POST | `/api/auth/temp-login` | Temporary login for the Iteration 1 demo | Public |
-| GET | `/api/me` | Current user | Signed in |
+| POST | `/api/auth/temp-login` | Temporary login for local development (and the demo server until Google sign-in is used everywhere) | Public |
+| GET | `/api/me` | Current user; the first call creates the user | Signed in |
 | GET | `/api/search/bars` | Find bars that serve a whisky | Public |
+| GET | `/api/search/nearby-bars` | Every active bar within a radius of the user | Public |
+| GET | `/api/search/map-bars` | Every active bar inside the area shown on the map | Public |
+| GET | `/api/search/bar-names` | Find bars by part of their name or address | Public |
 | GET | `/api/bars/{barId}/menu` | Published menu of a bar | Public (inactive bars: operator only) |
 | GET | `/api/catalog/brands`, `/api/catalog/products` | Catalog lookup | Operator |
 | GET | `/api/bars` | Bars an operator manages | Operator |
@@ -968,7 +1023,7 @@ Full request and response schemas are in the Swagger UI at `https://bottlemap.o-
 **Common rules**
 
 - **Base URL:** `https://bottlemap.o-r.kr`. API paths start with `/api`; `/health` is at the root.
-- **Authentication:** `Authorization: Bearer <token>`. Operator endpoints return `403` to customers. Customer search needs no token; the public bar menu accepts an optional one.
+- **Authentication:** `Authorization: Bearer <token>` with a Supabase access token from Google sign-in, or a temporary-login token while that is enabled. Operator endpoints return `403` to customers. The search endpoints need no token and ignore one that is sent; the public bar menu accepts an optional one.
 - **JSON:** field names are camelCase. Review submissions reject unknown fields and trim surrounding spaces in strings.
 - **IDs** are UUID strings. A malformed ID in a path is answered like a missing one (`404`).
 - **Times** are ISO 8601 in UTC (`2026-10-09T11:47:58Z`). **Prices** are integer KRW (`priceKrw`) and **pour sizes** integer milliliters (`pourMl`).
@@ -1059,13 +1114,24 @@ At `ready_for_review`, the same request returns the review data: every extracted
   "query": "글렌피딕 12년", "matchType": "alias_exact",
   "matchedProducts": [{ "productId": "137a3098-…", "displayName": "Glenfiddich 12", "brandName": "Glenfiddich", "ageYears": 12, "resultCount": 1 }],
   "items": [{
-    "barId": "0294e9d1-…", "barName": "Test Bar", "latitude": 37.478, "longitude": 126.951, "distanceMeters": null,
-    "productDisplayName": "Glenfiddich 12", "menuDisplayName": "글렌피딕 12년",
-    "options": [{ "pourMl": 15, "priceKrw": 9000, "sortOrder": 1 }, { "pourMl": 30, "priceKrw": 17000, "sortOrder": 2 }],
+    "barId": "0294e9d1-…", "barName": "Test Bar", "address": "Test Bar address",
+    "latitude": 37.478, "longitude": 126.951, "distanceMeters": null,
+    "productId": "137a3098-…", "productDisplayName": "Glenfiddich 12", "menuDisplayName": "글렌피딕 12년",
+    "options": [{ "optionLabel": null, "pourMl": 15, "priceKrw": 9000, "sortOrder": 1 },
+                { "optionLabel": null, "pourMl": 30, "priceKrw": 17000, "sortOrder": 2 }],
     "menuUpdatedAt": "2026-10-09T11:47:58.275650Z"
   }],
   "truncated": false
 }
+```
+
+`matchType` tells how the query was read: `brand`, `alias_exact`, `partial`, or `none` (spec 3.10.1). `distanceMeters` is filled when the app sends `lat` and `lng`.
+
+**Map bars** — `GET /api/search/map-bars?south=37.47&west=126.94&north=37.49&east=126.97` → `200`. Nearby bars (`GET /api/search/nearby-bars?lat=…&lng=…&radiusMeters=1000`) return the same items plus `distanceMeters`, nearest first.
+
+```json
+{ "items": [{ "barId": "0294e9d1-…", "name": "Test Bar", "address": "Test Bar address",
+             "latitude": 37.478, "longitude": 126.951, "menuUpdatedAt": "2026-10-09T11:47:58.275650Z" }] }
 ```
 
 #### Error Responses
@@ -1079,7 +1145,7 @@ Every error has the same shape. Clients branch on `code`; `message` is a default
 
 | Status | Code | When | Client handling |
 |---|---|---|---|
-| 401 | `UNAUTHENTICATED` | Missing, invalid, or expired token | Get a new token and retry once |
+| 401 | `UNAUTHENTICATED` | Missing, invalid, or expired token | Refresh the session and retry once; on a public endpoint, retry as a guest |
 | 403 | `FORBIDDEN` | A customer calls an operator endpoint | Show that the action needs an operator |
 | 404 | `BAR_NOT_FOUND`, `MENU_IMPORT_NOT_FOUND` | Unknown or malformed ID, or an inactive bar for a non-operator | Go back to the list |
 | 409 | `ACTIVE_IMPORT_EXISTS` | The bar already has an unfinished import | Open `details.menuImportId` instead of uploading again |
@@ -1088,7 +1154,9 @@ Every error has the same shape. Clients branch on `code`; `message` is a default
 | 409 | `REVIEW_OUTDATED` | The review data changed after it was loaded | Reload from `details.reviewUrl` and review again |
 | 409 | `DUPLICATE_BRAND_FOUND`, `DUPLICATE_PRODUCT_FOUND` | A "new" brand or product already exists | Select the existing one |
 | 413 / 415 | `UPLOAD_TOO_LARGE`, `UNSUPPORTED_IMAGE_TYPE` | Too many or too large photos, or not JPEG/PNG | Choose other photos |
-| 422 | `VALIDATION_FAILED` | Invalid input; `fieldErrors` lists each field with a `path` and a `code` | Show the message next to the field |
+| 422 | `VALIDATION_FAILED` | Invalid input; `fieldErrors` lists each field with a `path` and a `code` (for example `BOUNDS_TOO_LARGE` for a map area wider than 0.2°) | Show the message next to the field |
+| 500 | `INTERNAL_ERROR` | An unexpected server error; no internal details are sent | Show an error with a retry button |
+| 503 | `SERVICE_UNAVAILABLE` | The server cannot check tokens right now (protected endpoints only) | Keep the session and retry shortly |
 | 503 | `TEMPORARY_WRITE_CONFLICT` | A review kept conflicting with concurrent writes | Retry shortly |
 
 A failed import is not an HTTP error: polling returns `200` with `status: "failed"` and `failure.code` (`IMAGE_EXTRACTION_FAILED` or `PROCESSING_FAILED`), and the owner starts a new upload.
@@ -1109,6 +1177,7 @@ sequenceDiagram
     participant BG as Background task<br/>(same process)
     participant S3 as S3
     participant DB as PostgreSQL
+    participant OCR as CLOVA OCR
     participant AI as Gemini API
 
     Op->>API: POST /api/bars/{barId}/menu-imports<br/>(photos, mode, Idempotency-Key)
@@ -1121,11 +1190,13 @@ sequenceDiagram
 
     loop For each image, in order
         BG->>S3: Read image
-        BG->>AI: Extract menu items
+        BG->>OCR: Read text lines
+        OCR-->>BG: Lines + boxes
+        BG->>AI: Photo + OCR lines
         AI-->>BG: Structured items + options
         BG->>DB: Save raw_output, extracted_items, extracted_options
     end
-    BG->>BG: Entity resolution (see 2.6)
+    BG->>BG: Entity resolution: exact alias + rules S1–S3 (see 2.6)
     BG->>DB: Save resolution_candidates and draft menu_import_changes<br/>status = ready_for_review
 
     loop Every pollAfterMs until a final state
@@ -1137,6 +1208,8 @@ sequenceDiagram
     API->>DB: SERIALIZABLE transaction:<br/>check version and board, validate,<br/>create catalog rows, update menu
     API-->>Op: Applied result
 ```
+
+With `EXTRACTION_MODE=hybrid` each photo goes to CLOVA OCR first and then, with the OCR lines, to Gemini. When the OCR call fails, the photo is extracted by Gemini alone.
 
 #### State Machines
 
@@ -1186,7 +1259,7 @@ Each image has exactly one run. Retries happen inside one extraction call: conne
 
 **4. Extraction.** The background task processes images in order. For each one it reads the photo, calls the extractor, validates the response format, stores the full response in `raw_output`, and saves one `extracted_items` row per recognized block with its `extracted_options`. Non-product blocks (section headers, descriptions) are stored too. No database transaction is held open during the model call. The first image that fails stops the import: the remaining runs stay `queued` and the import becomes `failed`. See [2.6 AI Components](#26-ai-components).
 
-**5. Matching and draft diff.** When every image has been extracted, the backend runs entity resolution on product items, takes each item's rank-1 candidate as its provisional product, and compares the result with the bar's current menu:
+**5. Matching and draft diff.** When every image has been extracted, the backend runs entity resolution on product items (exact alias, then the matching rules S1–S3; a line naming two products is stored as `ambiguous` with both as candidates, so the reviewer decides), takes each item's rank-1 candidate as its provisional product, and compares the result with the bar's current menu:
 
 | Change | Meaning | `full_replace` | `partial_update` |
 |---|---|---|---|
@@ -1212,7 +1285,7 @@ Sending the same submission again after it was applied returns the same result w
 | Item | Decision |
 |---|---|
 | Object storage | AWS S3, private bucket; photos are served through presigned URLs |
-| Job queue | None in Iteration 1: a FastAPI background task in the API process (see [1.5](#15-architectural-decisions--rationale)) |
+| Job queue | None (Iterations 1–2): a FastAPI background task in the API process (see [1.5](#15-architectural-decisions--rationale)) |
 | Retries for failed extraction | Inside one extraction call: backoff 5, 10, 20, 40, 60 s, up to 6 attempts |
 | When an import becomes `failed` | When any image fails extraction; the remaining images are not processed |
 | Extraction approach | Hybrid (CLOVA OCR lines + photo → Gemini) with `EXTRACTION_MODE=hybrid`, adopted in Iteration 2; Gemini alone when OCR fails (see [2.6](#26-ai-components)) |
@@ -1368,7 +1441,7 @@ The LLM layer does not raise Top-1; it turns lines the owner would register by h
 
 #### Search-Time Resolution
 
-Customer search reuses the same normalization and alias tables but **does not call embeddings or an LLM**. A query is resolved by an exact product-alias match, then an exact brand-alias match (all products of that brand), then a partial alias match, stopping at the first step that returns products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. The service catalog (v2.1) carries Korean and English aliases for its products, including generated Korean spellings and names without their parenthesized part, and reviews add new spellings. Search does not use the matching rules S1–S3.
+Customer search reuses the same normalization and alias tables but **does not call embeddings or an LLM**. A query is resolved by an exact brand-alias match (all products of that brand, with exact product-alias matches first), then an exact product-alias match, then a partial alias match, stopping at the first step that returns products. The brand step comes first so that Korean and English spellings of a brand return the same products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. The service catalog (v2.1) carries Korean and English aliases for its products, including generated Korean spellings and names without their parenthesized part, and reviews add new spellings. Search does not use the matching rules S1–S3.
 
 
 ### 2.7 Implementation-Level Decisions
@@ -1384,11 +1457,11 @@ Customer search reuses the same normalization and alias tables but **does not ca
 
 #### External Side Effects
 
-Photo storage and the Gemini API cannot take part in a database transaction, so the code orders their calls around commits:
+Photo storage, CLOVA OCR, and the Gemini API cannot take part in a database transaction, so the code orders their calls around commits:
 
 - **Upload:** images are stored first, then the rows are created in one transaction. If a later image or the transaction fails, the already-stored images are deleted. A failure while deleting is logged and does not replace the original error.
 - **Scheduling:** processing is scheduled only after the rows are committed, so the background task never reads rows that are not yet visible.
-- **Processing:** the photo is read and the model is called outside any transaction; results are written afterwards.
+- **Processing:** the photo is read and OCR and the model are called outside any transaction; results are written afterwards.
 - **Review apply:** the retried transaction touches only the database (no AI or storage calls), so retrying it has no outside effects.
 - **Demo reset:** `scripts/reset_demo.py` deletes photo files only after its database transaction commits.
 
@@ -1396,17 +1469,19 @@ No outbox table is used. The gap this leaves is a restart between the commit and
 
 #### Authentication
 
-- **Iteration 1: temporary login.** When `TEMP_AUTH_ENABLED=true`, `POST /api/auth/temp-login` issues an HS256 JWT signed with `TEMP_AUTH_JWT_SECRET` (at least 32 characters): issuer `bottlemap-local`, audience `bottlemap-api`, a 3-hour lifetime, and the user type from `TEMP_AUTH_USER_TYPE`. The deployed server enables it with type `operator` for the demo, so anyone who reaches the server can get an operator token; it is to be turned off when the demo period ends.
-- **Planned for a later iteration:** verify tokens from Supabase Auth instead, map the token subject to `users.auth_subject`, and approve operator accounts manually. Routes depend only on `get_current_user` / `require_operator`, so this replaces the verifier without changing route code.
+- **Supabase tokens (Google sign-in).** The server verifies Supabase access tokens with the project's public keys (ES256). The keys are cached for ten minutes; a token with an unknown `kid` triggers one refetch, and refetches are at least 30 seconds apart. Issuer, audience, expiry (with 30 seconds of clock skew), and subject are checked, and anonymous Supabase sessions are rejected. The token's subject maps to `users.auth_subject`, and the first `GET /api/me` creates the user as a customer.
+- **Operator role.** There is no API for roles yet: the backend owner sets `users.user_type = operator` in the database by hand (`backend/DEPLOY.md`). The role is read on every request, so the change applies to the next request.
+- **Temporary login.** When `TEMP_AUTH_ENABLED=true`, `POST /api/auth/temp-login` issues an HS256 JWT signed with `TEMP_AUTH_JWT_SECRET` (at least 32 characters): issuer `bottlemap-local`, audience `bottlemap-api`, a 3-hour lifetime, and the user type from `TEMP_AUTH_USER_TYPE`. The deployed server still enables it with type `operator`, because the owner flow in the developer build signs in this way. Anyone who reaches the server can therefore get an operator token, and the service logs a warning at every start. It is to be turned off once owner sign-up and approval exist (Iteration 3).
 
 #### Security Considerations
 
 - **Transport and access:** the API is served only over HTTPS (Caddy with a Let's Encrypt certificate). The database has no public access and is reached from the EC2 server over SSL.
-- **Tokens and roles:** every protected route verifies the token's signature, issuer, audience, expiry, and required claims. Operator routes also require `user_type = operator`; public routes are limited to customer search, the public bar menu, temporary login, and `/health`.
+- **Tokens and roles:** every protected route verifies the token's signature, issuer, audience, expiry, and required claims. Operator routes also require `user_type = operator`, read from the database on every request. Public routes are limited to the search routes (products, nearby bars, map area, bar names), the public bar menu, temporary login, and `/health`.
 - **Uploads:** at most 5 JPEG or PNG images, 10 MB each and 30 MB in total. The type is detected from the file contents, and a declared MIME type that disagrees is rejected. The reverse proxy also caps request bodies at 35 MB. Storage keys are generated by the server; local storage rejects keys that would leave its directory.
 - **Photos:** kept in a private S3 bucket. Clients get presigned GET URLs that expire after 15 minutes.
-- **Secrets:** the database password, JWT secret, and Gemini API key live only in the server's `backend/.env` and are never committed. The server reaches S3 through its EC2 instance role, so no AWS keys are stored. The GitHub Actions deploy key can only run `deploy.sh`, and tests never call the real Gemini API.
-- **AI data:** the server currently uses a free-tier Gemini key. On the free tier, Google may use the uploaded menu photos to improve its services; this was accepted for Iteration 1 because bar menus are usually public already (many are posted online). Switching to a paid-tier key stops this use and needs only a configuration change.
+- **Secrets:** the database password, temporary-login JWT secret, Gemini API key, and CLOVA OCR secret live only in the server's `backend/.env` and are never committed. The server reaches S3 through its EC2 instance role, so no AWS keys are stored. The GitHub Actions deploy key can only run `deploy.sh` and the seed key only `seed.sh`, and tests never call the real Gemini, CLOVA OCR, or Supabase.
+- **Location:** the customer's location and the map area are used only to compute distances and select bars. They are not stored, and the access log drops them.
+- **AI data:** menu photos are sent to CLOVA OCR (Naver) and Gemini (Google). The server currently uses a free-tier Gemini key. On the free tier, Google may use the uploaded menu photos to improve its services; this was accepted for Iterations 1–2 because bar menus are usually public already (many are posted online). Switching to a paid-tier key stops this use and needs only a configuration change.
 
 ---
 
