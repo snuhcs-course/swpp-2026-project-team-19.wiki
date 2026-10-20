@@ -31,6 +31,7 @@
 | 1.3 | 2026-10-09 | Revised Section 1 against the deployed system: architecture diagram, component scope, technology stack, and three more architectural decisions. |
 | 1.4 | 2026-10-09 | Revised Section 2 against the implementation: wrote the Android app design (2.1), updated the backend structure, class diagrams, and request handling (2.2), corrected the data model rules (2.3), filled the API common rules, examples, and errors (2.4), rewrote the menu import pipeline for in-process background processing (2.5), documented the prompt v1 extraction format and Iteration 1 matching behavior (2.6), and filled the implementation-level decisions (2.7). |
 | 1.5 | 2026-10-20 | Updated the AI parts for Iteration 2: hybrid extraction (CLOVA OCR + Gemini) adopted over the vision LLM alone, the matching rules S1–S3 now used in menu import, the LLM matching layer and Naver Search results (evaluated, not on the server), and the AI tests in CI (1.2–1.5, 2.3, 2.5, 2.6). |
+| 1.6 | 2026-10-21 | Revised Section 1 for Iteration 2: new architecture diagram (Supabase Auth, Kakao Maps, Caddy, CLOVA OCR, GitHub Actions, customer features), sign-in, public customer APIs, and hosting in 1.1; component table with links to Section 2 in 1.2; sign-in, map, and nearby-bar flows and the corrected search order in 1.3; sign-in, maps, and CI/CD rows in 1.4; four new decisions (alias-only search, Supabase sign-in, public customer features, CI-gated deployment) and a list layout in 1.5. |
 
 ---
 
@@ -38,68 +39,121 @@
 
 ### 1.1 High-Level Architecture
 
-BottleMap is a client-server system made of an Android app, a FastAPI backend, and a PostgreSQL database. The app talks only to the backend API over HTTPS. The server does all AI work; the app never calls Gemini directly.
+BottleMap is a client-server system made of an Android app, a FastAPI backend, and a PostgreSQL database. The app calls the backend API over HTTPS for all data. Besides the backend, it talks only to Supabase Auth for Google sign-in and to the Kakao Maps SDK for map tiles. The server does all AI work: it first reads each menu photo with CLOVA OCR and then sends the photo and the OCR lines to Gemini. The app never calls them directly.
 
 ![High-level architecture](docs/images/design/architecture.svg)
 
 - After an upload the app gets a response right away and checks the result by polling.
 - Menu processing runs as a background task inside the API process, not on a separate worker.
+- The server verifies Supabase access tokens with the project's public keys (JWKS). The token only proves who the user is; the role is read from the database.
+- Customer search, nearby bars, map bars, bar-name search, and bar menus are public; guests use them without signing in.
 - The database has no public access; only the EC2 server can connect to it.
-- Menu photos are kept in a private S3 bucket. The app sees them only through short-lived presigned URLs issued by the server.
+- Menu photos are kept in a private S3 bucket. The server hands them out only as presigned URLs that expire after 15 minutes.
+- Caddy receives HTTPS requests, handles the certificate, and forwards them to the API on the same server.
+- GitHub Actions deploys `main` to EC2 after the tests pass.
 
 ### 1.2 Component Overview
 
 | Component | Responsibility | Owner |
 |---|---|---|
-| Android app | Customer search and result screens; owner menu upload, review, and publish screens; API calls | Hojin Nam |
-| Backend API | Request validation, temporary token login, menu upload/review/publish, operator bar list and upload history, catalog and search APIs | Haeul Yang |
-| Menu import pipeline | Background processing after upload: extraction → matching → draft menu diff | Haeul Yang (extraction and matching modules: Jinwoo Park) |
-| AI modules | Menu extraction (CLOVA OCR + Gemini), name normalization, matching rules, LLM matching experiments, evaluation set | Jinwoo Park |
-| Data storage | PostgreSQL: bars, catalog (brands, products, aliases), published menus, upload and extraction records. <br>S3: uploaded menu photos | Haeul Yang (catalog content: Jinwoo Park) |
+| [Android app](#21-android-app-design) | Customer: search, a map with bar and place search, bar detail, nearby bars, with Google sign-in or guest use <br>Owner (developer build only): menu upload, review, and publish <br>API calls | Hojin Nam |
+| [Backend API](#22-backend-design) ([endpoints](#24-api-specification)) | Auth: token verification and permissions <br>Customer: search and bar APIs <br>Owner and operator: menu upload/review/publish, catalog and operator APIs | Haeul Yang |
+| [Menu import pipeline](#25-menu-import-pipeline) | Background processing after upload: extraction → matching (rules S1–S3) → draft menu diff | Haeul Yang <br>(extraction and matching modules: Jinwoo Park) |
+| [AI modules](#26-ai-components) | Menu extraction (CLOVA OCR + Gemini), name normalization, matching rules, LLM matching experiments, evaluation set | Jinwoo Park |
+| [Data storage](#23-data-model) | PostgreSQL: users, bars, catalog (brands, products, aliases), published menus, upload and extraction records <br>S3: uploaded menu photos | Haeul Yang <br>(catalog content: Jinwoo Park) |
+| Deployment & CI | EC2 with Caddy (HTTPS) <br>GitHub Actions: backend tests and deployment, the catalog seed, Android checks, and AI unit tests | Haeul Yang (backend) <br>Hojin Nam (Android) <br>Jinwoo Park (AI) |
 
 ### 1.3 Key Data Flows
 
-This section summarizes the three main flows. The full sequence for menu import is in [2.5 Menu Import Pipeline](#25-menu-import-pipeline).
+This section summarizes the main flows. The full sequence for menu import is in [2.5 Menu Import Pipeline](#25-menu-import-pipeline).
 
-**Menu registration (owner)**
+**Sign-in (optional)**
 
-1. The app picks a bar and uploads a menu photo with `POST /api/bars/{barId}/menu-imports`.
-2. The server stores the photo in S3, creates the import records, and returns `202` right away.
-3. A background task extracts each photo with CLOVA OCR and Gemini, matches each product line against the catalog with the matching rules, builds a diff against the current menu, and sets the import to `ready_for_review`.
-4. The app polls `GET /api/menu-imports/{id}` until it receives the review data.
-
-**Review and publish (owner)**
-
-5. The owner submits all review decisions at once with `POST /api/menu-imports/{id}/review-and-apply`.
-6. The server re-validates the decisions and updates the catalog and the published menu in one transaction. AI is not called again at this step.
+1. The app signs in with Google through Supabase Auth and receives an access token. Without signing in, the app is used as a guest.
+2. The app sends the token as `Authorization: Bearer <token>`. The server checks it with Supabase's public keys, and `GET /api/me` creates the user as a customer on the first call.
 
 **Whisky search (customer)**
 
-7. The app sends the search term to `GET /api/search/bars`.
-8. The server normalizes the term and resolves it to catalog products (exact alias → brand → partial match, stopping at the first step that finds a product). It returns the bars whose published menu includes those products, with price and glass/bottle options. Search does not use embeddings or an LLM.
+3. The app sends the search term, and the location if available, to `GET /api/search/bars`.
+4. The server normalizes the term and resolves it to catalog products (brand alias → product alias → partial match, stopping at the first step that finds a product). It returns the bars whose published menu includes those products, with price and pour-size options, the menu update date, and the distance. Search does not use embeddings or an LLM.
+
+**Map, bar detail, and nearby bars (customer)**
+
+5. The map screen loads the bars in the visible area with `GET /api/search/map-bars`. A search on the map looks up bar names and addresses with `GET /api/search/bar-names` and moves the map to the result; if no bar matches, the device geocoder looks up the place.
+6. Selecting a bar opens `GET /api/bars/{barId}/menu`, which returns the bar's location and its whole published menu.
+7. With the location permission, `GET /api/search/nearby-bars` returns every active bar within 1 km of the user for the home carousel, nearest first.
+
+**Menu registration (owner; developer build in Iteration 2)**
+
+8. The app picks a bar and uploads one or more menu photos with `POST /api/bars/{barId}/menu-imports`.
+9. The server stores the photos in S3, creates the import records, and returns `202` right away.
+10. A background task extracts each photo with CLOVA OCR and Gemini, matches each product line against the catalog with the matching rules, builds a diff against the current menu, and sets the import to `ready_for_review`.
+11. The app polls `GET /api/menu-imports/{id}` until it receives the review data.
+
+**Review and publish (owner)**
+
+12. The owner submits all review decisions at once with `POST /api/menu-imports/{id}/review-and-apply`.
+13. The server re-validates the decisions and updates the catalog and the published menu in one transaction. AI is not called again at this step.
 
 ### 1.4 Technology Stack & External Libraries
 
 | Area | Technologies |
 |---|---|
-| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Retrofit 2.11, OkHttp, Moshi · minSdk 26, targetSdk 36 |
-| Backend | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, psycopg 3, PyJWT, boto3, Pillow, uv (package manager) |
+| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Kotlin coroutines <br>Retrofit 2.11, OkHttp, Moshi <br>minSdk 26, targetSdk 36; product flavors `customer` and `developer` |
+| Backend | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, psycopg 3, PyJWT, boto3, Pillow, httpx (CLOVA OCR calls), uv (package manager) |
 | Database | PostgreSQL 18 (local development, CI, and AWS RDS) |
-| AI | Naver CLOVA OCR (General, V2) and Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK. Experiments only: `gemini-3.1-flash-lite` for the LLM matching layer |
+| AI | Naver CLOVA OCR (General, V2) and Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK <br>Experiments only: `gemini-3.1-flash-lite` for the LLM matching layer |
+| Sign-in | Supabase Auth with the Google provider <br>Android: Credential Manager and Google ID for the Google token, Supabase Kotlin SDK 3.8 (`auth-kt`) for the session <br>Server: PyJWT verifies ES256 tokens with the project's public keys |
+| Maps and location | Kakao Maps SDK 2.15.2 for in-app maps; Google Play Services Location for the user's location; the Android platform Geocoder for place search on the map |
 | Infrastructure | AWS EC2 (Ubuntu 24.04), RDS, S3, Caddy (HTTPS), domain `bottlemap.o-r.kr` |
-| Testing and CI/CD | Android: JUnit 4 unit tests. <br>Backend: pytest, pytest-cov.  <br>AI: pytest, pytest-cov. <br>GitHub Actions runs the backend tests on pull requests and on pushes to `main`; when `main` passes, it is deployed to EC2 automatically and the deployment is checked against the commit hash reported by `/health`. AI CI runs the `ai/` tests on pull requests and pushes to `main`. |
+| Testing | Android: JUnit 4 unit tests. <br>Backend: pytest, pytest-cov. <br>AI: pytest, pytest-cov. |
+| CI/CD (GitHub Actions) | **Android CI:** lint, unit tests, and debug APK builds for both flavors. <br>**Backend CI/CD:** tests on pull requests and pushes to `main`; a passing `main` is deployed to EC2 and checked against the commit reported by `/health`. <br>**AI CI:** the `ai/` tests on pull requests and pushes to `main`. <br>**Catalog seed:** a manual workflow that loads the catalog seed into the deployed database, with a dry run first. |
 
 ### 1.5 Architectural Decisions & Rationale
 
-| Decision | Rationale |
-|---|---|
-| AI results are never published directly; the operator confirms them in a review step before the menu changes. | Extraction and matching can be wrong, and a wrong product or price on a published menu misleads customers. The published menu changes only through `review-and-apply`, which accepts per-line corrections (product, name, prices, rejected lines, ignored changes). The Iteration 1 app confirms the AI proposal as is; editing in the app is not implemented yet. (See [2.5](#25-menu-import-pipeline).) |
-| Menu imports are processed asynchronously, and the app checks the result by polling. | AI processing takes much longer than a normal HTTP request, so it cannot finish inside the upload request. Progress updates are one-way and infrequent, so polling was chosen over SSE or WebSocket. (See [2.5](#25-menu-import-pipeline).) |
-| Background processing runs inside the API process, without a separate queue or worker. | At demo scale this avoids running queue infrastructure. The cost is a single Uvicorn worker, and an import being processed when the server restarts stays in `processing`. |
-| Menu extraction sends the photo together with CLOVA OCR lines to Gemini (hybrid), instead of the photo alone. | In Iteration 1 the vision LLM alone was adopted (0.996 item accuracy on the Iteration 1 set). On the larger Iteration 2 test set it reached 0.842, while the hybrid reached 0.995: OCR gives exact spellings and line positions, and the photo gives the layout. It is about 11 s slower per photo. The OCR line boxes also let the review screen show the part of the photo a line came from. (See [2.6](#26-ai-components).) |
-| Menu import matches with deterministic rules (S1–S3). The LLM matching layer is evaluated but not on the server. | A wrong match (false merge) affects search for every bar, so the server only uses rules that can be tested and reproduced. In the final evaluation the LLM layer did not confirm more lines; it turned lines the owner would register by hand into lines to confirm. It is planned for Iteration 3 together with its checks. (See [2.6](#26-ai-components).) |
-| Review submission and publishing run in one `SERIALIZABLE` transaction. | A review is applied completely or not at all, concurrent requests cannot publish a mixed menu, and a review based on outdated data is rejected with `REVIEW_OUTDATED`. (See [2.7](#27-implementation-level-decisions).) |
-| The backend reaches Gemini and photo storage only through two small interfaces of its own, `MenuExtractor` and `ImageStorage`. A setting picks the implementation. | The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. (See [2.2](#22-backend-design).) |
+**1. AI results are never published directly; a person confirms them in a review step before the menu changes.**
+
+Extraction and matching can be wrong, and a wrong product or price on a published menu misleads customers. The published menu changes only through `review-and-apply`, which accepts per-line corrections (product, name, prices, rejected lines, ignored changes). The app (developer build) still confirms the AI proposal as is; per-line editing in the app is planned for Iteration 3. (See [2.5](#25-menu-import-pipeline).)
+
+**2. Menu imports are processed asynchronously, and the app checks the result by polling.**
+
+AI processing takes much longer than a normal HTTP request, so it cannot finish inside the upload request. Progress updates are one-way and infrequent, so polling was chosen over SSE or WebSocket. (See [2.5](#25-menu-import-pipeline).)
+
+**3. Background processing runs inside the API process, without a separate queue or worker.**
+
+At demo scale this avoids running queue infrastructure. The cost is a single Uvicorn worker, and an import being processed when the server restarts stays in `processing`.
+
+**4. Menu extraction sends the photo together with CLOVA OCR lines to Gemini (hybrid), instead of the photo alone.**
+
+In Iteration 1 the vision LLM alone was adopted (0.996 item accuracy on the Iteration 1 set). On the larger Iteration 2 test set it reached 0.842, while the hybrid reached 0.995: OCR gives exact spellings and line positions, and the photo gives the layout. It is about 11 s slower per photo. The OCR line boxes also let the review screen show the part of the photo a line came from. (See [2.6](#26-ai-components).)
+
+**5. Menu import matches with deterministic rules (S1–S3). The LLM matching layer is evaluated but not on the server.**
+
+A wrong match (false merge) affects search for every bar, so the server only uses rules that can be tested and reproduced. In the final evaluation the LLM layer did not confirm more lines; it turned lines the owner would register by hand into lines to confirm. It is planned for Iteration 3 together with its checks. (See [2.6](#26-ai-components).)
+
+**6. Customer search resolves the query with alias lookups only (brand alias → product alias → partial), with no LLM or embeddings.**
+
+Search runs on every query, so it must be fast, free, and give the same result for the same query. Brand aliases are tried first so that a Korean and an English spelling of the same brand return the same products. (See [2.4](#24-api-specification).)
+
+**7. Sign-in uses Supabase Auth with Google, and the backend only verifies Supabase access tokens with the project's public keys. Roles come from the database.**
+
+The team does not run its own login or store passwords, and the backend never handles Google tokens. Reading the role from the database on every request means a token cannot grant a role, and a role change applies to the next request. (See [2.2](#22-backend-design).)
+
+**8. Customer features are public; signing in is optional.**
+
+Search, the map, bar menus, and nearby bars need no account, so a first-time user can use the app right away.
+
+**9. `main` is deployed automatically after CI passes. Data loads on the server run only from a manual GitHub Actions workflow, with a dry run first.**
+
+Every deployment is tested and its commit is checked against `/health`. The deploy and seed SSH keys can each run only one fixed script on the server, so a leaked key cannot open a shell, and a dry run shows the changes before the real load.
+
+**10. Review submission and publishing run in one `SERIALIZABLE` transaction.**
+
+A review is applied completely or not at all, concurrent requests cannot publish a mixed menu, and a review based on outdated data is rejected with `REVIEW_OUTDATED`. (See [2.7](#27-implementation-level-decisions).)
+
+**11. The backend reaches Gemini and photo storage only through two small interfaces of its own, `MenuExtractor` and `ImageStorage`. A setting picks the implementation.**
+
+The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. (See [2.2](#22-backend-design).)
 
 ---
 
