@@ -30,6 +30,7 @@
 | 1.2 | 2026-10-07 | Marked the Iteration 1 implementation status in 2.2, 2.3, 2.5, and 2.6, and recorded the adopted extraction approach. |
 | 1.3 | 2026-10-09 | Revised Section 1 against the deployed system: architecture diagram, component scope, technology stack, and three more architectural decisions. |
 | 1.4 | 2026-10-09 | Revised Section 2 against the implementation: wrote the Android app design (2.1), updated the backend structure, class diagrams, and request handling (2.2), corrected the data model rules (2.3), filled the API common rules, examples, and errors (2.4), rewrote the menu import pipeline for in-process background processing (2.5), documented the prompt v1 extraction format and Iteration 1 matching behavior (2.6), and filled the implementation-level decisions (2.7). |
+| 1.5 | 2026-10-20 | Updated the AI parts for Iteration 2: hybrid extraction (CLOVA OCR + Gemini) adopted over the vision LLM alone, the matching rules S1–S3 now used in menu import, the LLM matching layer and Naver Search results (evaluated, not on the server), and the AI tests in CI (1.2–1.5, 2.3, 2.5, 2.6). |
 
 ---
 
@@ -53,7 +54,7 @@ BottleMap is a client-server system made of an Android app, a FastAPI backend, a
 | Android app | Customer search and result screens; owner menu upload, review, and publish screens; API calls | Hojin Nam |
 | Backend API | Request validation, temporary token login, menu upload/review/publish, operator bar list and upload history, catalog and search APIs | Haeul Yang |
 | Menu import pipeline | Background processing after upload: extraction → matching → draft menu diff | Haeul Yang (extraction and matching modules: Jinwoo Park) |
-| AI modules | Menu extraction (Gemini vision LLM), name normalization, product matching, evaluation set and experiments | Jinwoo Park |
+| AI modules | Menu extraction (CLOVA OCR + Gemini), name normalization, matching rules, LLM matching experiments, evaluation set | Jinwoo Park |
 | Data storage | PostgreSQL: bars, catalog (brands, products, aliases), published menus, upload and extraction records. <br>S3: uploaded menu photos | Haeul Yang (catalog content: Jinwoo Park) |
 
 ### 1.3 Key Data Flows
@@ -64,7 +65,7 @@ This section summarizes the three main flows. The full sequence for menu import 
 
 1. The app picks a bar and uploads a menu photo with `POST /api/bars/{barId}/menu-imports`.
 2. The server stores the photo in S3, creates the import records, and returns `202` right away.
-3. A background task extracts each photo with Gemini, matches each product line against the catalog, builds a diff against the current menu, and sets the import to `ready_for_review`.
+3. A background task extracts each photo with CLOVA OCR and Gemini, matches each product line against the catalog with the matching rules, builds a diff against the current menu, and sets the import to `ready_for_review`.
 4. The app polls `GET /api/menu-imports/{id}` until it receives the review data.
 
 **Review and publish (owner)**
@@ -84,9 +85,9 @@ This section summarizes the three main flows. The full sequence for menu import 
 | Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Retrofit 2.11, OkHttp, Moshi · minSdk 26, targetSdk 36 |
 | Backend | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, psycopg 3, PyJWT, boto3, Pillow, uv (package manager) |
 | Database | PostgreSQL 18 (local development, CI, and AWS RDS) |
-| AI | Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK |
+| AI | Naver CLOVA OCR (General, V2) and Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK. Experiments only: `gemini-3.1-flash-lite` for the LLM matching layer |
 | Infrastructure | AWS EC2 (Ubuntu 24.04), RDS, S3, Caddy (HTTPS), domain `bottlemap.o-r.kr` |
-| Testing and CI/CD | Android: JUnit 4 unit tests. <br>Backend: pytest, pytest-cov.  <br>GitHub Actions runs the backend tests on pull requests and on pushes to `main`; when `main` passes, it is deployed to EC2 automatically and the deployment is checked against the commit hash reported by `/health`. |
+| Testing and CI/CD | Android: JUnit 4 unit tests. <br>Backend: pytest, pytest-cov.  <br>AI: pytest, pytest-cov. <br>GitHub Actions runs the backend tests on pull requests and on pushes to `main`; when `main` passes, it is deployed to EC2 automatically and the deployment is checked against the commit hash reported by `/health`. AI CI runs the `ai/` tests on pull requests and pushes to `main`. |
 
 ### 1.5 Architectural Decisions & Rationale
 
@@ -95,7 +96,8 @@ This section summarizes the three main flows. The full sequence for menu import 
 | AI results are never published directly; the operator confirms them in a review step before the menu changes. | Extraction and matching can be wrong, and a wrong product or price on a published menu misleads customers. The published menu changes only through `review-and-apply`, which accepts per-line corrections (product, name, prices, rejected lines, ignored changes). The Iteration 1 app confirms the AI proposal as is; editing in the app is not implemented yet. (See [2.5](#25-menu-import-pipeline).) |
 | Menu imports are processed asynchronously, and the app checks the result by polling. | AI processing takes much longer than a normal HTTP request, so it cannot finish inside the upload request. Progress updates are one-way and infrequent, so polling was chosen over SSE or WebSocket. (See [2.5](#25-menu-import-pipeline).) |
 | Background processing runs inside the API process, without a separate queue or worker. | At demo scale this avoids running queue infrastructure. The cost is a single Uvicorn worker, and an import being processed when the server restarts stays in `processing`. |
-| Menu extraction uses a vision LLM (Gemini Flash-Lite, thinking level medium). | OCR + LLM parsing was the other candidate. The vision LLM was tested first and reached 0.996 item accuracy on the Iteration 1 evaluation set, above the adoption threshold of 0.85. With minimal thinking it reached only 0.674. (See [2.6](#26-ai-components).) |
+| Menu extraction sends the photo together with CLOVA OCR lines to Gemini (hybrid), instead of the photo alone. | In Iteration 1 the vision LLM alone was adopted (0.996 item accuracy on the Iteration 1 set). On the larger Iteration 2 test set it reached 0.842, while the hybrid reached 0.995: OCR gives exact spellings and line positions, and the photo gives the layout. It is about 11 s slower per photo. The OCR line boxes also let the review screen show the part of the photo a line came from. (See [2.6](#26-ai-components).) |
+| Menu import matches with deterministic rules (S1–S3). The LLM matching layer is evaluated but not on the server. | A wrong match (false merge) affects search for every bar, so the server only uses rules that can be tested and reproduced. In the final evaluation the LLM layer did not confirm more lines; it turned lines the owner would register by hand into lines to confirm. It is planned for Iteration 3 together with its checks. (See [2.6](#26-ai-components).) |
 | Review submission and publishing run in one `SERIALIZABLE` transaction. | A review is applied completely or not at all, concurrent requests cannot publish a mixed menu, and a review based on outdated data is rejected with `REVIEW_OUTDATED`. (See [2.7](#27-implementation-level-decisions).) |
 | The backend reaches Gemini and photo storage only through two small interfaces of its own, `MenuExtractor` and `ImageStorage`. A setting picks the implementation. | The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. (See [2.2](#22-backend-design).) |
 
@@ -745,7 +747,7 @@ erDiagram
 | `extraction_runs` | The AI extraction of one image | Exactly one run per image. Retries happen inside one extraction call (up to `EXTRACTION_MAX_ATTEMPTS`, 6 by default); a run that still fails stays `failed`, and so does its import. `raw_output` keeps the full model response. |
 | `extracted_items` | One block recognized on the menu | Stores products **and** non-product blocks (section headers, descriptions, unknown). `extracted_line_type` and `initial_resolution_status` preserve the system's first decision and are never overwritten; the reviewer's decision is stored separately (`corrected_line_type`, `selected_product_id`, `review_status`). |
 | `extracted_options` | One price/size option of an extracted item | Extracted values and the reviewer's corrections are stored side by side. |
-| `resolution_candidates` | A candidate product for an extracted item | At most one row per product per item. In Iteration 1 candidates come from exact alias matches checked against age and edition, and `method` is `alias`; string, embedding, and LLM signals are planned to be merged into `evidence` later. |
+| `resolution_candidates` | A candidate product for an extracted item | At most one row per product per item. Candidates come from the matching rules (exact alias, name variants, brand + age/edition, edit distance) and `method` is `alias`; each rule records what it found in `evidence`. |
 | `menu_import_changes` | One proposed add/update/remove against the current menu | Only the latest draft is kept. Regenerating the draft replaces all rows and increments `menu_imports.review_version`. |
 
 **Enum types**
@@ -1159,59 +1161,74 @@ Sending the same submission again after it was applied returns the same result w
 | Job queue | None in Iteration 1: a FastAPI background task in the API process (see [1.5](#15-architectural-decisions--rationale)) |
 | Retries for failed extraction | Inside one extraction call: backoff 5, 10, 20, 40, 60 s, up to 6 attempts |
 | When an import becomes `failed` | When any image fails extraction; the remaining images are not processed |
-| Extraction approach | Vision LLM, adopted in Iteration 1 (see [2.6](#26-ai-components)) |
+| Extraction approach | Hybrid (CLOVA OCR lines + photo → Gemini) with `EXTRACTION_MODE=hybrid`, adopted in Iteration 2; Gemini alone when OCR fails (see [2.6](#26-ai-components)) |
 
 ### 2.6 AI Components
 
-BottleMap uses AI in exactly two places, and both only **propose** data for a human to confirm:
+BottleMap uses AI in two places, and both only **propose** data for a person to confirm:
 
-1. **Menu extraction** — reading product names, prices, and pour sizes from a menu photo.
-2. **Candidate reranking** (planned, not in Iteration 1) — ordering existing catalog products when rules alone cannot decide which bottle a menu line refers to.
+1. **Menu extraction**: reading product names, prices, and pour sizes from a menu photo. On the server.
+2. **LLM matching layer**: reading the menu lines the matching rules could not confirm and proposing a catalog product. Evaluated in Iteration 2, not on the server.
 
-AI components never read or write the database directly. The backend sends them only the input they need, validates every response, and stores the results. Everything deterministic — normalization, exact alias lookup, attribute conflict checks, the menu diff, and the final apply — is implemented as ordinary backend code.
+AI components never read or write the database directly. The backend sends them only the input they need, validates every response, and stores the results. Everything deterministic (normalization, the matching rules, attribute checks, the menu diff, and the final apply) is ordinary backend code.
 
 ```mermaid
 flowchart LR
-    IMG["Menu photo"] --> EXT["Menu extraction<br/>(AI)"]
+    IMG["Menu photo"] --> OCR["CLOVA OCR<br/>(lines + boxes)"]
+    IMG --> EXT
+    OCR --> EXT["Extraction<br/>(Gemini: photo + OCR lines)"]
     EXT --> VAL["Format validation<br/>(rules)"]
     VAL --> NORM["Normalization<br/>(rules)"]
-    NORM --> CAND["Candidate generation & scoring<br/>(rules + embeddings)"]
-    CAND -->|"2+ candidates"| RR["Reranking<br/>(LLM)"]
-    CAND -->|"0–1 candidate"| REV
-    RR --> REV["Operator review<br/>(human)"]
+    NORM --> RULES["Matching rules S1–S3<br/>(rules)"]
+    RULES --> REV["Review<br/>(human)"]
+    RULES -.->|"Iteration 3 plan"| LLM["LLM matching layer"]
+    LLM -.-> REV
     REV --> PUB["Published menu"]
 ```
 
-> **Iteration 1 status:** Menu extraction, format validation, normalization, and exact alias matching are implemented. A name printed as "Korean / English" is also looked up part by part, and an age or edition conflict keeps a match from being confirmed. Each line ends as `exact_match`, `ambiguous`, or `unmatched`. The brand step, similarity scoring, embeddings, and LLM reranking are planned for Iteration 2 (models not chosen yet).
+> **Iteration 2 status**
+>
+> | Part | Status |
+> |---|---|
+> | Hybrid extraction (CLOVA OCR + Gemini) | On the server (`EXTRACTION_MODE=hybrid`). Falls back to Gemini alone when OCR fails. |
+> | Normalization and exact alias lookup | On the server since Iteration 1. |
+> | Matching rules S1–S3 | On the server: menu import uses them (I2-A18). Customer search still uses its own lookup (see below). |
+> | LLM matching layer (M3a) | Evaluated offline (`ai/match_llm`). Not on the server. |
+> | Naver Search for candidate details | Tested and dropped (see below). |
+> | Embeddings and scoring weights | Not implemented and on hold; the matching rules and the LLM layer took their place. |
 
 #### Menu Extraction
 
-Two approaches were candidates. In Iteration 1 the vision LLM was evaluated first on the hand-labeled menu photos and adopted (see [1.5](#15-architectural-decisions--rationale)); OCR + LLM was not evaluated.
+Three approaches were compared on the same Iteration 2 test set (14 photos, 575 items, 3 runs each, `ai/runs/2026-10-14_e2e`):
 
-| Approach | Pipeline | Candidate services |
-|---|---|---|
-| **A. OCR + LLM** (`ocr_llm`) | OCR returns words with bounding boxes → the backend groups words into lines by position → an LLM classifies each line and structures it | OCR: Naver Clova OCR or Google Cloud Vision; LLM: not chosen |
-| **B. Vision LLM** (`vision_llm`) | The image and the structuring rules are sent directly to a multimodal LLM with a JSON-schema output | Google Gemini (`gemini-3.5-flash-lite`), adopted |
+| Approach | Item accuracy (3-run mean) | Price accuracy | Time per photo |
+|---|---|---|---|
+| Vision LLM alone (Gemini, the Iteration 1 approach) | 0.842 | 0.981 | 14.7 s |
+| CLOVA OCR + LLM (OCR text only) | 0.883 | 0.997 | 20.9 s |
+| **Hybrid: photo + CLOVA OCR lines → Gemini** (adopted) | **0.995** | 0.999 | 25.9 s |
 
-Extraction has two formats. The **model output** is whatever a prompt asks for; an adapter converts it into the **common item format** that the rest of the pipeline uses, so a new prompt or approach does not change anything downstream.
+The vision LLM alone and OCR text alone both lost lines, mostly lines under a bottler or brand title (independent bottlings). The hybrid keeps both sources: OCR gives the exact spelling and position of each line, and the photo shows which price belongs to which name and which section a line is in. Its remaining errors were mostly CLOVA misreadings copied into the name (`셰리` read as `세리`); such a line misses its alias and is left for the owner to confirm. Google Cloud Vision was not tested, since the hybrid with CLOVA already reached 0.995 on the test set.
 
-**Model output (prompt v1).** The prompt (`backend/app/extraction/prompt_v1.md`) asks for one entry per drink and price unit, with four fields:
+**Final check (P47).** On two bars held out until the end (14 photos, 313 items, `ai/docs/p47_result.md`), the hybrid reached 0.945 item accuracy and 1.000 price accuracy. Most errors were 12 lines from a tequila and cognac section that the prompt should have skipped; the owner deletes them in review.
+
+**How it works** (`backend/app/extraction/clova.py`, `hybrid.py`)
+
+1. CLOVA General OCR (table detection off) returns words with boxes. The backend joins them into lines, using the same rules as the experiments (`ai/ocr/lines.py`).
+2. Gemini (`gemini-3.5-flash-lite`, thinking level medium) gets the photo and the numbered OCR lines. The prompt (`hybrid_prompt_v1.md`) asks it to copy spellings from the OCR lines and to cite, for each entry, the lines the name and the price came from:
 
 ```json
 { "items": [
-  { "raw_name": "딘스톤 12년", "price_krw": 8000, "pour_ml": 15, "unit": "glass" },
-  { "raw_name": "딘스톤 12년", "price_krw": 120000, "pour_ml": null, "unit": "bottle" }
+  { "raw_name": "딘스톤 12년", "price_krw": 8000, "pour_ml": 15, "unit": "glass",
+    "source_lines": { "name": ["L012"], "price": ["L013"] } }
 ] }
 ```
 
-Main rules in the prompt:
+3. The other prompt rules are the same as in Iteration 1: copy names as printed, convert prices to won, one entry per drink and price unit, and skip sets, footnotes, headers, and non-whisky sections.
+4. If OCR fails, the photo is extracted by Gemini alone and `raw_output.hybridFallback` records why. A Gemini failure after OCR fails the image, as before.
 
-- Copy the name exactly as printed, typos included; a name printed in two languages is written as `한글 / English`.
-- Convert prices to won. Use `null` for a missing, market, or unreadable price, and give `pour_ml` only when the menu states it.
-- A line with both a glass and a bottle price becomes two entries.
-- Do not output sets or tasting flights, items derived from footnotes, section titles, column headers, tasting notes, or items under non-whisky sections (cocktails, wine, beer, food, and so on).
+The OCR lines and their boxes are stored in `extraction_runs.raw_output` (`itemSources`), so the review screen can crop the menu line from the photo. There is no column for them yet.
 
-**Common item format.** The adapter groups adjacent glass and bottle entries with the same name into one item with two options (`잔`, `병`):
+**Common item format.** An adapter converts the model output into the common item format that the rest of the pipeline uses, so a new prompt or approach does not change anything downstream. Adjacent glass and bottle entries with the same name become one item with two options (`잔`, `병`):
 
 ```json
 {
@@ -1224,11 +1241,7 @@ Main rules in the prompt:
 }
 ```
 
-The common format can also carry non-product lines (`section_header`, `description`, `unknown`) and brand, age, edition, ABV, and confidence. Prompt v1 fills none of them: every item is a `product`, and those fields are `null`. The age stays inside the name (`딘스톤 12년`), and normalization turns it into part of the lookup key. The mock extractor used in development returns the full format. Prompt v1 is kept as evaluated; a prompt that fills the full common format (prompt v2) is a follow-up task and will be evaluated as a new run before it replaces v1.
-
-The backend validates the model output against its schema, then the converted items (`lineType` values, string lengths, number ranges). This is a **format** check only; whether a line is really the right product is confirmed by the operator. The provider, model, and pipeline version (prompt version and thinking level) are recorded on each run, so results from different versions can be compared.
-
-**Adopted in Iteration 1:** Google Gemini `gemini-3.5-flash-lite` with thinking level medium and prompt v1. The evaluation result is summarized in [1.5](#15-architectural-decisions--rationale).
+The prompt fills only the name, prices, pour sizes, and units: every item is a `product`, and brand, age, edition, ABV, and confidence are `null`. The age stays inside the name and normalization makes it part of the lookup key. The backend validates the model output against its schema and then the converted items. This is a **format** check only; whether a line is the right product is decided in matching and review. The provider, model, approach (`ocr_llm`), and prompt version are recorded on each run.
 
 #### Normalization
 
@@ -1248,95 +1261,60 @@ AI is deliberately not used here. The same input must always produce the same ke
 
 #### Entity Resolution
 
-Entity resolution links each extracted product line to an existing canonical product, or reports that none fits. Different spellings of the same bottle must link to one product (`딘스톤 12` = `Deanston 12YO`), while different ages or editions must stay separate (`Glenfiddich 12` ≠ `Glenfiddich 15`). A **false merge** — linking a line to the wrong product — corrupts search results for every bar, so it is treated as worse than a miss: when uncertain, the system leaves the decision to the operator.
+Entity resolution links each extracted product line to an existing catalog product, or reports that none fits. Different spellings of the same bottle must link to one product (`딘스톤 12` = `Deanston 12YO`), while different ages or editions must stay separate (`Glenfiddich 12` ≠ `Glenfiddich 15`). A **false merge** (linking a line to the wrong product) corrupts search results for every bar, so it is treated as worse than a miss: when unsure, the line is left to the owner.
+
+**Matching rules on the server** (`backend/app/matching/resolve.py`, `staged.py`). Each step runs only when the steps before it found nothing, and `normalize` and the alias tables are the same at every step.
 
 ```mermaid
 flowchart TD
-    START(["Extracted item<br/>lineType = product"]) --> N["Normalize product name"]
-    N --> EX{"Exact match in<br/>product_aliases?"}
-    EX -->|"exactly 1, no attribute conflict"| EM["Single candidate<br/>status = exact_match"]
-    EX -->|"0, several, or conflict"| BR{"Brand found in<br/>brand_aliases?"}
-    BR -->|"yes"| SB["Candidates = that brand's products"]
-    BR -->|"no"| SA["Candidates = all products"]
-    SB --> F["Remove candidates with<br/>conflicting age / edition / category"]
-    SA --> F
-    F --> SC["Score: string, token,<br/>embedding, attribute agreement"]
-    SC --> MG["Merge by product_id,<br/>combine evidence"]
-    MG --> C2{"2+ candidates?"}
-    C2 -->|"yes"| LLM["LLM rerank"]
-    C2 -->|"no"| C1{"1 candidate?"}
-    LLM --> C1b{"Any valid candidate?"}
-    C1 -->|"yes"| AMB["status = ambiguous"]
-    C1 -->|"no"| UN["status = unmatched<br/>(propose new product)"]
-    C1b -->|"yes"| AMB
-    C1b -->|"no"| UN
-    EM --> SAVE[("resolution_candidates")]
-    AMB --> SAVE
-    UN --> SAVE
+    START(["Extracted product line"]) --> N["Normalize the name"]
+    N --> EX{"Exact alias match?"}
+    EX -->|"yes"| R0["exact_match<br/>(ambiguous on an age / edition conflict)"]
+    EX -->|"no"| S1{"S1: name variants<br/>match an alias?"}
+    S1 -->|"yes"| R1["exact_match or ambiguous"]
+    S1 -->|"no"| S2{"S2 / S2b: brand at the start<br/>+ age and edition words"}
+    S2 -->|"found"| R2["exact_match only if one product fits;<br/>otherwise ambiguous"]
+    S2 -->|"nothing"| S3{"S3: alias within<br/>edit distance 1–2, same digits?"}
+    S3 -->|"yes"| R3["ambiguous (confirm recommended);<br/>exact only for one candidate at distance ≤ 1<br/>in a name with digits"]
+    S3 -->|"no"| UN["unmatched<br/>(owner picks or registers)"]
 ```
 
-The first outcome is stored in `extracted_items.initial_resolution_status` and is never overwritten, so matching accuracy can be measured against the operator's final choice.
+| Step | What it does | Example |
+|---|---|---|
+| Exact alias | The Iteration 1 lookup: the normalized name equals a product alias; "Korean / English" is also looked up part by part. An age or edition conflict makes the line `ambiguous`. | `딘스톤 12년` → Deanston 12 |
+| S1 name variants | Looks up the name with and without a parenthesized part. A line with two products of different brands in one script (`Buffalo Trace / Maker's Mark`) is kept `ambiguous` with both products as candidates. | `글렌피딕(Glenfiddich) 12년` → `글렌피딕 12년` |
+| S2 brand + attributes | Finds the brand at the start of the name, reads the age (`12년`, `12Y`, `12yo`, a bare `12`) and edition words from the rest, and narrows the brand's products. | `글렌피딕 12년 싱글몰트` → Glenfiddich 12, to confirm |
+| S2b default product | With an age and no edition word, picks the brand's one product of that age without an edition. | `<brand> 12` → that brand's 12-year product without an edition |
+| S3 edit distance | Allows 1 different character (2 for longer names) when the digits are identical and in the same order. | `글렌피닥 15년` → Glenfiddich 15 |
 
-**Attribute conflict rules**
+The first outcome is stored in `extracted_items.initial_resolution_status` (`exact_match`, `ambiguous`, `unmatched`) and is never overwritten, so matching can be measured against the owner's final choice. Candidates keep `method = alias`, and each step records what it found in `evidence` (`parenExpanded`, `brandMatch`, `ageMatch`, `editionUnmatched`, `fuzzyAlias`, `editDistance`, `multiProduct`, `confirmRecommended`).
 
-| Attribute | Same value | One side missing | Different values |
-|---|---|---|---|
-| Age (`age_years`) | Strong positive signal | Undecided | Candidate removed |
-| Edition (`edition_name`) | Strong positive signal | Never auto-confirmed | Candidate removed |
-| Category | Preferred | — | Deprioritized (MVP: whisky only) |
-| ABV | Weak supporting signal | Ignored (often missing on menus) | Not used as an identity key |
+**LLM matching layer (evaluated, not on the server).** The design in Iteration 1 was to rerank candidates with an LLM. What was built and tested in Iteration 2 (`ai/match_llm/m3.py`, M3a) works on the lines the rules did not confirm:
 
-**Iteration 1:** a conflict does not remove the candidate. It keeps the line from `exact_match` (the line becomes `ambiguous`) and is recorded in `evidence` (`ageConflict`, `editionConflict`, `editionOnlyInExtracted`). An age is compared only when both sides have one. An extracted edition must match the product's edition or appear in its aliases (menus may write editions in Korean); an edition only on the product side is not a conflict. Prompt v1 extracts no age or edition, so with Gemini these checks do not trigger yet, and the age printed in the name is matched through normalization instead.
+- One call per photo (`gemini-3.1-flash-lite`). The photo's lines go to the LLM in order, with the unconfirmed lines marked, and for each one it returns the bottler, distillery or brand, age, and edition words.
+- An English name is built from that and the rules run again on it; a product also counts when all core words of its English name and its age match.
+- The LLM never confirms a line on its own. Every candidate passes checks or is dropped, with the reason recorded: an independent bottling without its bottler, an age mismatch, a name that is an alias of another product, an edition word the product does not have.
 
-**Scoring.** Each remaining candidate gets four scores between 0 and 1:
+**Results of the final evaluation (P47, two held-out bars, end to end from the photo)**
 
-- **Edit-distance similarity** — tolerates OCR errors and short typos (`버진옥` vs `버진오크`).
-- **Token similarity** — tolerates reordered or partly missing words.
-- **Multilingual embedding similarity** — compares Korean and English names by meaning (candidate model: bge-m3). It is never a confirmation on its own, because similar-sounding *different* products also score high.
-- **Attribute agreement** — brand, age, and edition agreement for candidates that survived the conflict check.
+| | Rules only (on the server) | Rules + LLM layer |
+|---|---|---|
+| Top-1 accuracy on known products | 0.604 | 0.604 |
+| False merges (lines) | 1 / 308 | 1 / 308 |
+| Lines per photo the owner must pick or register | 8.6 | 3.8 |
+| Lines per photo to confirm | 1.0 | 5.9 |
 
-These are combined with weights into one score used only for **ranking**, not as a probability that the match is correct. Example starting weights, to be tuned on evaluation data:
+The LLM layer does not raise Top-1; it turns lines the owner would register by hand into lines to confirm, and 75 of its 76 confirm recommendations were right. Top-1 is low mainly because one held-out bar writes names in Korean transliteration (`발베니12 더블우드`), which leaves most of its lines for the owner to confirm. The one false merge was a rule `exact_match` for `anCnoc Sherry`, whose exact bottling the menu does not say.
 
-| Signal | Weight |
-|---|---|
-| Brand match | 0.30 |
-| Age match | 0.25 |
-| Edition match | 0.25 |
-| Full-name similarity | 0.10 |
-| Embedding similarity | 0.10 |
+**Naver Search (dropped).** Naver Search was tested as live evidence for the LLM layer (M4, not adopted) and as a source of new aliases (P28, P36). Most raw results were text fragments or other products. An LLM judge filtered them (precision 0.922 on a blind human review of 68 rows) but still failed on names without their edition, so the results could not be registered automatically. Korean spellings generated directly per product covered half of the aliases people approved from Naver, with no wrong ones and far less review, so Iteration 3 generates aliases instead.
 
-If the same product is found through several paths, it is kept as one candidate and every signal is merged into its `evidence`. `method` records what decided its final rank: `alias` for a single exact alias match, `embedding` when scores decided, and `llm` when the LLM reranked.
+**Planned for Iteration 3.** Put the LLM layer on the server with its checks, and let it compare prices of the same bottle at other bars to decide the bottling when a menu leaves out the bottler or the age.
 
-**LLM reranking.** Except for the single-exact-match case, every item with two or more remaining candidates is sent to an LLM, regardless of the score gap. The backend sends only the extracted attributes and the 2–5 narrowed candidates — never the whole catalog:
-
-```json
-{
-  "extracted": { "productName": "딘스톤 버진오크", "brand": "딘스톤", "ageYears": null, "editionName": "버진오크", "abv": 46.3 },
-  "candidates": [
-    { "productId": "product-001", "displayName": "Deanston Virgin Oak", "ageYears": null, "editionName": "Virgin Oak" },
-    { "productId": "product-002", "displayName": "Deanston 12", "ageYears": 12, "editionName": null }
-  ],
-  "rules": [
-    "Do not choose a candidate with a conflicting age or edition.",
-    "Return null when evidence is insufficient.",
-    "Return only a productId included in candidates."
-  ]
-}
-```
-
-```json
-{ "selectedProductId": "product-001", "confidence": 0.97, "reasonCode": "brand_edition_abv_match" }
-```
-
-The LLM may answer "no match". The backend checks that the returned ID was one of the candidates, that the product is active, and that it has no age or edition conflict; only then does it update the ranking and add `confidence` and `reasonCode` to the evidence. The reranked top candidate is still only a proposal shown to the operator. The reranking model and prompt are versioned in backend configuration.
-
-**Operator decision.** On the review screen the operator can accept the top candidate, choose another candidate, search the catalog, or create a new product (choosing an existing brand or defining a new one). Accepting the top candidate keeps its `method`; any other choice is recorded as `manual`. Right before creating a new brand or product, the backend checks again for an existing duplicate, because another review may have created it in the meantime. The backend supports all of these choices; the Iteration 1 app only accepts the proposals as they are (see [2.1](#21-android-app-design)).
-
-Not decided yet (planned for Iteration 2): the embedding model, the reranking LLM, and scoring weights tuned on evaluation data.
+**Owner decision.** On the review screen the owner can accept the top candidate, choose another candidate, search the catalog, or create a new product (choosing an existing brand or defining a new one). Accepting the top candidate keeps its `method`; any other choice is recorded as `manual`. Right before creating a new brand or product, the backend checks again for an existing duplicate, because another review may have created it in the meantime.
 
 #### Search-Time Resolution
 
-Customer search reuses the same normalization and alias tables but **does not call embeddings or an LLM**. A query is resolved by an exact product-alias match, then an exact brand-alias match (all products of that brand), then a partial alias match, stopping at the first step that returns products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. The seed catalog carries Korean and English aliases for its products, and reviews add new spellings, so alias lookup covers the common spellings in the MVP.
+Customer search reuses the same normalization and alias tables but **does not call embeddings or an LLM**. A query is resolved by an exact product-alias match, then an exact brand-alias match (all products of that brand), then a partial alias match, stopping at the first step that returns products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. The service catalog (v2.1) carries Korean and English aliases for its products, including generated Korean spellings and names without their parenthesized part, and reviews add new spellings. Search does not use the matching rules S1–S3.
 
 
 ### 2.7 Implementation-Level Decisions
