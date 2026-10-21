@@ -339,13 +339,13 @@ BottleMap's Iteration 2 wireflows cover customer search, nearby/map discovery, o
 
 ### 6.2 Wireframe Overview
 
-![Iteration 2 wireflow overview](docs\images\requirements\overview.png)
+![Iteration 2 wireflow overview](docs/images/requirements/overview.png)
 
 *Figure 1. BottleMap navigation overview.* The customer app opens on Search and offers My Page through a header action rather than a bottom navigation bar. The developer build additionally provides an entry to the owner/operator menu-registration flow. Screen Back returns to the previously visited screen; entering and returning from a map or detail page preserves relevant search or map context.
 
 ### 6.3 Customer Flow
 
-![Customer search to bar detail wireflow](docs\images\requirements\search.png)
+![Customer search to bar detail wireflow](docs/images/requirements/search.png)
 
 *Figure 2. Customer search, matching bars, and bar detail.* A valid query leads through loading and results to the selected bar and its location.
 
