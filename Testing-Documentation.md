@@ -10,13 +10,19 @@
   - [1.4 Required Checks Before Merge](#14-required-checks-before-merge)
 - [2. Unit & Integration Testing (from Iteration 2)](#2-unit--integration-testing-from-iteration-2)
   - [2.1 Plan](#21-plan)
+    - [2.1.1 Android](#211-android)
+    - [2.1.2 Backend](#212-backend)
+    - [2.1.3 AI](#213-ai)
   - [2.2 Results](#22-results)
+    - [2.2.1 Android](#221-android)
+    - [2.2.2 Backend](#222-backend)
+    - [2.2.3 AI](#223-ai)
 - [3. Test Cases (from Iteration 2)](#3-test-cases-from-iteration-2)
   - [3.1 Test-Case Format](#31-test-case-format)
   - [3.2 Requirements-to-Test Matrix](#32-requirements-to-test-matrix)
   - [3.3 Customer Search Cases (FR 4.1, 4.2)](#33-customer-search-cases-fr-41-42)
-  - [3.4 Bar Detail Cases (FR 4.3)](#34-bar-detail-cases-fr-43)
-  - [3.5 Login Cases](#35-login-cases)
+  - [3.4 Bar Detail and Location Cases (FR 4.3, 4.7)](#34-bar-detail-and-location-cases-fr-43-47)
+  - [3.5 Login Cases (FR 4.8)](#35-login-cases-fr-48)
   - [3.6 Owner Flow Cases](#36-owner-flow-cases)
 - [4. AI Module Testing (from Iteration 3)](#4-ai-module-testing-from-iteration-3)
   - [4.1 Plan](#41-plan)
@@ -35,6 +41,7 @@
 | 1.0 | 2026-10-14 | Initial document structure. Filled in Section 1 (test responsibility and schedule), and the shared test-case format in 3.1. |
 | 1.1 | 2026-10-18 | Updated Android CI policy, unit-test plan/results, and Android test-case traceability |
 | 1.2 | 2026-10-21 | Added the AI component: AI CI schedule and merge check (1.1, 1.3, 1.4), and the AI unit-test plan and results (2.1, 2.2). |
+| 1.3 | 2026-10-21 | Added the backend unit-test plan and results, including deliberate-failure runs for a failing test and for coverage under 98% (2.1, 2.2); grouped Section 2 by component, with one shared Frameworks list; mapped every test case to the requirements updated for Iteration 2 (FR 4.1–4.8, NFR 5–9) and rebuilt the requirements-to-test matrix around them (3.2); added backend cases for search, bar detail and location, and sign-in, planned device cases, and owner-flow cases with the screen cases deferred to Iteration 3 (3.3–3.6); small updates to 1.1, 1.2, and 1.4. |
 
 ---
 
@@ -44,18 +51,24 @@
 
 Each component owner writes and maintains the tests for their component.
 
-| Component | What is tested | Test types | Test location and naming | Owner |
-|---|---|---|---|---|
-| Android app (`android/app/`) | ViewModels, mappers, repositories, and the loading, success, empty, error, and retry states of each screen | Local unit tests (JUnit 4); manual tests on Galaxy S22 and S23 | `android/app/src/test/java/com/zerotoone/bottlemap/`, mirroring the package of the code under test; files named `*Test.kt` | Hojin Nam |
-| Backend (`backend/`) | API routes, services, matching, database models, and migrations | Unit tests and API integration tests (pytest) against a PostgreSQL test database | `backend/tests/test_*.py` | Haeul Yang |
-| AI pipeline (`ai/`) | Menu extraction (retries, timeouts, response parsing), CLOVA OCR line rebuilding and hybrid extraction, the LLM matching layer and its vetoes, the scoring scripts, and the AI CI check itself | Unit tests (pytest) with fake Gemini and CLOVA clients; evaluation runs on the held-out set (Section 4) | `ai/<module>/test_*.py`, `ai/ci/test_*.py` | Jinwoo Park |
+| Component | What is tested | Test types | Owner |
+|---|---|---|---|
+| Android app (`android/app/`) | ViewModels, mappers, repositories, and the loading, success, empty, error, and retry states of each screen | Local unit tests (JUnit 4); manual tests on Galaxy S22 and S23 | Hojin Nam |
+| Backend (`backend/`) | API routes, services, matching, authentication and permissions, database models, and migrations | Unit tests and API integration tests (pytest) against a PostgreSQL test database | Haeul Yang |
+| AI pipeline (`ai/`) | Menu extraction (retries, timeouts, response parsing), CLOVA OCR line rebuilding and hybrid extraction, the LLM matching layer and its vetoes, the scoring scripts, and the AI CI check itself | Unit tests (pytest) with fake Gemini and CLOVA clients; evaluation runs on the held-out set (Section 4) | Jinwoo Park |
+
+Test locations and naming:
+
+- **Android app:** `android/app/src/test/java/com/zerotoone/bottlemap/`, mirroring the package of the code under test; files named `*Test.kt`
+- **Backend:** `backend/tests/test_*.py`
+- **AI pipeline:** `ai/<module>/test_*.py`, `ai/ci/test_*.py`
 
 ### 1.2 Policy for New Code
 
 - The author of a feature or a fix writes or updates its tests and submits them in the same PR.
 - A bug fix adds a regression test that fails without the fix.
 - A change to the API contract updates the API spec and the backend tests in the same PR. The PR description states what the Android side must change, and the Android owner updates the Android tests.
-- Tests never call external services: Gemini, Supabase, Google, or S3. Backend tests use the mock menu extractor and never call the Gemini API. Tests of Supabase token verification sign their own tokens with an ES256 key generated in the test and verify them against a fake JWKS, never against Supabase.
+- Tests never call external services: Gemini, CLOVA OCR, Supabase, Google, or S3. Backend tests use the mock menu extractor and never call the Gemini API. Tests of Supabase token verification sign their own tokens with an ES256 key generated in the test and verify them against a fake JWKS, never against Supabase.
 - Android unit tests never call a real server, including the deployed one. They use fake data that follows the API spec (`docs/frontend_backend_api_spec.md`), so they also work before the backend side is built.
 - New test cases are recorded in Section 3 in the format of Section 3.1, with the requirement they verify.
 
@@ -72,10 +85,10 @@ Each component owner writes and maintains the tests for their component.
 
 ### 1.4 Required Checks Before Merge
 
-- Backend: the `backend-tests` job must pass, including a total coverage of at least 98% for `backend/app`, with line and branch coverage combined into one number (`branch = true`, `fail_under = 98`). A failing run blocks deployment of `main`.
-- Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass. Checks appear in PR #38. The professor-owned repository does not allow the team to configure enforced Required Checks; the team's agreed policy is **do not merge on a failed CI check**, enforced manually by reviewers, not by GitHub Branch Protection.
-- AI: for AI-relevant PRs, `AI / changes` and `AI / unit tests` must pass. `AI / unit tests` fails when a test fails, when fewer tests run than `min_tests` in `ai/ci/test_policy.json`, or when a test is skipped or xfailed without being listed there. Coverage is reported against the targets in 2.1 but does not fail the run. As for Android, this is enforced by reviewers, not by Branch Protection.
-- These checks are a team rule: a PR is merged only after its checks pass.
+- Backend: for PRs that change the backend paths in 1.3, the `backend-tests` job must pass, including a total coverage of at least 98% for `backend/app`, with line and branch coverage combined into one number (`branch = true`, `fail_under = 98`). A failing run blocks deployment of `main`.
+- Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass. Checks appear in PR #38.
+- AI: for AI-relevant PRs, `AI / changes` and `AI / unit tests` must pass. `AI / unit tests` fails when a test fails, when fewer tests run than `min_tests` in `ai/ci/test_policy.json`, or when a test is skipped or xfailed without being listed there. Coverage is reported against the targets in 2.1 but does not fail the run.
+- These checks are not enforced by GitHub: the professor-owned repository does not let the team configure Branch Protection. The team rule is **do not merge on a failed CI check**: a PR is merged only after its checks pass, and reviewers check this.
 
 ## 2. Unit & Integration Testing (from Iteration 2)
 
@@ -83,14 +96,17 @@ Each component owner writes and maintains the tests for their component.
 
 #### Frameworks
 
-**Android (Hojin Nam).** Android JVM local tests use JUnit 4 (4.13.2) and `kotlinx-coroutines-test` with in-memory fake sources and gateways; no MockK or JaCoCo plugin is currently configured. UI models and HTTP DTOs are exercised with mapping assertions and Moshi deserialization tests. Android Studio / Gradle Wrapper test entry point is `:app:testDebugUnitTest`. Eight Android `*Test.kt` files contained 53 runnable tests at the passing CI baseline.
+- **Android:** JUnit 4 (4.13.2) and `kotlinx-coroutines-test`, with in-memory fake sources and gateways. UI models and HTTP DTOs are checked with mapping assertions and Moshi deserialization tests. No MockK or JaCoCo.
+- **Backend:** pytest 9.1.1 and pytest-cov 7.1.0, with API tests through FastAPI's `TestClient` against a PostgreSQL 18 test database. A mock menu extractor, local photo storage in a temporary directory, and Supabase tokens signed in the test replace the external services.
+- **AI:** pytest 9.1.1 and pytest-cov 7.1.0, with a fake Gemini client, CLOVA OCR responses from fixture files, a fake LLM for matching, and `time.sleep` replaced so retry tests do not wait.
 
+No test calls a real external service (Gemini, CLOVA OCR, Supabase, Google, Kakao, S3) or the deployed backend.
 
-**AI (Jinwoo Park).** pytest 9.1.1 and pytest-cov 7.1.0 (coverage.py, line and branch coverage combined). External services are replaced in the tests: a fake Gemini client returns fixed responses or errors, CLOVA OCR responses come from fixture files, and `time.sleep` is replaced so retry tests do not wait. The LLM matching tests use a fake LLM that returns fixed outputs, and the response cache is tested with temporary files.
+#### 2.1.1 Android
 
-#### Coverage Goals by Architectural Layer
+##### Coverage Goals by Architectural Layer
 
-**Android (Hojin Nam; proposed forward-looking goals, not retrospectively achieved thresholds).**
+Proposed forward-looking goals, not retrospectively achieved thresholds.
 
 | Architectural layer | Proposed line-coverage goal | Justification / verification status |
 |---|---:|---|
@@ -101,30 +117,15 @@ Each component owner writes and maintains the tests for their component.
 
 These are proposed Android-only targets for the **next measured baseline**, pending team agreement. `:app:testDebugUnitTest` currently checks correctness but does not generate a coverage percentage or JaCoCo screenshot. Accordingly no numeric actual/goal attainment is claimed for Iteration 2. Adding coverage instrumentation is future work, separate from I2-P37/P38.
 
+##### Scope & Exclusions
 
-**AI (Jinwoo Park).** Coverage is measured per module directory. The targets were set on 2026-10-20, before the new extraction tests were added.
+- **Included:** customer search state and mapping, published bar-menu detail, coordinate validation for map navigation, Google/Supabase authentication state, DTO contract handling, and the existing owner review-mapping tests. Loading, Success, Empty, Error, and Retry are covered where they apply. All test doubles are local and deterministic.
+- **Excluded from JVM tests:** generated `BuildConfig`, third-party SDK internals, UI rendering, real device permissions, and emulator end-to-end runs. A green debug APK build does not prove on-device login, map rendering, or end-to-end behavior.
+- **Known contract discrepancy:** `SearchResultsViewModelTest.backendQueryValidationCodesReturnToInputWithoutRetry` treats `MISSING` as an editable invalid query, while API 3.10.5 treats a missing query parameter as an app bug (general error). No spec-aligned claim is made for that assertion; it is a follow-up frontend issue, not a reason to change the API contract.
 
-| Component | Line + branch coverage goal | Why |
-|---|---:|---|
-| `ai/match_llm` (LLM matching layer, vetoes) | ≥ 90% | Holds the matching decisions that can cause a false merge, so it is kept high. |
-| `ai/ocr` (CLOVA calls, line rebuilding, hybrid extraction) | ≥ 55% | Core parsing is tested; the remaining code is the live API call path and command-line entry points. |
-| `ai/eval` (scoring and labeling tools) | ≥ 55% | The scoring functions are tested; the labeling tools are mostly interactive scripts. |
-| `ai/extract` (Gemini extraction) | ≥ 55% | Retry, timeout and parsing logic is tested with a fake client; the command-line entry point is not. |
+##### Reproducible Commands
 
-The code that runs on the server (`backend/app/extraction`, `backend/app/matching`) is covered by the backend target (98%), not by these goals.
-
-#### Scope & Exclusions
-
-**Android (Hojin Nam).** Covered: customer search state/mapping, published bar-menu detail, coordinate validation for map navigation, Google/Supabase authentication state, DTO contract handling, and existing owner review-mapping unit tests. The main scenarios include Loading, Success, Empty, Error and Retry where applicable. All test doubles are local and deterministic; Android JVM tests never call the deployed Backend, Google, Supabase or Kakao services. Generated `BuildConfig`, third-party SDK internals, UI rendering, real device permissions, and emulator E2E are excluded from JVM tests. A green debug APK build does not prove on-device login, SDK map rendering, or end-to-end behavior.
-
-**Android known contract discrepancy to review separately.** The repository test `SearchResultsViewModelTest.backendQueryValidationCodesReturnToInputWithoutRetry` treats `MISSING` as an editable InvalidQuery; API `3.10.5` specifies an application-bug/general error for a missing query parameter. No spec-aligned claim is made for that particular assertion. This is a follow-up frontend issue, not a reason to rewrite the API contract in a CI PR.
-
-
-**AI (Jinwoo Park).** Included: the four directories above and the CI check (`ai/ci`). Excluded on purpose, as listed in `ai/ci/coveragerc`: test files, and 13 one-off experiment runners and report scripts that are run by hand (for example `ai/eval/e2e_report.py`, `ai/extract/run_experiment.py`). Each directory is a coverage source root, so a new module that no test imports is reported at 0% instead of being left out. `ai/catalog` is seed data and is checked by the backend seed tests. One test, `test_live_clova_call`, calls the real CLOVA OCR API and runs only when CLOVA keys are set; CI does not set them.
-
-#### Reproducible Commands
-
-**Android (Hojin Nam; run at the repository root).** Use the checked-in Gradle Wrapper 9.5.1, JDK 17, Android Gradle Plugin 9.3.1, compile SDK 37 and Android SDK command-line tools. CI uses Ubuntu 24.04 and `android-actions/setup-android@v3` with `platform-tools`; Gradle resolves the compile platform. No service credentials are required for the debug compile.
+Run at the repository root. Use the checked-in Gradle Wrapper 9.5.1, JDK 17, Android Gradle Plugin 9.3.1, compile SDK 37 and Android SDK command-line tools. CI uses Ubuntu 24.04 and `android-actions/setup-android@v3` with `platform-tools`; Gradle resolves the compile platform. No service credentials are required for the debug compile.
 
 ```bash
 ./gradlew :app:lintDebug --no-daemon
@@ -136,8 +137,71 @@ The Android workflow is `.github/workflows/android-ci.yml` (`Android CI`). It ru
 
 **Team merge policy:** the professor-owned repository does not grant our team administration rights to configure Branch Protection. Team members have agreed not to merge a PR with any failed relevant CI check; **this is a manual review rule, not an enforced GitHub Required Check**. Android-related PRs must pass all four Android jobs. On non-Android PRs, only the change-detection job runs and Android build jobs are skipped. The `main` push trigger cannot be verified until PR #38 is merged.
 
+#### 2.1.2 Backend
 
-**AI (Jinwoo Park; run at the repository root).** Python 3.12 and `uv`; no environment variables or API keys are needed. These are the commands the `AI / unit tests` job runs (`.github/workflows/ai-ci.yml`):
+##### Coverage Goals by Architectural Layer
+
+CI enforces one number: line and branch coverage of `backend/app` of at least 98%, compared at two decimals (`fail_under = 98`, `precision = 2`). The goals per layer below show where that coverage is expected to come from.
+
+| Layer | Line + branch coverage goal | Why |
+|---|---:|---|
+| Routes, schemas, core (`app/api`, `app/schemas`, `app/core`) | 100% | Thin and contract-defining: every route, error code, and authentication path has a test. |
+| Services (`app/services`) | ≥ 98% | Business rules; each error code in the API spec has a test. |
+| Matching and extraction (`app/matching`, `app/extraction`) | ≥ 95% | Many rule branches; the cases that could cause a false merge are tested first. |
+| Adapters (`app/adapters`) | ≥ 95% | External calls sit behind fakes; only the live call paths are left. |
+| Whole backend (`backend/app`) | ≥ 98% (enforced) | CI fails below it, so a database test that is silently skipped is noticed. |
+
+##### Scope & Exclusions
+
+- **Included:** all of `backend/app`, and the scripts that have tests (`seed_catalog.py`, `reset_demo.py`, `reset_menu_imports.py`, `renormalize_aliases.py`).
+- **Exercised on every run:** the Alembic migrations, because the test database is built from them.
+- **Not covered by automated tests:** the real Gemini, CLOVA OCR, S3, and Supabase calls (behind interfaces; checked after deployment and in manual demos) and the deploy scripts.
+- **Outside the per-layer goals:** `app/db` (engine settings used only in production).
+
+##### Reproducible Commands
+
+Run in `backend/`. Python 3.12 and `uv`; the database settings in `backend/.env` are described below.
+
+```bash
+uv sync
+uv run --env-file .env pytest --cov
+```
+
+The `backend-tests` job of `Backend CI/CD` (`.github/workflows/backend-ci-cd.yml`) runs `uv sync --frozen` and `uv run --no-sync pytest --cov --cov-report=term --cov-report=xml` against a PostgreSQL 18 service container, and writes the coverage table to the job summary. The `deploy` job runs only on `main` and only after `backend-tests` passes (`needs: backend-tests`).
+
+**Local test database**
+
+Database tests run against a separate PostgreSQL test database named by `POSTGRES_TEST_DATABASE` in `backend/.env` (same host and credentials as the app).
+
+- The name must end with `_test`; otherwise the run stops. Each run drops and rebuilds the whole schema of that database from the Alembic migrations, so never point it at a development or production database.
+- Each test runs inside a transaction that is rolled back, so tests do not affect each other.
+- If `POSTGRES_TEST_DATABASE` is not set, the database tests are skipped without failing and the coverage falls below 98%. A local run counts as passing only when no database test was skipped.
+
+#### 2.1.3 AI
+
+##### Coverage Goals by Architectural Layer
+
+Coverage is measured per module directory. The targets were set on 2026-10-20, before the new extraction tests were added.
+
+| Component | Line + branch coverage goal | Why |
+|---|---:|---|
+| `ai/match_llm` (LLM matching layer, vetoes) | ≥ 90% | Holds the matching decisions that can cause a false merge, so it is kept high. |
+| `ai/ocr` (CLOVA calls, line rebuilding, hybrid extraction) | ≥ 55% | Core parsing is tested; the remaining code is the live API call path and command-line entry points. |
+| `ai/eval` (scoring and labeling tools) | ≥ 55% | The scoring functions are tested; the labeling tools are mostly interactive scripts. |
+| `ai/extract` (Gemini extraction) | ≥ 55% | Retry, timeout and parsing logic is tested with a fake client; the command-line entry point is not. |
+
+The code that runs on the server (`backend/app/extraction`, `backend/app/matching`) is covered by the backend target (98%), not by these goals.
+
+##### Scope & Exclusions
+
+- **Included:** the four directories above and the CI check (`ai/ci`). Each directory is a coverage source root, so a new module that no test imports is reported at 0% instead of being left out.
+- **Excluded on purpose** (listed in `ai/ci/coveragerc`): test files, and 13 one-off experiment runners and report scripts that are run by hand (for example `ai/eval/e2e_report.py`, `ai/extract/run_experiment.py`).
+- **Covered elsewhere:** `ai/catalog` is seed data, checked by the backend seed tests.
+- **Live test:** `test_live_clova_call` calls the real CLOVA OCR API and runs only when CLOVA keys are set; CI does not set them.
+
+##### Reproducible Commands
+
+Run at the repository root. Python 3.12 and `uv`; no environment variables or API keys are needed. These are the commands the `AI / unit tests` job runs (`.github/workflows/ai-ci.yml`):
 
 ```bash
 uv venv .venv-ai --python 3.12
@@ -148,19 +212,13 @@ uv pip install --python .venv-ai -r ai/requirements.txt
 
 The last command prints the test counts, skips, and coverage per component as Markdown, and exits with an error when tests were deleted or skipped. The output files are ignored by git.
 
-##### Backend Local Environment
-
-Database tests run against a separate PostgreSQL test database named by `POSTGRES_TEST_DATABASE` in `backend/.env` (same host and credentials as the app).
-
-- The name must end with `_test`; otherwise the run stops. Each run drops and rebuilds the whole schema of that database from the Alembic migrations, so never point it at a development or production database.
-- Each test runs inside a transaction that is rolled back, so tests do not affect each other.
-- If `POSTGRES_TEST_DATABASE` is not set, the database tests are skipped without failing and the coverage falls below 98%. A local run counts as passing only when no database test was skipped.
-
 ### 2.2 Results
 
-#### Test Run Information
+#### 2.2.1 Android
 
-**Android (Hojin Nam).** All evidence below is GitHub-hosted Actions execution, not local-only YAML review.
+##### Test Run Information
+
+All evidence below is GitHub-hosted Actions execution, not local-only YAML review.
 
 | Date (KST) | Revision / event | Command or check | Result | Evidence |
 |---|---|---|---|---|
@@ -168,8 +226,82 @@ Database tests run against a separate PostgreSQL test database named by `POSTGRE
 | 2026-10-18 | `4467a71` / isolated PR #40 | `:app:testDebugUnitTest` | Expected failure: 54 tests executed, 1 intentional `AssertionError`; lint and APK build passed | [Deliberate failure #39052068445](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052068445) |
 | 2026-10-18 | `a0053aa` / PR #40 after removal | `:app:lintDebug`, `:app:testDebugUnitTest`, `:app:assembleDebug` | All three passed; test-only PR #40 closed without merge | [Restored run #39052354880](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052354880) |
 
+##### Coverage by Component
 
-**AI (Jinwoo Park).**
+Required coverage collection is not yet configured. The following values are not coverage achievements.
+
+| Component | Frameworks | Target | Actual | Date | Command / Report |
+|---|---|---|---|---|---|
+| Android ViewModel | JUnit 4 + coroutines-test | Proposed ≥80% | **Not measured** | 2026-10-18 | `:app:testDebugUnitTest`; [test artifact in run #39052646147](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052646147) |
+| Android Mapper / DTO | JUnit 4 + Moshi | Proposed ≥85% | **Not measured** | 2026-10-18 | Same run; no JaCoCo coverage report |
+| Android Repository / network | Local fake sources | Proposed ≥70% | **Not measured** | 2026-10-18 | Same run; integration / line coverage pending |
+
+No coverage screenshots or numerical pass-against-threshold judgments can be supplied without a coverage report. This limitation must be addressed before claiming a complete coverage-goal result for Iteration 2.
+
+##### Test Counts & Known Failures
+
+At the passing PR baseline, 53 local JVM tests across 8 `*Test.kt` files passed. No failing test was retained. The isolated deliberate-failure run had 54 tests, 1 expected failed assertion; after removing that file the green baseline was restored. Tests that require actual Kakao map rendering, Google account selection, Supabase integration, and Galaxy S22/S23 end-to-end execution are **not covered by this CI** and must be tracked as device/manual work.
+
+| Android test area | Test files | Tests in baseline | CI result |
+|---|---:|---:|---|
+| Customer search (mapping and ViewModel) | 2 | 17 | Passed |
+| Bar detail, menu DTO and map target | 3 | 16 | Passed |
+| Auth / session and current-user DTO | 2 | 18 | Passed |
+| Existing owner review mapping | 1 | 2 | Passed |
+| **Android total** | **8** | **53** | **53 passed, 0 failed** |
+
+I2-P38 demonstrates **failure detection and recovery**, but NOT automatic Merge blocking. No fixed test case was deleted to obtain the final pass. The temporary `IntentionalCiFailureTest.kt` was on isolated PR #40 only and was removed before that PR was closed.
+
+#### 2.2.2 Backend
+
+##### Test Run Information
+
+All runs are GitHub-hosted `Backend CI/CD` runs. The two failures come from Draft PR #56, a test-only branch that was closed without merging.
+
+| Date (KST) | Revision / event | Command or check | Result | Evidence |
+|---|---|---|---|---|
+| 2026-10-21 | `de65a6f` / PR #54 | `backend-tests` | 902 passed, coverage 98.95%; `deploy` skipped (pull request) | [Run #48](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39468927170) |
+| 2026-10-21 | `74e4d59` / push to `main` (PR #54 merged) | `backend-tests`, then `deploy` | Tests passed; deployed, and `/health` reported the new commit | [Run #49](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39469492856) |
+| 2026-10-21 | `95342b7` / Draft PR #56 | `backend-tests` | Expected failure: one deliberately failing test failed, 902 passed; `deploy` did not run | [Run #52](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39542929435) |
+| 2026-10-21 | `50286db` / Draft PR #56 | `backend-tests` | Expected failure: all 902 tests passed, but coverage was 97.60%, under 98%; `deploy` did not run | [Run #54](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39553703145) |
+
+A failing `backend-tests` job marks the PR check as failed. On `main`, the same failure would also stop the deployment, because `deploy` needs `backend-tests`. The coverage check compares the total at two decimals (PR #57).
+
+##### Coverage by Component
+
+Measured on 2026-10-21 with the commands in 2.1 at `15cae69`; the backend code is the same as in run #49.
+
+| Component | Frameworks | Target | Actual | Date | Command / Report |
+|---|---|---|---|---|---|
+| Routes (`app/api`) | pytest, pytest-cov | 100% | 100% | 2026-10-21 | `pytest --cov` |
+| Schemas and core (`app/schemas`, `app/core`) | pytest, pytest-cov | 100% | 100% | 2026-10-21 | Same |
+| Services (`app/services`) | pytest, pytest-cov | 98% | 99.25% | 2026-10-21 | Same |
+| Matching (`app/matching`) | pytest, pytest-cov | 95% | 96.68% | 2026-10-21 | Same |
+| Extraction (`app/extraction`) | pytest, pytest-cov | 95% | 99.30% | 2026-10-21 | Same |
+| Adapters (`app/adapters`) | pytest, pytest-cov | 95% | 99.36% | 2026-10-21 | Same |
+| **Whole backend (`backend/app`)** | pytest, pytest-cov | **98% (enforced)** | **98.95%** | 2026-10-21 | `pytest --cov`; CI enforces it in every `backend-tests` run |
+
+All layers meet their goals. `app/matching` is the lowest: a few rare branches in the matching rules (`staged.py`) and the catalog lookups are not exercised.
+
+##### Test Counts & Known Failures
+
+902 tests in 50 files, all passing in run #49.
+
+| Backend test area | Test files | Tests | CI result |
+|---|---:|---:|---|
+| Authentication and permissions (Supabase tokens, temporary login, `/api/me`, the permission table of every route) | 7 | 145 | Passed |
+| Customer search and bars (product search, aliases, nearby bars, map area, bar names, bar menu) | 10 | 249 | Passed |
+| Menu import, review, and publishing (upload, processing, review, apply, draft diff, operator bar list, catalog search) | 12 | 170 | Passed |
+| Extraction and storage (Gemini, hybrid with CLOVA OCR, response parsing, photo storage) | 5 | 153 | Passed |
+| Matching and normalization (exact alias, rules S1–S3, catalog lookups, alias renormalization) | 6 | 102 | Passed |
+| Platform and scripts (errors, OpenAPI, access log, health, settings, seed and reset scripts, deploy files) | 10 | 83 | Passed |
+| **Backend total** | **50** | **902** | **902 passed, 0 failed** |
+
+No test is skipped when `POSTGRES_TEST_DATABASE` is set, as it is in CI.
+
+#### 2.2.3 AI
+
+##### Test Run Information
 
 | Date (KST) | Revision / event | Command or check | Result | Evidence |
 |---|---|---|---|---|
@@ -187,20 +319,9 @@ The check was also run locally against weakened tests on 2026-10-20 (not on GitH
 | Mark a failing test `xfail` | Check fails: unexpected skip |
 | Break `ai/eval/score.py` | pytest fails (4 tests) |
 
-#### Coverage by Component
+##### Coverage by Component
 
-**Android (Hojin Nam).** Required coverage collection is not yet configured. The following values are not coverage achievements.
-
-| Component | Frameworks | Target | Actual | Date | Command / Report |
-|---|---|---|---|---|---|
-| Android ViewModel | JUnit 4 + coroutines-test | Proposed ≥80% | **Not measured** | 2026-10-18 | `:app:testDebugUnitTest`; [test artifact in run #39052646147](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052646147) |
-| Android Mapper / DTO | JUnit 4 + Moshi | Proposed ≥85% | **Not measured** | 2026-10-18 | Same run; no JaCoCo coverage report |
-| Android Repository / network | Local fake sources | Proposed ≥70% | **Not measured** | 2026-10-18 | Same run; integration / line coverage pending |
-
-No coverage screenshots or numerical pass-against-threshold judgments can be supplied without a coverage report. This limitation must be addressed before claiming a complete coverage-goal result for Iteration 2.
-
-
-**AI (Jinwoo Park).** Measured on 2026-10-21 with the commands in 2.1, at `3690b8b` in [AI CI run #52](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39471856310), where the same table appears in the job summary; a local run at `15cae69` gave the same numbers.
+Measured on 2026-10-21 with the commands in 2.1, at `3690b8b` in [AI CI run #52](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39471856310), where the same table appears in the job summary; a local run at `15cae69` gave the same numbers.
 
 | Component | Frameworks | Target | Actual | Date | Command / Report |
 |---|---|---|---|---|---|
@@ -213,22 +334,9 @@ No coverage screenshots or numerical pass-against-threshold judgments can be sup
 
 All four meet their targets. `ai/eval` is close to its target; most of its uncovered code is in the labeling tools `label_ocr_check.py` and `build_labels_v1_1.py`. `ai/extract` was at 52% before retry and timeout tests were added on 2026-10-20.
 
-#### Test Counts & Known Failures
+##### Test Counts & Known Failures
 
-**Android (Hojin Nam).** At the passing PR baseline, 53 local JVM tests across 8 `*Test.kt` files passed. No failing test was retained. The isolated deliberate-failure run had 54 tests, 1 expected failed assertion; after removing that file the green baseline was restored. Tests that require actual Kakao map rendering, Google account selection, Supabase integration, and Galaxy S22/S23 end-to-end execution are **not covered by this CI** and must be tracked as device/manual work.
-
-| Android test area | Test files | Tests in baseline | CI result |
-|---|---:|---:|---|
-| Customer search (mapping and ViewModel) | 2 | 17 | Passed |
-| Bar detail, menu DTO and map target | 3 | 16 | Passed |
-| Auth / session and current-user DTO | 2 | 18 | Passed |
-| Existing owner review mapping | 1 | 2 | Passed |
-| **Android total** | **8** | **53** | **53 passed, 0 failed** |
-
-I2-P38 demonstrates **failure detection and recovery**, but NOT automatic Merge blocking. No fixed test case was deleted to obtain the final pass. The temporary `IntentionalCiFailureTest.kt` was on isolated PR #40 only and was removed before that PR was closed.
-
-
-**AI (Jinwoo Park).** 141 tests in 8 files, all passing except one allowed skip.
+141 tests in 8 files, all passing except one allowed skip.
 
 | AI test area | Test file | Tests | CI result |
 |---|---|---:|---|
@@ -252,7 +360,7 @@ Every test case in Sections 3.3 to 3.6 uses the fields below. Each section lists
 
 | Field | Meaning | Example |
 |---|---|---|
-| ID | `<Area>-<NN>`. Areas: `CS` customer search (3.3), `BD` bar detail (3.4), `LG` login (3.5), `OW` owner flows (3.6) | `CS-07` |
+| ID | `<Area>-<NN>`. Areas: `CS` customer search (3.3), `BD` bar detail and location (3.4), `LG` login (3.5), `OW` owner flows (3.6) | `CS-07` |
 | Title | The behavior checked, in one line | Known product with no bars returns an empty result |
 | Basis | The requirements and spec sections the case verifies. Functional requirements are written as `FR<section>-AC<n>` (acceptance criterion `n` of that section in [[Requirements and Specifications]]), non-functional ones as `NFR-<n>`, and API spec sections as `API <section>`, where the section number refers to [`docs/frontend_backend_api_spec.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/docs/frontend_backend_api_spec.md) in the repository | `FR4.1-AC6`, `NFR-8`, `API 3.10.4` |
 | Level | `Unit` (runs without a device or a database: backend and AI pytest unit tests, and Android JVM local tests in `src/test`, including mappers and ViewModels), `Integration` (API with the test database), `UI` (Android Compose UI tests in `src/androidTest`, run on a device or an emulator), or `Device` (manual on Galaxy S22 and S23) | `Integration` |
@@ -286,67 +394,181 @@ A case for the Android side looks like this:
 
 | ID | Title | Basis | Level | Preconditions | Steps | Expected Result | Owner | Test | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| `CS-08` | Known product with no bars shows the no-bars empty state | `FR4.1-AC6`, `NFR-8`, `API 3.10.4` | `Unit` | The search response has one product in `matchedProducts` and an empty `items` | Map the response to the screen state | The no-bars empty state, not a blank list | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerSearchMapperTest.kt::knownProductWithoutBars_mapsToNoBarsEmptyState` | `Automated` |
+| `CS-08` | Known product with no bars shows the no-bars empty state | `FR4.1-AC7`, `NFR-8`, `API 3.10.4` | `Unit` | The search response has one product in `matchedProducts` and an empty `items` | Map the response to the screen state | The no-bars empty state, not a blank list | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerSearchMapperTest.kt::knownProductWithoutBars_mapsToNoBarsEmptyState` | `Automated` |
 
 ### 3.2 Requirements-to-Test Matrix
 
-**Android entries maintained by Hojin Nam (v1.0 baseline Sections 3.3–3.5 contained no case rows).** Other components' matrix entries are maintained by their respective owners.
+Built from the Basis column of every case in 3.3–3.6. A requirement with no case is listed as a gap.
 
-| Basis | Android Test Case IDs |
-|---|---|
-| FR4.1-AC6 / NFR-8 / API 3.10.4 | CS-08, CS-09 |
-| API 3.10.1 | CS-14 |
-| API 3.10.3 | CS-10, CS-11, CS-13 |
-| API 3.10.5 | CS-12, CS-15 |
-| API 3.9 | BD-01, BD-03, BD-05, BD-06, BD-07 |
-| API 3.9.1 | BD-02 |
-| API 3.9.3 | BD-04, BD-08 |
-| API 3.1 / 3.1.1 / 3.1.5 / 3.2 | LG-01–LG-08 |
+**Customer requirements (FR 4.1–4.3, 4.7, 4.8; NFR 6–9)**
 
+| Requirement | Android cases | Backend cases | Gap |
+|---|---|---|---|
+| FR4.1-AC1 Submitting a search | CS-11 | CS-23 |  |
+| FR4.1-AC2 Displaying matching bars | CS-11, CS-13 | CS-01, CS-17 |  |
+| FR4.1-AC3 Alias-aware search | CS-14 | CS-02, CS-03, CS-04 |  |
+| FR4.1-AC4 Invalid search input | CS-15 | CS-05 |  |
+| FR4.1-AC5 Search failure | CS-12 | CS-06 |  |
+| FR4.1-AC6 No canonical product match | CS-09 | CS-16 |  |
+| FR4.1-AC7 No bars serving a matched product | CS-08 | CS-07 |  |
+| FR4.2-AC1 Result information | CS-10 | CS-18, CS-19, CS-22 |  |
+| FR4.2-AC2 Distance information | — | CS-20, CS-21 | No Android case for the screen |
+| FR4.2-AC3 Selecting a result | CS-24 (Planned) | — | Manual device case not run yet |
+| FR4.3-AC1 Opening bar details | BD-01, BD-03, BD-05, BD-06 | BD-09, BD-18 |  |
+| FR4.3-AC2 Menu freshness | — | BD-11, BD-12, BD-13, BD-14 | No Android case for the screen |
+| FR4.3-AC3 Viewing the bar location | BD-07 | BD-09 |  |
+| FR4.3-AC4 Copying the address | — | — | **No case** |
+| FR4.3-AC5 Missing menu and recovery | BD-02, BD-04, BD-08 | BD-10, BD-11, BD-15, BD-16, BD-17 |  |
+| FR4.7-AC1 Nearby bar cards | — | BD-19 | No Android case for the screen |
+| FR4.7-AC2 Map discovery | — | BD-20 | No Android case for the screen |
+| FR4.7-AC3 Searching within the map | — | BD-21 | No Android case for the screen |
+| FR4.7-AC4 Unavailable location or map data | — | — | **No case** |
+| FR4.8-AC1 Guest access | LG-01 | CS-23 |  |
+| FR4.8-AC2 Optional Google sign-in | LG-03, LG-08 | LG-09, LG-10, LG-11, LG-12, LG-13, LG-14 |  |
+| FR4.8-AC3 Cancelled or failed sign-in | LG-04, LG-05 | — |  |
+| FR4.8-AC4 Session restoration and sign-out | LG-01, LG-02, LG-06, LG-07 | — |  |
+| NFR-6 Recoverable failures | CS-12, BD-04, LG-06, OW-17 (Deferred I3) | CS-06, BD-17, OW-05 |  |
+| NFR-7 Menu update date in results | CS-10 | CS-18, CS-22, BD-12, BD-14 |  |
+| NFR-8 Explicit empty states | CS-08, CS-09, BD-02 | CS-07, CS-16, BD-10, BD-11 |  |
+| NFR-9 Galaxy S22 and S23 | BD-22 (Planned) | — | Manual device case not run yet (I2-22A) |
+
+**Permissions (no FR; API spec and task I2-05B)**
+
+| Requirement | Android cases | Backend cases |
+|---|---|---|
+| API 2.2 Permissions per route | — | LG-16, LG-17 |
+| API 3.1.4 Roles come from the database | — | LG-15 |
+
+**Owner requirements (FR 4.4–4.6, NFR-5)**
+
+| Requirement | Android cases | Backend cases |
+|---|---|---|
+| FR4.4-AC1 Selecting menu images | OW-14 (Deferred I3) | — |
+| FR4.4-AC2 Preventing an invalid upload | OW-15 (Deferred I3) | OW-02 |
+| FR4.4-AC3 Uploading and extracting | OW-16 (Deferred I3) | OW-01, OW-03, OW-04 |
+| FR4.4-AC4 Showing extracted items | — | OW-03, OW-06 |
+| FR4.4-AC5 Upload or extraction failure | OW-17 (Deferred I3) | OW-05 |
+| FR4.5-AC1 Reviewing extracted items | — | OW-06 |
+| FR4.5-AC2 Highlighting items that need review | OW-18 (Deferred I3) | OW-13 |
+| FR4.5-AC3 Correcting extracted data | OW-19 (Deferred I3) | OW-07 |
+| FR4.5-AC4 Explicit publication confirmation | OW-20 (Deferred I3) | OW-10 |
+| FR4.5-AC5 Successful publication | OW-21 (Deferred I3) | OW-08 |
+| FR4.5-AC6 Preventing automatic publication | — | OW-09 |
+| FR4.6-AC1 Resolving supported aliases | — | OW-11 |
+| FR4.6-AC2 Keeping different products separate | — | OW-12 |
+| FR4.6-AC3 Unresolved product | — | OW-13 |
+| NFR-5 Human confirmation before publication | — | OW-09 |
+| Owner sign-up and approval (API 3.11) | — | OW-22 (Deferred I3) |
 
 ### 3.3 Customer Search Cases (FR 4.1, 4.2)
 
 | ID | Title | Basis | Level | Preconditions | Steps | Expected Result | Owner | Test | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| `CS-08` | Known product with no bars shows the no-bars empty state | `FR4.1-AC6`, `NFR-8`, `API 3.10.4` | `Unit` | One matched product has resultCount 0 and items is empty | Map the API response to search screen state | Empty(NO_BARS), distinct from unknown-product empty state | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerSearchMapperTest.kt::knownProductWithoutBars_mapsToNoBarsEmptyState` | `Automated` |
-| `CS-09` | Unknown product shows the unknown-product empty state | `API 3.10.4` | `Unit` | matchType none; matchedProducts and items empty | Map the API response to search screen state | Empty(UNKNOWN_PRODUCT) | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerSearchMapperTest.kt::unknownProduct_mapsToUnknownEmptyState` | `Automated` |
-| `CS-10` | Search result maps prices, nullable pour size, and timestamp | `API 3.10.3` | `Unit` | Response contains bar, product, nullable pourMl and RFC 3339 time | Map response to UI model | Success with correct bar/product IDs, nullable pourMl, options and nonblank freshness display | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerSearchMapperTest.kt::success_preservesNullablePourAndParsesFractionalTimestamp` | `Automated` |
-| `CS-11` | Valid search transitions Loading to Success | `API 3.10.3` | `Unit` | Fake customer source returns one result | Search with surrounding whitespace; advance coroutine scheduler | Loading then Success; fake receives trimmed query once | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::requestUsesTrimmedQueryAndTransitionsLoadingToSuccess` | `Automated` |
-| `CS-12` | Network failure preserves query for Retry | `API 3.10.5` | `Unit` | Fake customer source fails once then succeeds | Search, advance; call Retry; advance | Recoverable Error then Loading then Success; same query requested twice | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::networkErrorThenRetryKeepsQueryAndSucceeds` | `Automated` |
-| `CS-13` | Stale response cannot overwrite latest search | `API 3.10.3` | `Unit` | First fake request suspended; second returns no bars | Start first query; start second; release first result | The latest query's Empty(NO_BARS) state remains | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::oldResponseCannotOverrideNewerSearch` | `Automated` |
-| `CS-14` | Korean input reaches repository without client alias matching | `API 3.10.1` | `Unit` | Fake source accepts Korean whisky query | Search with spaces around a Korean name | Trimmed Korean name sent unchanged; response determines Empty(NO_BARS) | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::koreanQueryIsSentWithoutClientSideAliasMatching` | `Automated` |
-| `CS-15` | Blank or too-long query rejected locally | `API 3.10.5` | `Unit` | Fake source configured without remote calls | Search blank input and then 101-character input | InvalidQuery(BLANK) and InvalidQuery(STRING_TOO_LONG) without a network request | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::inputValidationStillRunsLocally` | `Automated` |
+| `CS-01` | Exact product alias returns the bars that sell it | `FR4.1-AC2`, `API 3.10.1` | `Integration` | A bar's published menu lists Glenfiddich 12 | `GET /api/search/bars?query=Glenfiddich 12` | `200`; `matchType` `alias_exact`; one matched product; one row per bar that sells it | Haeul Yang | `backend/tests/test_search_api.py::test_exact_alias_search_returns_bar_rows` | `Automated` |
+| `CS-02` | Korean and English product names give the same result | `FR4.1-AC3`, `API 3.10.1` | `Integration` | The product has Korean and English aliases | Search with each spelling | The same `matchedProducts` and rows for every spelling | Haeul Yang | `backend/tests/test_search_aliases_api.py::test_korean_and_english_product_names_give_the_same_result` | `Automated` |
+| `CS-03` | Korean and English brand names give the same products | `FR4.1-AC3`, `API 3.10.1` | `Integration` | The brand has Korean and English aliases | Search with each brand spelling | `matchType` `brand`; the same products for every spelling | Haeul Yang | `backend/tests/test_search_aliases_api.py::test_korean_and_english_brand_names_give_the_same_result` | `Automated` |
+| `CS-04` | Every product alias in the service catalog finds its product | `FR4.1-AC3`, `API 3.10.1` | `Integration` | Service catalog v2.1 loaded | Search every searchable product alias | Each alias resolves to its own product | Haeul Yang | `backend/tests/test_search_catalog_aliases.py::test_every_product_alias_finds_its_product` | `Automated` |
+| `CS-05` | Missing, blank, too long, or unsearchable query is rejected | `FR4.1-AC4`, `API 3.10.5` | `Integration` | None | `GET /api/search/bars` with no query, spaces, 101 characters, or only symbols | `422 VALIDATION_FAILED`; `fieldErrors` `MISSING`, `BLANK`, `STRING_TOO_LONG`, `NOT_SEARCHABLE` | Haeul Yang | `backend/tests/test_search_api.py::test_invalid_input_returns_validation_failed` | `Automated` |
+| `CS-06` | A server failure in search is a retryable 500 | `FR4.1-AC5`, `NFR-6`, `API 9.6` | `Integration` | The database raises an error | `GET /api/search/bars?query=x` | `500 INTERNAL_ERROR` in the common format, with no internal details | Haeul Yang | `backend/tests/test_errors.py::test_public_route_failure_is_an_internal_error` | `Automated` |
+| `CS-07` | Known product with no bars returns the product but no rows | `FR4.1-AC7`, `NFR-8`, `API 3.10.4` | `Integration` | An active product that no current menu lists | Search for it | `200`; the product in `matchedProducts` with `resultCount` 0; `items` empty | Haeul Yang | `backend/tests/test_search_api.py::test_known_product_without_bars_has_matched_products_but_no_items` | `Automated` |
+| `CS-08` | Known product with no bars shows the no-bars empty state | `FR4.1-AC7`, `NFR-8`, `API 3.10.4` | `Unit` | One matched product has resultCount 0 and items is empty | Map the API response to search screen state | Empty(NO_BARS), distinct from unknown-product empty state | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerSearchMapperTest.kt::knownProductWithoutBars_mapsToNoBarsEmptyState` | `Automated` |
+| `CS-09` | Unknown product shows the unknown-product empty state | `FR4.1-AC6`, `NFR-8`, `API 3.10.4` | `Unit` | matchType none; matchedProducts and items empty | Map the API response to search screen state | Empty(UNKNOWN_PRODUCT) | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerSearchMapperTest.kt::unknownProduct_mapsToUnknownEmptyState` | `Automated` |
+| `CS-10` | Search result maps prices, nullable pour size, and timestamp | `FR4.2-AC1`, `NFR-7`, `API 3.10.3` | `Unit` | Response contains bar, product, nullable pourMl and RFC 3339 time | Map response to UI model | Success with correct bar/product IDs, nullable pourMl, options and nonblank freshness display | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerSearchMapperTest.kt::success_preservesNullablePourAndParsesFractionalTimestamp` | `Automated` |
+| `CS-11` | Valid search transitions Loading to Success | `FR4.1-AC1`, `FR4.1-AC2`, `API 3.10.3` | `Unit` | Fake customer source returns one result | Search with surrounding whitespace; advance coroutine scheduler | Loading then Success; fake receives trimmed query once | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::requestUsesTrimmedQueryAndTransitionsLoadingToSuccess` | `Automated` |
+| `CS-12` | Network failure preserves query for Retry | `FR4.1-AC5`, `NFR-6`, `API 3.10.5` | `Unit` | Fake customer source fails once then succeeds | Search, advance; call Retry; advance | Recoverable Error then Loading then Success; same query requested twice | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::networkErrorThenRetryKeepsQueryAndSucceeds` | `Automated` |
+| `CS-13` | Stale response cannot overwrite latest search | `FR4.1-AC2`, `API 3.10.3` | `Unit` | First fake request suspended; second returns no bars | Start first query; start second; release first result | The latest query's Empty(NO_BARS) state remains | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::oldResponseCannotOverrideNewerSearch` | `Automated` |
+| `CS-14` | Korean input reaches repository without client alias matching | `FR4.1-AC3`, `API 3.10.1` | `Unit` | Fake source accepts Korean whisky query | Search with spaces around a Korean name | Trimmed Korean name sent unchanged; response determines Empty(NO_BARS) | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::koreanQueryIsSentWithoutClientSideAliasMatching` | `Automated` |
+| `CS-15` | Blank or too-long query rejected locally | `FR4.1-AC4`, `API 3.10.5` | `Unit` | Fake source configured without remote calls | Search blank input and then 101-character input | InvalidQuery(BLANK) and InvalidQuery(STRING_TOO_LONG) without a network request | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchResultsViewModelTest.kt::inputValidationStillRunsLocally` | `Automated` |
+| `CS-16` | Unknown name returns no products | `FR4.1-AC6`, `NFR-8`, `API 3.10.4` | `Integration` | No alias matches the query | Search for it | `200`; `matchType` `none`; `matchedProducts` and `items` empty | Haeul Yang | `backend/tests/test_search_api.py::test_unknown_product_has_no_matched_products` | `Automated` |
+| `CS-17` | Inactive bars and items off the current menu are left out | `FR4.1-AC2`, `API 3.10.2` | `Integration` | An inactive bar and a removed menu item sell the product | Search for it | Only active bars with the product on their current menu | Haeul Yang | `backend/tests/test_search_api.py::test_inactive_bars_and_items_off_the_current_board_are_excluded` | `Automated` |
+| `CS-18` | Each row carries its bar, prices, pour sizes, and menu update date | `FR4.2-AC1`, `NFR-7`, `API 3.10.3` | `Integration` | Two bars sell the product with different prices and dates | Search for it | Each row has its own bar name, address, coordinates, menu name, prices, and `menuUpdatedAt` | Haeul Yang | `backend/tests/test_search_api.py::test_each_row_carries_its_own_bar_and_menu` | `Automated` |
+| `CS-19` | Options keep label, pour size, and price as written | `FR4.2-AC1`, `API 3.10.3` | `Integration` | Options with and without a label or pour size | Search for the product | `optionLabel`, `pourMl`, `priceKrw` as on the menu; missing values are `null` | Haeul Yang | `backend/tests/test_search_api.py::test_options_carry_label_pour_size_and_price_as_written` | `Automated` |
+| `CS-20` | Distance is given in whole meters when the location is sent | `FR4.2-AC2`, `API 3.10.3` | `Integration` | A bar at a known distance | `GET /api/search/bars` with `lat` and `lng` | `distanceMeters` is the rounded straight-line distance | Haeul Yang | `backend/tests/test_search_api.py::test_distance_meters` | `Automated` |
+| `CS-21` | Nearest bar comes first when the location is sent | `FR4.2-AC2`, `API 3.10.2` | `Integration` | Two bars at different distances | `GET /api/search/bars` with `lat` and `lng` | Rows ordered by distance | Haeul Yang | `backend/tests/test_search_api.py::test_with_location_nearest_bar_comes_first` | `Automated` |
+| `CS-22` | Menu update date follows the latest publish | `FR4.2-AC1`, `NFR-7`, `API 3.10.3` | `Integration` | The menu is published again | `GET /api/search/bars` before and after | `menuUpdatedAt` moves to the new publish time, in UTC | Haeul Yang | `backend/tests/test_search_api.py::test_menu_updated_at_follows_the_latest_publish` | `Automated` |
+| `CS-23` | Guest search ignores any token | `FR4.1-AC1`, `FR4.8-AC1`, `API 3.1.5`, `I2-05B` | `Integration` | Expired, invalid, and valid tokens; Supabase keys out of reach | `GET /api/search/bars` with and without `Authorization` | The same `200` result as a guest; signing keys are not looked up | Haeul Yang | `backend/tests/test_search_api.py::test_guest_search_ignores_any_token` | `Automated` |
+| `CS-24` | Selecting a result opens that bar's detail | `FR4.2-AC3` | `Device` | Search results are shown | Tap a result card | The bar detail of the same bar opens; back returns to the results | Hojin Nam | Manual | `Planned` |
 
 
-### 3.4 Bar Detail Cases (FR 4.3)
+### 3.4 Bar Detail and Location Cases (FR 4.3, 4.7)
 
 | ID | Title | Basis | Level | Preconditions | Steps | Expected Result | Owner | Test | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| `BD-01` | Bar detail preserves menu entries, options and coordinates | `API 3.9` | `Unit` | Fake bar detail source returns published menu | Load selected bar ID; advance scheduler | Success with same bar ID, complete ordered menu options and actual latitude/longitude | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::loadsGivenBarIdAndPreservesAllPublishedEntriesAndOptions` | `Automated` |
-| `BD-02` | Unpublished menu differs from published empty menu | `API 3.9.1` | `Unit` | Response either has null menuBoardId or published board with no items | Map both responses | Empty(NO_PUBLISHED_MENU) versus Empty(NO_CURRENT_ITEMS) | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::emptyMenuDistinguishesNoPublicationFromEmptyPublishedBoard` | `Automated` |
-| `BD-03` | Nullable option data does not fabricate price units or labels | `API 3.9` | `Unit` | Menu contains nullable optionLabel and pourMl | Format representative menu options | Price preserved; no invented label or pour size | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::nullableLabelsAndPourSizesDoNotInventValues` | `Automated` |
-| `BD-04` | Network error allows retry for the same selected bar | `API 3.9.3` | `Unit` | Fake menu source fails once then succeeds | Load bar, advance; Retry; advance | Error(canRetry=true) followed by Success for the same bar ID | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::networkFailureThenRetryPreservesBarIdAndSucceeds` | `Automated` |
-| `BD-05` | Mismatched API bar ID cannot replace the selected bar | `API 3.9` | `Unit` | First fake response belongs to a different bar | Load bar, observe error, retry | Error then Success for original requested bar ID | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::mismatchedResponseCannotReplaceSelectedBarAndRetryUsesOriginalId` | `Automated` |
-| `BD-06` | Missing required bar name is rejected by DTO parser | `API 3.9` | `Unit` | JSON response lacks required name field | Deserialize response using Moshi | JsonDataException; no fabricated bar name | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarMenuDtoContractTest.kt::missingRequiredBarNameIsRejectedRatherThanFabricated` | `Automated` |
-| `BD-07` | Invalid or missing coordinates do not create map target | `API 3.9` | `Unit` | Bar model has null, nonfinite, out-of-range or zero coordinates | Call validatedBarLocation for each value | Null map target; no default or fabricated location | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarMapTargetTest.kt::rejectsMissingOrInvalidCoordinatesWithoutDefaultLocation` | `Automated` |
-| `BD-08` | BAR_NOT_FOUND disables Retry and returns to result refresh | `API 3.9.3` | `Unit` | Fake source throws BAR_NOT_FOUND | Load absent bar; inspect state and call Retry | Error(canRetry=false, refreshResultsOnBack=true); no repeated API call | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::barNotFoundShowsBackActionAndDisablesRetry` | `Automated` |
+| `BD-01` | Bar detail preserves menu entries, options and coordinates | `FR4.3-AC1`, `API 3.9` | `Unit` | Fake bar detail source returns published menu | Load selected bar ID; advance scheduler | Success with same bar ID, complete ordered menu options and actual latitude/longitude | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::loadsGivenBarIdAndPreservesAllPublishedEntriesAndOptions` | `Automated` |
+| `BD-02` | Unpublished menu differs from published empty menu | `FR4.3-AC5`, `NFR-8`, `API 3.9.1` | `Unit` | Response either has null menuBoardId or published board with no items | Map both responses | Empty(NO_PUBLISHED_MENU) versus Empty(NO_CURRENT_ITEMS) | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::emptyMenuDistinguishesNoPublicationFromEmptyPublishedBoard` | `Automated` |
+| `BD-03` | Nullable option data does not fabricate price units or labels | `FR4.3-AC1`, `API 3.9` | `Unit` | Menu contains nullable optionLabel and pourMl | Format representative menu options | Price preserved; no invented label or pour size | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::nullableLabelsAndPourSizesDoNotInventValues` | `Automated` |
+| `BD-04` | Network error allows retry for the same selected bar | `FR4.3-AC5`, `NFR-6`, `API 3.9.3` | `Unit` | Fake menu source fails once then succeeds | Load bar, advance; Retry; advance | Error(canRetry=true) followed by Success for the same bar ID | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::networkFailureThenRetryPreservesBarIdAndSucceeds` | `Automated` |
+| `BD-05` | Mismatched API bar ID cannot replace the selected bar | `FR4.3-AC1`, `API 3.9` | `Unit` | First fake response belongs to a different bar | Load bar, observe error, retry | Error then Success for original requested bar ID | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::mismatchedResponseCannotReplaceSelectedBarAndRetryUsesOriginalId` | `Automated` |
+| `BD-06` | Missing required bar name is rejected by DTO parser | `FR4.3-AC1`, `API 3.9` | `Unit` | JSON response lacks required name field | Deserialize response using Moshi | JsonDataException; no fabricated bar name | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarMenuDtoContractTest.kt::missingRequiredBarNameIsRejectedRatherThanFabricated` | `Automated` |
+| `BD-07` | Invalid or missing coordinates do not create map target | `FR4.3-AC3`, `API 3.9` | `Unit` | Bar model has null, nonfinite, out-of-range or zero coordinates | Call validatedBarLocation for each value | Null map target; no default or fabricated location | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarMapTargetTest.kt::rejectsMissingOrInvalidCoordinatesWithoutDefaultLocation` | `Automated` |
+| `BD-08` | BAR_NOT_FOUND disables Retry and returns to result refresh | `FR4.3-AC5`, `API 3.9.3` | `Unit` | Fake source throws BAR_NOT_FOUND | Load absent bar; inspect state and call Retry | Error(canRetry=false, refreshResultsOnBack=true); no repeated API call | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/BarDetailViewModelTest.kt::barNotFoundShowsBackActionAndDisablesRetry` | `Automated` |
+| `BD-09` | Bar and published menu are returned with the location | `FR4.3-AC1`, `FR4.3-AC3`, `API 3.9` | `Integration` | A bar with a published menu | `GET /api/bars/{barId}/menu` | `200`; name, address, coordinates, `publishedAt`, items and options in display order | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_returns_bar_and_menu_in_display_order` | `Automated` |
+| `BD-10` | A bar without a published menu returns an empty menu | `FR4.3-AC5`, `NFR-8`, `API 3.9.1` | `Integration` | A bar that never published a menu | `GET /api/bars/{barId}/menu` | `200`; `menuBoardId` and `publishedAt` `null`; `items` empty | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_bar_without_menu_board_returns_empty_menu` | `Automated` |
+| `BD-11` | A menu with every item removed keeps its id and date | `FR4.3-AC2`, `FR4.3-AC5`, `NFR-8`, `API 3.9.1` | `Integration` | A published menu with no items | `GET /api/bars/{barId}/menu` | `200`; `menuBoardId` and `publishedAt` set; `items` empty | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_board_with_every_item_removed_keeps_its_id_and_date` | `Automated` |
+| `BD-12` | Publishing again keeps the menu and moves its date | `FR4.3-AC2`, `NFR-7`, `API 3.9` | `Integration` | A published menu with an older date | Publish a review, then get the menu | Same `menuBoardId`; later `publishedAt` | Haeul Yang | `backend/tests/test_menu_publish.py::test_publishing_again_keeps_the_board_and_moves_its_date` | `Automated` |
+| `BD-13` | An import not yet applied changes nothing customers see | `FR4.3-AC2`, `API 3.9.2` | `Integration` | An import that is `uploaded`, `processing`, `ready_for_review`, or `failed` | Get the menu, search, and nearby bars | The published menu and its date are unchanged in all three | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_an_import_not_applied_changes_no_view` | `Automated` |
+| `BD-14` | Search, nearby bars, and bar menu agree on the bar and the update date | `FR4.3-AC2`, `NFR-7`, `API 3.9.4` | `Integration` | An import is applied | Get the menu, search, and nearby bars | Same name, address, coordinates, and update time in all three | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_applying_the_import_moves_the_time_in_every_view` | `Automated` |
+| `BD-15` | Unknown or malformed bar id is not found | `FR4.3-AC5`, `API 3.9.3` | `Integration` | No bar with the id | `GET /api/bars/{barId}/menu` with a random or malformed id | `404 BAR_NOT_FOUND` with `details.barId` | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_unknown_bar_returns_bar_not_found` | `Automated` |
+| `BD-16` | An inactive bar is hidden from guests and customers | `FR4.3-AC5`, `API 3.9` | `Integration` | An inactive bar | Get its menu as a guest and as a customer | `404 BAR_NOT_FOUND` for both | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_inactive_bar_is_hidden_from_anonymous_and_customer` | `Automated` |
+| `BD-17` | After a 401, the same request without a token succeeds | `FR4.3-AC5`, `NFR-6`, `API 3.1.5` | `Integration` | An invalid token | Get the menu with the token, then without | `401`, then `200` as a guest | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_after_a_401_the_same_request_without_a_token_succeeds` | `Automated` |
+| `BD-18` | Missing values are null and every field is present | `FR4.3-AC1`, `API 3.9` | `Integration` | A bar with no phone and no menu | `GET /api/bars/{barId}/menu` | Every field present; missing values are `null` | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_a_bar_with_nothing_optional_still_sends_every_field` | `Automated` |
+| `BD-19` | Nearby bars returns every active bar within the radius | `FR4.7-AC1`, `API 3.12`, `I2-A9` | `Integration` | Active and inactive bars inside and outside the radius | `GET /api/search/nearby-bars?lat=…&lng=…&radiusMeters=…` | Only active bars within the radius, nearest first, with `distanceMeters` and `menuUpdatedAt` | Haeul Yang | `backend/tests/test_nearby_bars_api.py::test_returns_every_active_bar_in_the_radius_with_its_fields` | `Automated` |
+| `BD-20` | Map area returns every active bar inside it | `FR4.7-AC2`, `API 3.13`, `I2-A20` | `Integration` | Bars inside and outside the area | `GET /api/search/map-bars?south=…&west=…&north=…&east=…` | Every active bar inside the area, edges included, with coordinates and `menuUpdatedAt` | Haeul Yang | `backend/tests/test_map_bars_api.py::test_returns_every_active_bar_inside_the_area_with_its_fields` | `Automated` |
+| `BD-21` | Bar-name search returns the bar with its coordinates | `FR4.7-AC3`, `API 3.11.11`, `I2-A20` | `Integration` | A bar whose name contains the query | `GET /api/search/bar-names?query=…` | The bar with `latitude` and `longitude` | Haeul Yang | `backend/tests/test_bar_names_api.py::test_finds_a_bar_by_part_of_its_name_with_every_field` | `Automated` |
+| `BD-22` | Customer search and bar detail work end to end on Galaxy S22 and S23 | `NFR-9`, `I2-22A` | `Device` | The customer build installed on each device | Search a whisky, open a bar, open its map, go back | Each step works on both devices | Hojin Nam | Manual | `Planned` |
 
 
-### 3.5 Login Cases
+### 3.5 Login Cases (FR 4.8)
 
 | ID | Title | Basis | Level | Preconditions | Steps | Expected Result | Owner | Test | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| `LG-01` | Absent session restores Guest mode | `API 3.1` | `Unit` | Fake auth session emits Guest | Create ViewModel and advance scheduler | Guest state without Google login gate | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::noSessionRestoresGuestInsteadOfShowingLoginGate` | `Automated` |
-| `LG-02` | Restored session synchronizes current user | `API 3.1`, `API 3.2` | `Unit` | Fake session emits Authenticated; /api/me fake returns customer | Create ViewModel and advance scheduler | SignedIn with expected user ID, userType and one profile request | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::restoredSessionSyncsBackendUserAndBecomesSignedIn` | `Automated` |
-| `LG-03` | Google credential success guards duplicate sign-in | `API 3.1.1` | `Unit` | Fake gateway and Guest session | Start Google sign-in twice; pass fake credential; advance | One attempt accepted; SignedIn without external Google/Supabase calls | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::googleSuccessAndRepeatedClickGuard` | `Automated` |
-| `LG-04` | Canceled credential selection returns Guest and allows retry | `API 3.1.1` | `Unit` | Guest session with fake auth gateway | Begin sign-in; cancel; begin again | Guest state and next sign-in can start | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::googleCancelKeepsGuestAndAllowsRetry` | `Automated` |
-| `LG-05` | Login failure still permits Guest access | `API 3.1.5` | `Unit` | Fake Google sign-in fails | Begin sign-in; report failure; continue as guest | SignInError followed by Guest | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::googleErrorThenContinueGuestDoesNotBlockSearch` | `Automated` |
-| `LG-06` | Transient profile API error allows session-preserving Retry | `API 3.1.5`, `API 3.2` | `Unit` | Authenticated fake gateway returns NETWORK_ERROR then profile | Observe initial error; retry profile | Retry-capable SignInError followed by SignedIn; no logout on transient error | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::transientNetworkErrorKeepsSessionAndAllowsProfileRetry` | `Automated` |
-| `LG-07` | Logout ignores late profile response | `API 3.1`, `API 3.2` | `Unit` | Authenticated fake gateway with delayed profile response | Start profile request; logout; release delayed response | Guest remains; stale response cannot restore SignedIn | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::logoutImmediatelyHidesIdentityAndIgnoresLateUncancellableProfileResponse` | `Automated` |
-| `LG-08` | Nullable user profile fields deserialize without fabrication | `API 3.2` | `Unit` | Valid /api/me JSON has nullable email and displayName | Parse CurrentUserDto | userType preserved; null fields remain null | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/CurrentUserDtoTest.kt::readsSignedInCustomerIncludingNullableProfile` | `Automated` |
+| `LG-01` | Absent session restores Guest mode | `FR4.8-AC1`, `FR4.8-AC4`, `API 3.1`, `I2-10B` | `Unit` | Fake auth session emits Guest | Create ViewModel and advance scheduler | Guest state without Google login gate | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::noSessionRestoresGuestInsteadOfShowingLoginGate` | `Automated` |
+| `LG-02` | Restored session synchronizes current user | `FR4.8-AC4`, `API 3.1`, `API 3.2`, `I2-10B` | `Unit` | Fake session emits Authenticated; /api/me fake returns customer | Create ViewModel and advance scheduler | SignedIn with expected user ID, userType and one profile request | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::restoredSessionSyncsBackendUserAndBecomesSignedIn` | `Automated` |
+| `LG-03` | Google credential success guards duplicate sign-in | `FR4.8-AC2`, `API 3.1.1`, `I2-10A` | `Unit` | Fake gateway and Guest session | Start Google sign-in twice; pass fake credential; advance | One attempt accepted; SignedIn without external Google/Supabase calls | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::googleSuccessAndRepeatedClickGuard` | `Automated` |
+| `LG-04` | Canceled credential selection returns Guest and allows retry | `FR4.8-AC3`, `API 3.1.1`, `I2-10A` | `Unit` | Guest session with fake auth gateway | Begin sign-in; cancel; begin again | Guest state and next sign-in can start | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::googleCancelKeepsGuestAndAllowsRetry` | `Automated` |
+| `LG-05` | Login failure still permits Guest access | `FR4.8-AC3`, `API 3.1.5`, `I2-10A` | `Unit` | Fake Google sign-in fails | Begin sign-in; report failure; continue as guest | SignInError followed by Guest | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::googleErrorThenContinueGuestDoesNotBlockSearch` | `Automated` |
+| `LG-06` | Transient profile API error allows session-preserving Retry | `FR4.8-AC4`, `NFR-6`, `API 3.1.5`, `API 3.2`, `I2-10B` | `Unit` | Authenticated fake gateway returns NETWORK_ERROR then profile | Observe initial error; retry profile | Retry-capable SignInError followed by SignedIn; no logout on transient error | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::transientNetworkErrorKeepsSessionAndAllowsProfileRetry` | `Automated` |
+| `LG-07` | Logout ignores late profile response | `FR4.8-AC4`, `API 3.1`, `API 3.2`, `I2-10B` | `Unit` | Authenticated fake gateway with delayed profile response | Start profile request; logout; release delayed response | Guest remains; stale response cannot restore SignedIn | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/AuthViewModelTest.kt::logoutImmediatelyHidesIdentityAndIgnoresLateUncancellableProfileResponse` | `Automated` |
+| `LG-08` | Nullable user profile fields deserialize without fabrication | `FR4.8-AC2`, `API 3.2`, `I2-10A` | `Unit` | Valid /api/me JSON has nullable email and displayName | Parse CurrentUserDto | userType preserved; null fields remain null | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/CurrentUserDtoTest.kt::readsSignedInCustomerIncludingNullableProfile` | `Automated` |
+| `LG-09` | A valid Supabase token is accepted | `FR4.8-AC2`, `API 3.1.2`, `I2-05A` | `Integration` | A token signed with the project's key | `GET /api/me` | `200` with the user | Haeul Yang | `backend/tests/test_supabase_auth.py::test_valid_token_is_accepted` | `Automated` |
+| `LG-10` | An expired token is rejected | `FR4.8-AC2`, `API 3.1.2`, `API 3.1.5`, `I2-05A` | `Integration` | A token past `exp` | `GET /api/me` | `401 UNAUTHENTICATED` | Haeul Yang | `backend/tests/test_supabase_auth.py::test_expired_token_is_rejected` | `Automated` |
+| `LG-11` | A token with a bad signature is rejected | `FR4.8-AC2`, `API 3.1.2`, `I2-05A` | `Integration` | A token signed with another key | `GET /api/me` | `401 UNAUTHENTICATED` | Haeul Yang | `backend/tests/test_supabase_auth.py::test_bad_signature_is_rejected` | `Automated` |
+| `LG-12` | An anonymous Supabase session is rejected | `FR4.8-AC2`, `API 3.1.2`, `I2-05A` | `Integration` | A token with `is_anonymous = true` | `GET /api/me` | `401 UNAUTHENTICATED` | Haeul Yang | `backend/tests/test_supabase_auth.py::test_anonymous_session_is_rejected` | `Automated` |
+| `LG-13` | Unreachable signing keys make protected routes unavailable | `FR4.8-AC2`, `API 3.1.5`, `I2-05A` | `Integration` | The JWKS cannot be fetched | `GET /api/me` with a valid token | `503 SERVICE_UNAVAILABLE`, so the app keeps the session | Haeul Yang | `backend/tests/test_supabase_auth.py::test_unreachable_jwks_is_a_server_error` | `Automated` |
+| `LG-14` | The first GET /api/me creates a customer | `FR4.8-AC2`, `API 3.2`, `I2-05A` | `Integration` | No `users` row for the token's subject | `GET /api/me` | `200`; a new user with `userType` `customer` | Haeul Yang | `backend/tests/test_users_api.py::test_first_call_creates_a_customer` | `Automated` |
+| `LG-15` | Token claims never grant a role | `API 3.1.4`, `I2-05B` | `Integration` | A customer whose token claims `operator` | Call an operator API | `403 FORBIDDEN`; the role comes from the database | Haeul Yang | `backend/tests/test_auth_permissions.py::test_token_claims_never_grant_a_role` | `Automated` |
+| `LG-16` | A customer cannot call operator APIs | `API 2.2`, `I2-05B` | `Integration` | A signed-in customer | Call an operator API | `403 FORBIDDEN` | Haeul Yang | `backend/tests/test_auth_permissions.py::test_customer_cannot_call_operator_api` | `Automated` |
+| `LG-17` | Protected routes reject a guest | `API 2.2`, `I2-05B` | `Integration` | No token | Call every protected route | `401 UNAUTHENTICATED` for each | Haeul Yang | `backend/tests/test_route_permissions.py::test_guest_is_unauthenticated` | `Automated` |
 
 
 ### 3.6 Owner Flow Cases
+
+The server side of the owner flow (upload, processing, review, publishing, and matching) is tested now. The owner screens exist only in the developer build of Iteration 2 and are not yet tested on their own; their cases, and owner sign-up and approval, are deferred to Iteration 3.
+
+| ID | Title | Basis | Level | Preconditions | Steps | Expected Result | Owner | Test | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `OW-01` | Uploaded photos are stored and an import is created | `FR4.4-AC3`, `API 4.1` | `Integration` | An operator and an active bar | `POST /api/bars/{barId}/menu-imports` with photos and an `Idempotency-Key` | `202`; photos stored; import, image, and run rows created | Haeul Yang | `backend/tests/test_menu_import_upload_api.py::test_upload_stores_images_and_creates_rows` | `Automated` |
+| `OW-02` | An upload without photos or required fields is rejected | `FR4.4-AC2`, `API 4.4` | `Integration` | An operator and an active bar | `POST /api/bars/{barId}/menu-imports` with no images, no key, or an unknown mode | `422 VALIDATION_FAILED`: `images` `MISSING`, `Idempotency-Key` `MISSING`, `mode` `ENUM` | Haeul Yang | `backend/tests/test_menu_import_upload_api.py::test_invalid_request_fields` | `Automated` |
+| `OW-03` | An upload is extracted, matched, and ready for review | `FR4.4-AC3`, `FR4.4-AC4`, `API 5` | `Integration` | A sample menu photo and the mock extractor | Upload and let processing finish | Import `ready_for_review` with extracted items, options, candidates, and a draft diff | Haeul Yang | `backend/tests/test_menu_import_processing.py::test_sample_upload_is_extracted_matched_and_ready_for_review` | `Automated` |
+| `OW-04` | Polling reports processing progress | `FR4.4-AC3`, `API 5.2` | `Integration` | An import in `processing` | `GET /api/menu-imports/{id}` | `status` `processing` with total, completed, and failed images, and `pollAfterMs` | Haeul Yang | `backend/tests/test_menu_import_review_api.py::test_processing_reports_progress` | `Automated` |
+| `OW-05` | A failed extraction is reported so the owner can upload again | `FR4.4-AC5`, `NFR-6`, `API 5.3` | `Integration` | An import whose extraction failed | `GET /api/menu-imports/{id}` | `status` `failed` with `failure.code` `IMAGE_EXTRACTION_FAILED` | Haeul Yang | `backend/tests/test_menu_import_review_api.py::test_failed_extraction_is_reported` | `Automated` |
+| `OW-06` | The review data shows each line's name, prices, pour sizes, and candidates | `FR4.4-AC4`, `FR4.5-AC1`, `API 5.4` | `Integration` | An import `ready_for_review` | `GET /api/menu-imports/{id}` | Items with extracted name and options, candidate products, and proposed changes | Haeul Yang | `backend/tests/test_menu_import_review_api.py::test_review_payload` | `Automated` |
+| `OW-07` | Corrections and decisions are recorded | `FR4.5-AC3`, `API 8.1` | `Integration` | An import `ready_for_review` | Submit decisions that correct names, prices, and pour sizes | Each line and option stores the reviewer's decision and corrected values | Haeul Yang | `backend/tests/test_menu_review_apply_api.py::test_decisions_are_recorded_on_items_and_options` | `Automated` |
+| `OW-08` | Applying the review publishes the menu and makes it searchable | `FR4.5-AC5`, `API 8.8` | `Integration` | An import `ready_for_review` | `POST /api/menu-imports/{id}/review-and-apply` | `200` `applied`; the bar menu and customer search show the new items | Haeul Yang | `backend/tests/test_menu_review_apply_api.py::test_review_to_customer_search` | `Automated` |
+| `OW-09` | Nothing is published until the review is applied | `FR4.5-AC6`, `NFR-5`, `API 3.9.2` | `Integration` | An import `uploaded`, `processing`, `ready_for_review`, or `failed` | Get the bar menu, search, and nearby bars | The published menu and its date are unchanged | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_an_import_not_applied_changes_no_view` | `Automated` |
+| `OW-10` | A review based on outdated data is rejected | `FR4.5-AC4`, `API 9.4` | `Integration` | The review version changed after loading | Submit with the old `reviewVersion` | `409 REVIEW_OUTDATED`; nothing is applied | Haeul Yang | `backend/tests/test_menu_review_apply_api.py::test_an_old_review_version_is_outdated` | `Automated` |
+| `OW-11` | Korean and English names of one product resolve to the same product | `FR4.6-AC1`, `API 3.10.1` | `Unit` | A line written as "Korean / English" for one product | Resolve it | `exact_match` to that product | Haeul Yang | `backend/tests/test_resolve.py::test_bilingual_both_parts_same_product` | `Automated` |
+| `OW-12` | Different ages stay separate products | `FR4.6-AC2` | `Unit` | A line whose age differs from the matched product | Resolve it | `ambiguous`, never `exact_match` | Haeul Yang | `backend/tests/test_resolve_staged.py::test_age_conflict_is_never_exact` | `Automated` |
+| `OW-13` | An unknown name is left for review instead of a guessed match | `FR4.6-AC3`, `FR4.5-AC2` | `Unit` | A name with no alias in the catalog | Resolve it | `unmatched`, so the reviewer decides | Haeul Yang | `backend/tests/test_resolve.py::test_no_alias_match_is_unmatched` | `Automated` |
+| `OW-14` | The selected photo is shown for confirmation before upload | `FR4.4-AC1` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-15` | The upload action is unavailable without a photo | `FR4.4-AC2` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-16` | A processing state is shown after upload | `FR4.4-AC3` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-17` | An upload or extraction failure offers retry or another photo | `FR4.4-AC5`, `NFR-6` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-18` | Lines that need review are highlighted | `FR4.5-AC2` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-19` | The owner can correct the name, price, or pour size of a line | `FR4.5-AC3` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-20` | Publishing needs an explicit confirmation step | `FR4.5-AC4` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-21` | A success state shows that the menu is searchable | `FR4.5-AC5` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-22` | Owner application and operator approval | `API 3.11` | | | | | Haeul Yang | | `Deferred (I3)` |
 
 ## 4. AI Module Testing (from Iteration 3)
 
