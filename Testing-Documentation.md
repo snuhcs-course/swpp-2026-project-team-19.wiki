@@ -34,6 +34,7 @@
 |---|---|---|
 | 1.0 | 2026-10-14 | Initial document structure. Filled in Section 1 (test responsibility and schedule), and the shared test-case format in 3.1. |
 | 1.1 | 2026-10-18 | Updated Android CI policy, unit-test plan/results, and Android test-case traceability |
+| 1.2 | 2026-10-21 | Added the AI component: AI CI schedule and merge check (1.1, 1.3, 1.4), and the AI unit-test plan and results (2.1, 2.2). |
 
 ---
 
@@ -47,7 +48,7 @@ Each component owner writes and maintains the tests for their component.
 |---|---|---|---|---|
 | Android app (`android/app/`) | ViewModels, mappers, repositories, and the loading, success, empty, error, and retry states of each screen | Local unit tests (JUnit 4); manual tests on Galaxy S22 and S23 | `android/app/src/test/java/com/zerotoone/bottlemap/`, mirroring the package of the code under test; files named `*Test.kt` | Hojin Nam |
 | Backend (`backend/`) | API routes, services, matching, database models, and migrations | Unit tests and API integration tests (pytest) against a PostgreSQL test database | `backend/tests/test_*.py` | Haeul Yang |
-| AI pipeline (`ai/`) | Menu extraction, scoring scripts, and the evaluation set | Unit tests for the scoring scripts (pytest); evaluation runs on the held-out set (Section 4) | `ai/eval/test_*.py` | Jinwoo Park |
+| AI pipeline (`ai/`) | Menu extraction (retries, timeouts, response parsing), CLOVA OCR line rebuilding and hybrid extraction, the LLM matching layer and its vetoes, the scoring scripts, and the AI CI check itself | Unit tests (pytest) with fake Gemini and CLOVA clients; evaluation runs on the held-out set (Section 4) | `ai/<module>/test_*.py`, `ai/ci/test_*.py` | Jinwoo Park |
 
 ### 1.2 Policy for New Code
 
@@ -66,13 +67,14 @@ Each component owner writes and maintains the tests for their component.
 | Every push to `main` with the same paths | The same backend tests, then deployment to production only if they pass | GitHub Actions (`Backend CI/CD`) |
 | After each deployment | `GET /health` must report the commit that was just deployed as its `version`; otherwise the deploy job fails | GitHub Actions (`Backend CI/CD`, `deploy` job) |
 | Every PR open/update/reopen and `main` push (Android-relevant paths detected in-job: `android/**`, shared Gradle files, Android workflow); manual dispatch available | `:app:lintDebug`, `:app:testDebugUnitTest`, `:app:assembleDebug`; unrelated PRs skip Android build jobs | GitHub Actions (`Android CI`, `.github/workflows/android-ci.yml`) |
-| When `ai/eval/` changes | Scoring script tests, run locally by the AI owner | Local **(TBD: whether to run them in CI)** |
+| Every PR open/update/reopen and `main` push (AI-relevant paths detected in-job: `ai/**`, `backend/app/matching/**`, `backend/app/core/**`, the AI workflow); manual dispatch available | All `ai/` unit tests with coverage, then a check of the test count and skips (see 2.1). Offline: no API keys or network calls | GitHub Actions (`AI CI`) |
 | Before each demo | End-to-end customer search and bar detail on Galaxy S22 and S23 with the build used in the demo | Manual |
 
 ### 1.4 Required Checks Before Merge
 
 - Backend: the `backend-tests` job must pass, including a total coverage of at least 98% for `backend/app`, with line and branch coverage combined into one number (`branch = true`, `fail_under = 98`). A failing run blocks deployment of `main`.
 - Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass. Checks appear in PR #38. The professor-owned repository does not allow the team to configure enforced Required Checks; the team's agreed policy is **do not merge on a failed CI check**, enforced manually by reviewers, not by GitHub Branch Protection.
+- AI: for AI-relevant PRs, `AI / changes` and `AI / unit tests` must pass. `AI / unit tests` fails when a test fails, when fewer tests run than `min_tests` in `ai/ci/test_policy.json`, or when a test is skipped or xfailed without being listed there. Coverage is reported against the targets in 2.1 but does not fail the run. As for Android, this is enforced by reviewers, not by Branch Protection.
 - These checks are a team rule: a PR is merged only after its checks pass.
 
 ## 2. Unit & Integration Testing (from Iteration 2)
@@ -83,6 +85,8 @@ Each component owner writes and maintains the tests for their component.
 
 **Android (Hojin Nam).** Android JVM local tests use JUnit 4 (4.13.2) and `kotlinx-coroutines-test` with in-memory fake sources and gateways; no MockK or JaCoCo plugin is currently configured. UI models and HTTP DTOs are exercised with mapping assertions and Moshi deserialization tests. Android Studio / Gradle Wrapper test entry point is `:app:testDebugUnitTest`. Eight Android `*Test.kt` files contained 53 runnable tests at the passing CI baseline.
 
+
+**AI (Jinwoo Park).** pytest 9.1.1 and pytest-cov 7.1.0 (coverage.py, line and branch coverage combined). External services are replaced in the tests: a fake Gemini client returns fixed responses or errors, CLOVA OCR responses come from fixture files, and `time.sleep` is replaced so retry tests do not wait. The LLM matching tests use a fake LLM that returns fixed outputs, and the response cache is tested with temporary files.
 
 #### Coverage Goals by Architectural Layer
 
@@ -98,12 +102,25 @@ Each component owner writes and maintains the tests for their component.
 These are proposed Android-only targets for the **next measured baseline**, pending team agreement. `:app:testDebugUnitTest` currently checks correctness but does not generate a coverage percentage or JaCoCo screenshot. Accordingly no numeric actual/goal attainment is claimed for Iteration 2. Adding coverage instrumentation is future work, separate from I2-P37/P38.
 
 
+**AI (Jinwoo Park).** Coverage is measured per module directory. The targets were set on 2026-10-20, before the new extraction tests were added.
+
+| Component | Line + branch coverage goal | Why |
+|---|---:|---|
+| `ai/match_llm` (LLM matching layer, vetoes) | ≥ 90% | Holds the matching decisions that can cause a false merge, so it is kept high. |
+| `ai/ocr` (CLOVA calls, line rebuilding, hybrid extraction) | ≥ 55% | Core parsing is tested; the remaining code is the live API call path and command-line entry points. |
+| `ai/eval` (scoring and labeling tools) | ≥ 55% | The scoring functions are tested; the labeling tools are mostly interactive scripts. |
+| `ai/extract` (Gemini extraction) | ≥ 55% | Retry, timeout and parsing logic is tested with a fake client; the command-line entry point is not. |
+
+The code that runs on the server (`backend/app/extraction`, `backend/app/matching`) is covered by the backend target (98%), not by these goals.
+
 #### Scope & Exclusions
 
 **Android (Hojin Nam).** Covered: customer search state/mapping, published bar-menu detail, coordinate validation for map navigation, Google/Supabase authentication state, DTO contract handling, and existing owner review-mapping unit tests. The main scenarios include Loading, Success, Empty, Error and Retry where applicable. All test doubles are local and deterministic; Android JVM tests never call the deployed Backend, Google, Supabase or Kakao services. Generated `BuildConfig`, third-party SDK internals, UI rendering, real device permissions, and emulator E2E are excluded from JVM tests. A green debug APK build does not prove on-device login, SDK map rendering, or end-to-end behavior.
 
 **Android known contract discrepancy to review separately.** The repository test `SearchResultsViewModelTest.backendQueryValidationCodesReturnToInputWithoutRetry` treats `MISSING` as an editable InvalidQuery; API `3.10.5` specifies an application-bug/general error for a missing query parameter. No spec-aligned claim is made for that particular assertion. This is a follow-up frontend issue, not a reason to rewrite the API contract in a CI PR.
 
+
+**AI (Jinwoo Park).** Included: the four directories above and the CI check (`ai/ci`). Excluded on purpose, as listed in `ai/ci/coveragerc`: test files, and 13 one-off experiment runners and report scripts that are run by hand (for example `ai/eval/e2e_report.py`, `ai/extract/run_experiment.py`). Each directory is a coverage source root, so a new module that no test imports is reported at 0% instead of being left out. `ai/catalog` is seed data and is checked by the backend seed tests. One test, `test_live_clova_call`, calls the real CLOVA OCR API and runs only when CLOVA keys are set; CI does not set them.
 
 #### Reproducible Commands
 
@@ -119,6 +136,17 @@ The Android workflow is `.github/workflows/android-ci.yml` (`Android CI`). It ru
 
 **Team merge policy:** the professor-owned repository does not grant our team administration rights to configure Branch Protection. Team members have agreed not to merge a PR with any failed relevant CI check; **this is a manual review rule, not an enforced GitHub Required Check**. Android-related PRs must pass all four Android jobs. On non-Android PRs, only the change-detection job runs and Android build jobs are skipped. The `main` push trigger cannot be verified until PR #38 is merged.
 
+
+**AI (Jinwoo Park; run at the repository root).** Python 3.12 and `uv`; no environment variables or API keys are needed. These are the commands the `AI / unit tests` job runs (`.github/workflows/ai-ci.yml`):
+
+```bash
+uv venv .venv-ai --python 3.12
+uv pip install --python .venv-ai -r ai/requirements.txt
+.venv-ai/bin/python -m pytest ai -p no:cacheprovider -rs -o xfail_strict=true --cov --cov-config=ai/ci/coveragerc --cov-report=term --cov-report=json:ai-coverage.json --junitxml=ai-junit.xml
+.venv-ai/bin/python ai/ci/check_test_report.py ai-junit.xml ai-coverage.json
+```
+
+The last command prints the test counts, skips, and coverage per component as Markdown, and exits with an error when tests were deleted or skipped. The output files are ignored by git.
 
 ##### Backend Local Environment
 
@@ -141,6 +169,24 @@ Database tests run against a separate PostgreSQL test database named by `POSTGRE
 | 2026-10-18 | `a0053aa` / PR #40 after removal | `:app:lintDebug`, `:app:testDebugUnitTest`, `:app:assembleDebug` | All three passed; test-only PR #40 closed without merge | [Restored run #39052354880](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052354880) |
 
 
+**AI (Jinwoo Park).**
+
+| Date (KST) | Revision / event | Command or check | Result | Evidence |
+|---|---|---|---|---|
+| 2026-10-21 | `3690b8b` / push to `main` (PR #55, catalog seed change) | `AI / unit tests` (commands in 2.1) | 141 tests: 140 passed, 0 failed, 1 skipped (allowed); check passed | [AI CI run #52](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39471856310) |
+
+Later pushes to `main` that change no AI-relevant path (for example `15cae69`, an Android change) run only `AI / changes`, and `AI / unit tests` is skipped by design. The AI code is the same at `15cae69` as at `3690b8b`.
+
+The check was also run locally against weakened tests on 2026-10-20 (not on GitHub). Each change below made the run fail:
+
+| Change | Result |
+|---|---|
+| Delete one test | Check fails: 140 tests ran, fewer than `min_tests` (141) |
+| Mark a test `@pytest.mark.skip` | Check fails: unexpected skip |
+| Mark a passing test `xfail` | pytest fails (strict XPASS) |
+| Mark a failing test `xfail` | Check fails: unexpected skip |
+| Break `ai/eval/score.py` | pytest fails (4 tests) |
+
 #### Coverage by Component
 
 **Android (Hojin Nam).** Required coverage collection is not yet configured. The following values are not coverage achievements.
@@ -153,6 +199,19 @@ Database tests run against a separate PostgreSQL test database named by `POSTGRE
 
 No coverage screenshots or numerical pass-against-threshold judgments can be supplied without a coverage report. This limitation must be addressed before claiming a complete coverage-goal result for Iteration 2.
 
+
+**AI (Jinwoo Park).** Measured on 2026-10-21 with the commands in 2.1, at `3690b8b` in [AI CI run #52](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39471856310), where the same table appears in the job summary; a local run at `15cae69` gave the same numbers.
+
+| Component | Frameworks | Target | Actual | Date | Command / Report |
+|---|---|---|---|---|---|
+| `ai/match_llm` | pytest, pytest-cov | 90% | 90.5% | 2026-10-21 | AI CI job summary |
+| `ai/ocr` | pytest, pytest-cov | 55% | 62.6% | 2026-10-21 | Same |
+| `ai/eval` | pytest, pytest-cov | 55% | 55.6% | 2026-10-21 | Same |
+| `ai/extract` | pytest, pytest-cov | 55% | 88.2% | 2026-10-21 | Same |
+
+![AI CI job summary of run #52: test counts, the allowed skip, and coverage per component](docs/images/testing/ai-ci-summary-run52.png)
+
+All four meet their targets. `ai/eval` is close to its target; most of its uncovered code is in the labeling tools `label_ocr_check.py` and `build_labels_v1_1.py`. `ai/extract` was at 52% before retry and timeout tests were added on 2026-10-20.
 
 #### Test Counts & Known Failures
 
@@ -168,6 +227,22 @@ No coverage screenshots or numerical pass-against-threshold judgments can be sup
 
 I2-P38 demonstrates **failure detection and recovery**, but NOT automatic Merge blocking. No fixed test case was deleted to obtain the final pass. The temporary `IntentionalCiFailureTest.kt` was on isolated PR #40 only and was removed before that PR was closed.
 
+
+**AI (Jinwoo Park).** 141 tests in 8 files, all passing except one allowed skip.
+
+| AI test area | Test file | Tests | CI result |
+|---|---|---:|---|
+| Gemini extraction: retries, backoff, hard timeout, parsing | `ai/extract/test_extract.py` | 25 | Passed |
+| CLOVA OCR parsing and line rebuilding | `ai/ocr/test_ocr.py` | 27 | 26 passed, 1 skipped |
+| Hybrid extraction (photo + OCR lines) | `ai/ocr/test_hybrid.py` | 24 | Passed |
+| LLM matching layer (M3) | `ai/match_llm/test_m3.py` | 12 | Passed |
+| LLM matching vetoes | `ai/match_llm/test_vetoes.py` | 13 | Passed |
+| Scoring scripts | `ai/eval/test_score.py` | 25 | Passed |
+| Label OCR check | `ai/eval/test_label_ocr_check.py` | 6 | Passed |
+| AI CI check (test count, skips, coverage) | `ai/ci/test_check_test_report.py` | 9 | Passed |
+| **AI total** | **8 files** | **141** | **140 passed, 0 failed, 1 skipped** |
+
+Known skip: `ai/ocr/test_ocr.py::test_live_clova_call` calls the real CLOVA OCR API and needs keys, which CI does not set by design. It is the only entry in `allowed_skips`.
 
 ## 3. Test Cases (from Iteration 2)
 
