@@ -7,7 +7,11 @@ Prompts are quoted exactly as sent, in the language they were sent (mostly Korea
   - **Claude Code:** every message Jinwoo typed, exported with the course Session Exporter (16 sessions started in the BottleMap workspace). Tool results, agent replies and background-task notices are not included.
   - **Claude chat (claude.ai):** used for planning, experiment design, result interpretation and drafting the Claude Code work orders. Only chats whose output went into the project are included; course tutorials and slide-only reviews are not. Acknowledgements ("됐어", "완료"), success logs, scheduling remarks, computer-use navigation, empty or attachment-only messages and Claude Code output pasted into the chat are left out. Error messages and failure logs are kept.
   - Many long Claude Code prompts are work orders drafted in a Claude chat and then edited and sent; both sides are listed.
-- **Haeul, Hojin:** added by each member below.
+
+- **Hojin:** prompts for BottleMap Iteration 2 work from 2026-10-10 to 2026-10-21, collected from five ChatGPT conversations (PM planning, Android UI/UX, Android implementation, Android CI/testing, and implementation review):
+  - **ChatGPT:** original user inputs are retained verbatim in Korean or English, with their original timestamps. AI responses and tool outputs are excluded.
+  - Prompts are grouped by conversation and work topic for readability, rather than listed in global chronological order. Each prompt keeps its stable H1–H74 identifier for citations in the AI Collaboration Report.
+- **Haeul:** added by each member below.
 - The report cites entries as J = Jinwoo, Y = Haeul, H = Hojin plus the number, e.g. J12.
 
 ---
@@ -2971,6 +2975,4679 @@ Testing Doucmentation도 TA 미팅 전에 변경해야 한다고 하네. 어떻�
 
 [Prompts, verbatim, with date]
 
+---
+
 ## Hojin
 
-[Prompts, verbatim, with date]
+Times are KST.
+
+### I2 ! PM
+
+#### I2 ! PM — Iteration 2 kickoff planning and assignment of team responsibilities
+
+**[1] 10-10 04:09**
+
+````text
+요구사항
+
+1. docs에 정리한 내용들의 가독성이 안좋음. 가독성 개선 필요. 가능하다면 시각화 자료도 첨부요망.(이전 대화에서 한 것처럼)
+2. frontend에서 wireframe 작업을 훨씬 구체적으로 진행하여 UI/UX에서 실제 구동 가능한 어플리케이션 수준까지 향상 필요. (어플리케이션 flow를 매우 구체적이고 세밀화하여 표현 필요)
+3. 회의 결과 naver 검색 api를 활용하는 방향으로 정함. 다만 완전 자동화가 아닌 최대한 네이버 검색으로 자동화, 신뢰도가 낮으면 업주가 직접 정보 입력 (이때 신뢰도 수치 정해야 함)
+4. 최대한 멤버 별 역할이 침범 당하지 않는 선에서 업무 분할 할당
+5. 현재 임의 가용시간과 실제 작업 예상 시간의 차이가 커서 task를 더 세분화하여 예상 가능한 모든 시나리오를 작성해 놓아라
+6. 구글 혹은 카카오톡 로그인 기능 구현 필요
+
+위 내용을 반영해서 Iter2 개인별 task와 전체 task 문서에 다시 재작성하여 정리하여라
+
+그리고 kickoff 회의에서 fix해야 하는 사항들을 모두 1011 kickoff 탭에 정리하라
+
+[https://docs.google.com/document/d/1VAjLY7Gtkd_ZIcZKfK_emWh_1L2JANWqiykkrlBr2aQ/edit?tab=t.z3ye1oyu9fve](https://docs.google.com/document/d/1VAjLY7Gtkd_ZIcZKfK_emWh_1L2JANWqiykkrlBr2aQ/edit?tab=t.z3ye1oyu9fve)
+````
+
+**[2] 10-10 19:46**
+
+````text
+이번에 신규로 추가한 테스트 케이스 task는 굳이 각 담당자가 각 테스트 케이스를 만드는 것보다는 한명이 맡아서 테스트 케이스 업무를 전부 처리하는 것이 더 일관적이고 좋아보여
+
+그리고 docs에 정리할 때 신규 task로 분리하여 따로 작성하지 말고 기존 문서에 알맞은 위치에 배치해서 더 가독성이 좋도록 해줘 그냥 시각화 부분은 없애도 좋을 것 같고 task 들을 표로 정리하면 더 깔끔할 것 같아.
+````
+
+**[3] 10-10 19:57**
+
+````text
+i2 전체 task docs는 다음과 같이 정리하면 좋을 것 같아
+표 형식으로
+남호진 | 양해울 | 박진우
+task1   | task2 | task3 |
+          task4(공통)
+task5 |      |        |  <- critical path
+task6 |    task7      |
+
+이렇게 정리하면 시간 순으로 어떤 식으로 일이 진행될지 한눈에 보기 쉬울 것 같아. 그리고 docs 두 문서 모두 표 앞서 있는 텍스트 들도 정리해서 가독성을 높여줘
+````
+
+**[4] 10-10 20:02**
+
+````text
+테스트 케이스 작업 책임자를 남호진이 아닌 다른 멤버에게 업무 분담하는 것으로 가용시간 문제를 완화해줘
+````
+
+**[5] 10-10 23:24**
+
+````text
+회의록의 1011 kick off 진행을 위한 간단한 ppt를 만들어줘
+````
+
+#### I2 ! PM — Refining task granularity, effort estimates, and the iteration schedule
+
+**[6] 10-11 17:11**
+
+````text
+지금 task 버전이 너무 세분화한 것 같아서 다시 세우려고 해. 
+우선 task들을 봤을 때 어떤 것을 해야하는지 이해가 어려운 것들도 있어서 사람이 읽었을 때 직관적으로 이해 가능하게 task를 나누고 굳이 나눠도 되지 않는 것들 (ex. 남호진 wireframe 작업)은 합쳐도 될 것 같아.
+
+회의록의 1011 kickoff 탭에서 결정된 사항을 보고 잘 판단해줘. 또 proposal과 req & spec 문서도 한번 더 확인해줘.
+
+task의 문서 양식은 지금 양식으로 해줘
+
+[Attachment: 붙여넣은 텍스트(1).txt]
+````
+
+**[7] 10-11 17:39**
+
+````text
+지금 버전에서 조금만 세분화 해서 ai agent와 협업할 때 task를 완벽히 이해하고 바로 작업을 진행할 수 있도록 해줘
+그리고 현재 예상 가용시간을 10시간 인것도 있고 너무 오래 걸리게 상정한 것 같아서 최대 4h을 넘지 않도록 조금 더 짧게 잡아도 될 것 같아. 비율과 task 난이도를 생각해서 조정해줘.
+0.5h 이런식으로 .5 단위로 쪼개도 돼
+````
+
+**[8] 10-11 17:49**
+
+````text
+지금 이 버전의 task 계획을 확정하고 sheet의 schedule 탭에 정식으로 schedule을 등록하면 될 것 같아. iter1에서 schedule을 어떻게 등록했는지 꼼꼼히 살펴보고 반드시 같은 양식으로 schedule sheet를 채워줘. buffer도 고려해야 할 수도 있고 추가 task가 생길 수도 있어. 충분히 고민해서 필요하다면 추가해도 돼.&#x20;
+[https://docs.google.com/spreadsheets/d/10qN9zPfC1f2wMGWWC0PBmljBa0ui8VNrWv9WpvJAB6g/edit?gid=1533464390#gid=1533464390](https://docs.google.com/spreadsheets/d/10qN9zPfC1f2wMGWWC0PBmljBa0ui8VNrWv9WpvJAB6g/edit?gid=1533464390#gid=1533464390)
+````
+
+**[9] 10-11 17:55**
+
+````text
+영어로 다시 작성해주고 지금 iter2 섹션을 보면 몇 줄 당 1개의 굵은 선으로 분리되어 있는데 굵은 선은 iter 끼리의 분리 선이므로 기존의 얇은 선으로 바꿔줘. 그리고 기존에 mideterm 발표나 kickoff 미팅들도 시간 순에 맞춰서 다시 잘 조정해줘.
+
+그리고 docs에서도 sheet에서도 DOD에 대한 부분은 없어도 될 것 같아. task를 조금 더 상세히 설명하는 것으로 대체해줘
+
+이번 작업으로 task schedule을 확정하자
+````
+
+#### I2 ! PM — Monitoring Iteration 2 progress and preparing team discussions
+
+**[20] 10-14 17:42**
+
+````text
+10/14 오늘 회의를 진행하려고 하는데 어떤 것들을 의논하면 좋을지 회의록 docs의 10/14 탭에 간략하게 작성해줘
+````
+
+#### I2 ! PM — Reviewing CI readiness, beta delivery timing, and quality gates
+
+**[41] 10-18 03:11**
+
+````text
+회의록 1018 탭에 스케쥴의 진행 상황을 보고 무엇을 의논하면 좋을지 저번처럼 간략하게 작성해줘. 일정이 약간 촉박해져서 (10/19까지 mid-presentation 자료 제출) 조금 서둘러야 할지 몰라. 발표 자료만 10/19까지이고 실제 발표는 10/21 부터이니 10/20에 필요한 추가 구현할 시간은 있을 것 같아. 발표 자료 구성은 다음과 같이 해야 해.
+
+- 발표자료는 아래 구성에 따라 작성해 주세요 (총 9–11장)
+  - **Title & Concept:&#x20;**&#xD300; 소개와 프로젝트 핵심 개념 (1p)
+  - **Motivation & Competitive Landscape:&#x20;**&#xD574;결하려는 문제, 타깃 사용자, 기존 서비스와의 차별점 (1p)
+  - **Key Features:&#x20;**&#xC8FC;요 사용 시나리오와 핵심 기능 (1p)
+  - **Demo Video:** 현재 구현된 주요 기능의 시연 (1p)
+  - **System Architecture:&#x20;**&#xC804;체 시스템 구조, 구성요소별 역할과 데이터 흐름 (1p)
+  - **Technical Depth:&#x20;**&#xD575;심 기술적 문제 한 가지, 해결 방식, 선택 근거와 현재 검증 결과 (1–2p)
+  - **PM Summary:&#x20;**&#xD300;원별 역할과 기여, 주요 이슈·PR 등 Git 활동 요약, 현재 진척도 (1p)
+  - **Next Steps:&#x20;**&#xCD5C;종 결과물의 범위와 남은 구현 계획 (1p)
+  - **AI-assisted Development Reflection:&#x20;**&#x41;I 사용 방식, Spec을 주는 방식, 생성 결과의 검토·검증 방식, 효과 및 한계 (1–2p)
+- 팀당 시간은 **11분(발표 8분 + Q&A 3분)**&#xC785;니다. 팀 수가 많아 일정이 빠듯하니, 발표를 준비하실 때 8분 내에 마칠 수 있도록 분량에 유의해 주세요.
+- 발표자료는 영어로 작성해 주시고, 발표는 한국어와 영어 중 편한 언어로 진행하시면 됩니다.
+
+우선 현재 진행 상황에 맞춰서 아래 링크 google ppt에 발표 자료 초안을 작성해줘. 발표 자료 구성에 대해서는 다음의 안내도 참고하면 좋을 것 같아
+
+공지된 항목들은 모두 포함해주시되, 각 항목의 상세한 내용을 슬라이드에 모두 담으실 필요는 없습니다. 발표자료의 가독성을 위해 내용을 간소화하고, 이해를 돕기 위한 사진이나 핵심 내용 위주로 슬라이드를 구성한 뒤 구두 발표를 통해 설명해주셔도 충분합니다.
+
+@제목 없는 프레젠테이션
+
+[Attachment: 제목 없는 프레젠테이션.pptx]
+````
+
+**[42] 10-18 03:30**
+
+````text
+회의록에 작성한 것은 영어가 아닌 한글로 바꿔줘. 앞으로 회의록에는 반드시 한글로 작성해줘
+````
+
+**[43] 10-18 19:41**
+
+````text
+이전에 올려준 발표 자료 구성을 보고 각 팀원의 담당 영역에 맞게 슬라이드 구성을 나눠줘. pm이 해야 하는 부분은 남호진이 담당하면 돼.
+````
+
+#### I2 ! PM — Coordinating external user testing and reprioritizing remaining work
+
+**[51] 10-19 04:21**
+
+````text
+@발표 자료 내용
+위 링크에 발표 자료에 합쳐야 하는 것들을 collect하기로 했어. 아직 tech depth (박진우) 탭에는 채워지지 않았지만, 이전에 업로드해준 bottlemap ai 2차결과 pdf 내용을 참고하면 충분히 발표자료로 활용할 수 있을 것 같아 (만약 충분하지 않다고 생각이 든다면 중단하고 얘기해줘)
+이제 우리가 만드는 모든 슬라이드를 발표자료내용 docs를 참고해서 완성해줘. 지금 남호진 담당 슬라이드 디자인처럼 깔끔하게 하면 좋을 것 같아.
+지금 바로 슬라이드 작업하지 말고 발표 자료 내용에 해당하는 탭에 일단 먼저 정리해줘
+&#x20;ai assistance 10번 슬라이드는 모두의 의견과 자료가 필요해 보이지만 거의 다 비슷하게 사용했을 것 같으니 이전에 올려준 ai collaboration 문서와 지금 docs의 부분, 그리고 내가 다른 채팅방에서 대화 내역을 업로드해줄테니 잘 요약해서 발표 자료에 핵심을 잘 담아주면 될 것 같아. 우선 발표 자료 내용 docs의 ai assistance 탭에 나의 경우에 대해서 이미 작성된 형식과 똑같게 정리 해줘.
+
+[Attachment: 발표 자료 내용.docx]
+
+[Attachment: ChatGPT-PR 검토 및 병합 판단-20261019-0418.md]
+
+[Attachment: ChatGPT-I2 ! Frontend Plan Review-20261019-0418.md]
+
+[Attachment: ChatGPT-Android 구현 검토-20261019-0418.md]
+
+[Attachment: ChatGPT-Android Skeleton-20261018-2334.md]
+````
+
+**[52] 10-19 04:28**
+
+````text
+좋아 이제 슬라이드 작업을 시작해줘. 참고로 pm summary 부분은 지금은 10/18 기준이지만 10/19 기준으로 최종 발표 자료 점검 때 수정할거야. 이 부분은 나중에 수행해줘.
+````
+
+**[53] 10-19 15:18**
+
+````text
+지금 팀원 (박진우)가 발표 자료 내용에 ai assistance에 대해 내용을 추가했고 발표 슬라이드에 8,9,13 페이지를 추가하였어 보고 적절히 합쳐줘
+````
+
+#### I2 ! PM — Preparing the midterm presentation and consolidating test findings
+
+**[56] 10-19 16:46**
+
+````text
+1. 이제 10/19 기준으로 pm summary 수정해줘
+
+2. Illustrative UI — sample bar names and prices are not live product data. 이런식으로 매우 작게 작성한 것은 꼭 필요한 내용이야? 그렇지 않으면 없애는게 나을 것 같아
+
+3. Demo video는 url로 삽입할 거야
+
+4. 5 페이지에서 menu processing  칸이 밑의 작은 글씨들 때문에 내부의 글자가 박스 밖으로 나왔어 작은 글씨를 없애도 된다면 없애서 이를 올바르게 해줘
+
+5. next steps 페이지의 내용에 대해서
+
+   1. Heuristic Evaluation 전까지 owner flow 완성. owner 업장 인증/등록 -> owner의 업장별 관리 페이지 -> owner 메뉴 등록 등 전체 owner flow UX 완성. 그리고 지금 적혀 있는 것처럼 메뉴 추출 성능 개선, 새로운 프로덕트 등록시 human decision ui 등등 개선
+   2. evaluate 단계에서 customer + owner flow polish 하여 진짜 프로토타입 배포
+   3. final release에서는 최대한 출시 앱 수준까지 기술 수준을 개선
+
+6. BOTTLEMAP  /  TEAM 19
+
+   10 / 10
+
+이렇게 밑에 페이지가 어딘지 안 나타내도 될 것 같아
+
+참고로 스케쥴 시트에서 hold인 것은 그 task를 완료하지 않은 것이 아니라 다른 A{n}이렇게 추가 task로 나눠서 수행했거나 다른 task 에 겹쳐서 수행 할 필요가 없어졌거나 그래서 그런거니 수행하지 않았다고 보지 않아도 될 것 같아. 그리고 5번 페이지 system architecture에 발표 자료 내용에 있는 system architecture 탭의 사진을 삽입하면 좋을 것 같아. 텍스트는 줄여도 되니 사진을 우선적으로 삽입해줘.
+````
+
+**[57] 10-19 17:12**
+
+````text
+슬라이드 전체 서식을 한번 더 검토해서 통일해주고 (페이지별 제목 위치, 색상, 크기 등/글자 글꼴 등) demo video 페이지에 url은 위에 박스에 삽입하면 되니 여백에 demo video 이해에 도움이 될만한 것을 작성해도 될 것 같아. 
+그리고 최종적으로 demo video 시나리오 가이드와 발표 스크립트 초안을 작성해줘
+````
+
+**[58] 10-19 18:40**
+
+````text
+demo video에서 owner flow도 어느정도 보여줄려고 해
+
+bar select -> 사진 갤러리에서 선택 / 앱에서 사진 찍어서 추가하기 -> 추출 -> 추출 완료 화면
+
+이렇게 하면 될 것 같아.
+
+이걸 반영해서 발표 슬라이드, 발표 스크립트, 데모 비디오 시나리오 등을 수정해줘
+````
+
+**[59] 10-19 19:22**
+
+````text
+몇 가지 질문이 있어
+
+1. 스크립트에서 slide 6 부분의 "보지 않았던 두 바의 메뉴 사진 14장, 총 326개 항목에서 이름·가격·제공 형태까지 맞춘 추출 정확도는 94.5%였습니다" 에서 보지 않았다는게 뭘 말하려는 건지, slide 7에서 "저희는 규칙으로 먼저 판단하고" 이것도 뭘 말하려는 건지, "한 번 확인하면 되는 항목은 14개에서 82개로 늘었습니다." 이것은 자칫하면 부정적으로 들릴 수 있을 것 같은데 맞는것인지
+2. 수업 자료 소스를 꼼꼼히 검토해서 "저희 팀은 AI를 코드 작성뿐 아니라 설계 검토와 테스트 작성, PR 리뷰에도 활용했습니다." 이 부분에서 ai를 이런 작업에서 활용해도 괜찮은 것인지 강의 자료에서 어떻게 판단하는지 알려줘. 만약 ai를 활용하면 안되는 부분이 있다면 슬라이드와 스크립트를 수정해야 할 것 같아.
+````
+
+**[60] 10-19 19:32**
+
+````text
+그럼 슬라이드 수정사항을 반영해서 슬라이드 수정해주고
+발표 스크립트에서 "보지 않았던" -> "새로 등록하는" 으로 "규칙으로 먼저 판단한다" -> "정해진 규칙에 따라 먼저 매칭한다" 로 수정하면 좋을 것 같아
+LLM 후보 추천을 추가하면서 업주가 직접 상품을 입력해야 하는 항목이 92개에서 34개로 감소했습니다. 대신 많은 항목을 추천 결과의 확인만으로 처리할 수 있게 되어 업주의 입력 부담을 줄였습니다. 이것도 수정하면 좋을 것 같아
+
+slide 10도 일단 반영해주는데 전체 발표 예상 시간이 7분 30초 이내가 되도록 (demo video 1분 30초 포함) 분량을 잘 조정해줘
+````
+
+**[61] 10-19 23:49**
+
+````text
+7페이지의 내용이 약간 수정되어서 이거에 맞춰서 발표 스크립트 7페이지에 해당하는 것만 제공해줘
+
+1. LLM 도입하면 130건 미확인중에 80건 정도가 정상처리 됩니다
+2. 확인해보니까 사진당 편차가 크긴 란데
+3. 최대 70초도 되네요
+4. 아무래도 LLM을 걷어내고 쓰는게 시연영상에도 맞고 견고하게 되는 것 같아서
+````
+
+#### I2 ! PM — Final midterm presentation preparation and Iteration 2 wrap-up
+
+**[67] 10-21 02:19**
+
+````text
+10/21 TA meeting을 위한 자료를 준비해야해 @TA meeting
+
+1. 3번 슬라이드의 live demo video url은 내가 준비할게
+2. 5번 슬라이드는 아직 작업하지 마
+3. github는 ta meeting 전까지 계속 작업이 올라갈 수 있지만 일단은 현재 기준으로 하면 되고 pr에 있는 draft도 ta meeting 전에 merge 될 것 같아서 만약 포함해야 한다면 포함해도 돼. (backend 라우트에 구현 예정이여서 코드 수정 예정)
+
+전체적으로 이전에 작업한 중간발표 자료의 내용을 참고하면 큰 어려움 없을거야. 그래도 작업하기 전에 우리 프로젝트 드라이브와 깃허브, figma 등등 모든 소스를 꼼꼼히 살펴서 최신 버전으로 자료를 구성해줘
+
+참고할 이전 ta meeting 자료를 첨부해줄게. 첨부 pdf 처럼 모든 내용을 꽉꽉 담을 필요는 없고 핵심적으로 보여줄만한 것 위주로 구성하면 돼.
+
+[Attachment: TA meeting.pptx]
+
+[Attachment: (Team19)TA Meeting Template (1).pdf]
+````
+
+**[71] 10-21 04:50**
+
+````text
+현재 업데이트 된 깃허브와 스케쥴 시트 등을 검토해서 2,4,8 페이지를 업데이트해줘.
+
+그리고 discussion 부분은 우리가 현재 겪고 있고 고민인 문제를 작성해야 하는데 지금 작성해준 것은 맞지않아
+
+실제로는
+
+1. owner Ux 문제: 실제로 업장을 업주가 직접 등록하거나 자신의 업장 페이지를 관리하기 위해 최초 업장의 업주 인증? 제휴? 같은 실제 관계 증빙 같은 절차. -> 아직 고민 중. 다른 비슷한 B2C 어플의 사례를 더 살펴보고 결정 예정
+2. 메뉴 추출, 소비자 검색, 메뉴 등록 등 전반적인 alias나 ai 관련 그런 것들의 성능 개선 -> iter3에서 임베딩 실험 및 도입 결정
+
+discussion도 업데이트해줘.&#x20;
+
+그리고 **TA INPUT: beta acceptance bar, reliable fallback demo and usability priorities 이건 무슨 뜻이야? 왜 작성한거야?**
+````
+
+**[72] 10-21 15:46**
+
+````text
+업데이트 된 design documentation 문서와 업데이트 된 req & spec, design docs 문서를 꼼꼼히 검토해서&#x20;
+
+5번 슬라이드 작업과
+
+6번 슬라이드 최종 업데이트 진행해줘
+
+4번 슬라이드에서 기존 templete에 내용이 충실하지 않은 것 같아서 다시 한번 작업해줘. 이전에 내가 #53이 pr draft 였다가 merge 했다는 것에 너무 신경쓸 필요 없이 현재 github와 implementation을 기준으로 4번 슬라이드를 새로 작업한다고 생각해줘
+
+- List your working Git branches
+- For each branch, briefly explain its **purpose**, **origin branch**, and **merge plan**
+- Anything you would like to share about your implementation
+
+[Attachment: Design-Documentation.md]
+
+[Attachment: Requirements-and-Specifications.md]
+
+[Attachment: Testing-Documentation.md]
+````
+
+**[73] 10-21 16:02**
+
+````text
+templete에 따른 schedule 시트 캡쳐도 첨부하라고 되어 있는데 모든 것을 담긴 어려울 것 같은데 어떻게 어디를 캡쳐하는 것이 좋을지 알려주고
+
+이 발표 자료의 발표 스크립트를 작성해줘. 분량은 7~10분 이내로 해줘. 최대한 핵심 사항은 전달하면서 간략한게 좋을 것 같아.
+````
+
+**[74] 10-21 17:06**
+
+````text
+내가 잘 모르는 담다 업무가 아니거나 내 영역이지만 내 리뷰가 많이 없어서 이해가 필요한 문장들을 작성할테니 추가 설명을 부탁해
+
+마지막은 AI 테스트를 GitHub Actions에서 실행하고, 테스트가 임의로 삭제되거나 건너뛰어지는 문제를 감지하도록 한 작업입니다.
+Android의 MVVM 구조
+Android에서는 JUnit 기반 단위 테스트 53개가 통과했으며, 검색·바 상세·로그인 상태 관리와 API 데이터 변환 등을 검증했습니다.
+Backend에서는 PostgreSQL을 이용한 테스트 807개가 통과했고, 커버리지 98.93%를 기록했습니다.
+AI는 총 141개의 테스트가 수집되어 140개가 통과했고, 실제 외부 CLOVA API 호출이 필요한 테스트 1개는 허용된 조건에 따라 제외되었습니다.
+AI 모듈별 커버리지도 측정해 설정한 목표를 달성했습니다.
+다만 **Android의 코드 커버리지는 아직 측정하지 않았습니다.** 또한 CI에서 단위 테스트가 통과했다고 해서 실제 Google 로그인이나 Kakao Map 동작까지 보장되는 것은 아니기 때문에, 이러한 부분은 실기기 테스트로 별도 확인하고 있습니다.
+````
+
+### Android UI UX 작업!
+
+#### Android UI UX 작업! — Refining Figma user flows and Android UI/UX designs
+
+**[10] 10-12 21:39**
+
+````text
+![image.png](https://chatgpt.com/backend-api/estuary/content?id=file_0000000056cc81ffba0ef6866f23668e&ts=497924&p=fs&cid=1&sig=e48485bfd0b136e0959153fcd7b9d38c99148768f721929ba816b7b175106d2b&v=0)
+
+# BottleMap I2 — Android UI/UX & Figma Design
+
+## 1. 작업 목표
+
+BottleMap Iteration 2의 Android UI/UX와 Figma Clickable Prototype을 제작하려고 합니다.
+
+이번 작업은 I1에서 제작한 Wireframe을 기반으로, I2 소비자 중심 기능에 맞게 UX를 개선하고 시각적 완성도를 갖춘 High-Fidelity UI를 제작하는 것이 목표입니다.
+
+특히 이번에는 **검색 화면(Search Screen)과 바 상세 화면(Bar Detail Screen)의 UI 디자인을 먼저 완성하고**, 이 두 화면을 기준으로 디자인 시스템을 확정한 후 나머지 화면으로 확장하고 싶습니다.
+
+단순 Wireframe이 아니라 실제 Android 앱으로 구현할 수 있는 수준의 디자인을 목표로 합니다.
+
+## 2. 참고 자료
+
+### I1 Figma Wireframe
+
+[https://www.figma.com/design/IvR6zZcQB5dsp0TRtqmWHq/BottleMap-Wireframe?t=pkLVGIjtiIdsZZwO-0](https://www.figma.com/design/IvR6zZcQB5dsp0TRtqmWHq/BottleMap-Wireframe?t=pkLVGIjtiIdsZZwO-0)
+
+기존 Figma 파일을 먼저 분석해주세요.
+
+- 기존 화면 구성
+- 공통 UI 컴포넌트
+- Navigation 구조
+- 레이아웃과 간격
+- Android 구현과 연결되는 부분
+- I2에서 재사용할 수 있는 요소
+
+I1 디자인을 무작정 폐기하거나 처음부터 재구성하지 말아주세요.
+
+### 수정된 I2 UX Diagram
+
+이번 메시지에 함께 첨부한 `bottlemap_i2_ux_flow.png`를 기준으로 작업해주세요.
+
+**가장 중요한 결정은 비로그인 사용자도 검색 기능을 이용할 수 있다는 점입니다.**
+
+- Guest도 주류 검색 가능
+- Guest도 검색 결과, 바 상세, 지도 확인 가능
+- Google 로그인은 선택 사항
+- 로그인 취소나 실패 후에도 Guest 검색 가능
+- 로그인 회원은 세션을 유지하며 메인 화면 진입
+- 업장 등록 및 메뉴 업로드는 I3로 연기
+
+첨부 다이어그램을 분석하고, Android Navigation이나 UX 측면에서 문제가 있다면 수정안을 제시해주세요.
+
+## 3. 공식 I2 작업 범위
+
+### I2-P6 [I2-04A]
+
+Guest Browsing, Google Sign-in, Whisky Search, Results, Android Navigation을 포함한 전체 UX Flow를 확정합니다.
+
+### I2-P7 [I2-04B]
+
+Bar Detail 및 Map 화면의 Clickable Figma Prototype을 제작합니다. 메뉴, 위치, 뒤로 가기 등의 상호작용을 포함합니다.
+
+### I2-P8 [I2-04C]
+
+Empty Results, Errors, Retries, Return Navigation을 검토하고 개선합니다.
+
+I2-P6, P7, P8을 완료하는 것이 이번 작업의 공식 목표입니다.
+
+디자인 시스템 정립과 검색 화면의 시각적 개선은 이 세 작업을 효율적으로 완수하기 위한 설계 활동입니다. 별도의 대규모 리디자인으로 작업 범위를 확장하지 말아주세요.
+
+## 4. 가장 중요한 작업 전략
+
+이번 Figma 작업은 다음 순서로 진행합니다.
+
+**Phase 1 — 기존 설계 분석**
+
+I1 Figma Wireframe과 수정된 I2 UX Diagram을 분석하고, 기존 화면에서 무엇을 유지하거나 개선할지 결정합니다.
+
+**Phase 2 — 디자인 방향 결정**
+
+BottleMap에 적합한 UI 스타일 2\~3가지를 간단히 제안합니다.
+
+**Phase 3 — 핵심 화면 2개 디자인**
+
+다음 두 화면을 가장 먼저 High-Fidelity로 디자인합니다.
+
+1. 주류 검색 화면 (Search Screen)
+2. 바 상세 화면 (Bar Detail Screen)
+
+두 화면의 디자인을 함께 검토하고 최종 스타일을 선택합니다.
+
+**Phase 4 — 디자인 시스템 확정**
+
+핵심 화면에서 선택한 Color, Typography, Spacing, Component 규칙을 공통 디자인 시스템으로 정리합니다.
+
+**Phase 5 — 나머지 화면 확장**
+
+확정된 디자인 시스템을 검색 결과, Google 로그인, 마이페이지, 위치/지도 등 나머지 I2 화면에 적용합니다.
+
+**Phase 6 — Clickable Prototype**
+
+검색 → 검색 결과 → 바 상세 → 지도 확인을 중심으로 실제 클릭 가능한 Figma Prototype을 구현합니다.
+
+**Phase 7 — UX 검증**
+
+Empty, Loading, Error, Retry, Back Navigation 등 주요 시나리오를 검증하고 수정합니다.
+
+각 Phase를 순서대로 진행하고, 디자인 방향에 영향을 미치는 중요한 의사결정은 다음 단계 전에 확인받아주세요.
+
+## 5. UI 디자인 방향
+
+BottleMap은 사용자가 특정 위스키를 취급하는 바를 찾아가는 서비스입니다.
+
+위스키의 고급스러운 분위기를 반영하면서도, 일반적인 모바일 검색 앱처럼 직관적이고 사용하기 편해야 합니다.
+
+다음 디자인 방향을 고려해주세요.
+
+- Modern Premium
+- Minimal & Refined
+- Whisky Bar Atmosphere
+- Dark Charcoal / Deep Navy
+- Warm Amber / Subtle Gold Accents
+- 높은 텍스트 가독성
+- 명확한 정보 계층
+- 과도하지 않은 시각적 장식
+- 충분한 여백과 일관된 디자인 규칙
+- Material 3 및 Android UX 관례
+
+위 방향은 아직 확정된 디자인이 아닙니다.
+
+기존 I1 디자인과 비교하여 적절한 방향 2\~3개를 제안하고, 각 스타일의 장단점과 Android 구현 난이도를 설명해주세요.
+
+선택한 디자인에 대해서는 Color Palette, Typography, Spacing, Buttons, Search Field, Cards, Bottom Navigation 등 주요 Design Tokens와 Components를 정의해주세요.
+
+## 6. 가장 먼저 디자인할 화면
+
+### A. Search Screen
+
+검색 화면은 BottleMap의 가장 핵심적인 화면입니다.
+
+목표는 사용자가 원하는 위스키를 빠르고 정확하게 찾을 수 있도록 하는 것입니다.
+
+포함할 요소:
+
+- BottleMap 앱 정체성을 나타내는 상단 UI
+- 명확한 주류 검색 입력창
+- 검색어 입력 및 삭제
+- 검색 제안 또는 자동완성
+- 한국어/영어 주류명 검색 고려
+- 검색 진행 중 Loading
+- 검색 결과로의 자연스러운 전환
+- 검색 결과가 없을 때의 안내
+- 네트워크 오류와 재시도
+- Bottom Navigation과의 일관성
+
+디자인 우선순위:
+
+1. 검색창의 발견 가능성
+2. 입력 및 검색 흐름의 직관성
+3. 검색 결과와의 시각적 연결
+4. 데이터가 부족한 초기 서비스에서도 자연스러운 Empty State
+5. 시각적 완성도
+
+### B. Bar Detail Screen
+
+바 상세 화면은 사용자가 실제로 방문할 바를 판단하기 위해 정보를 확인하는 화면입니다.
+
+포함할 요소:
+
+- 바 이름
+- 바 기본 정보
+- 전체 주류 메뉴
+- 각 주류의 가격과 용량
+- 메뉴의 마지막 갱신일
+- 주소 또는 위치 정보
+- 지도 확인 진입 버튼
+- 이전 검색 결과로 돌아가는 Back Navigation
+- 데이터가 없는 필드의 표시 방식
+
+디자인 우선순위:
+
+1. 바와 메뉴 정보의 명확한 계층
+2. 가격과 용량의 높은 가독성
+3. 메뉴 갱신일을 통한 정보 신뢰성 전달
+4. 위치/지도 기능의 명확한 접근성
+5. 검색 결과와 이어지는 일관된 UI
+
+API에 존재하는 것이 확인되지 않은 데이터는 실제 제공되는 정보처럼 설계하지 말고 Mock/Assumption으로 표시해주세요.
+
+## 7. 추가 화면
+
+핵심 화면 두 개의 디자인 방향이 승인된 다음, 다음 화면으로 확장합니다.
+
+- Main / Bottom Navigation
+- Search Results
+- Google Sign-in
+- Guest Account State
+- My Page
+- Location / Map
+- Empty / Error / Retry States
+
+I2에서 제외한 업주 기능은 완성할 필요가 없습니다.
+
+또한 자동완성, 지도 SDK, 로그인 세션 등 백엔드 계약이나 기술 선택이 필요한 요소는 확정된 내용과 제안을 구분해주세요.
+
+## 8. Android 구현을 고려한 설계
+
+최종 디자인은 Android Jetpack Compose 구현을 염두에 두고 제작합니다.
+
+다음 사항을 고려해주세요.
+
+- 재사용 가능한 Compose Components
+- Material 3
+- Navigation / Back Stack
+- 화면별 UI State
+- 로딩 및 네트워크 실패
+- 검색어와 선택한 바의 상태 유지
+- 작은 Android 기기에서의 레이아웃
+- 시스템 Back 및 Edge-to-Edge
+- 터치 영역과 접근성
+- 실제 구현 가능한 애니메이션과 인터랙션
+
+Figma 화면을 디자인할 때 해당 화면에 필요한 데이터, 상태, 인터랙션을 함께 정리하면 좋겠습니다.
+
+## 9. Figma 산출물
+
+최종적으로 다음 산출물이 필요합니다.
+
+1. I1 Wireframe 분석 및 I2 Gap Analysis
+2. I2 UX Flow 검토 및 확정
+3. UI 디자인 방향 비교
+4. High-Fidelity Search Screen
+5. High-Fidelity Bar Detail Screen
+6. 공통 Design Tokens 및 Components
+7. 나머지 I2 화면
+8. Clickable Prototype
+9. Empty / Loading / Error / Retry / Back Navigation 검증 기록
+10. Android 구현을 위한 화면별 State 및 Component 정리
+
+Figma에서 실제로 편집할 수 있는 Frame과 Component를 만드는 것을 우선해주세요. 정적인 이미지 목업만으로 최종 작업을 완료했다고 판단하지 않습니다.
+
+## 10. 작업 운영 방식
+
+한 번에 모든 화면을 제작하지 말고 단계별로 진행해주세요.
+
+우선 I1 Figma 분석 → I2 UX Gap Analysis → 디자인 방향 비교까지 진행해주세요.
+
+그다음 Search Screen과 Bar Detail Screen의 디자인을 먼저 제작하고, 제가 디자인 방향을 확인한 후 나머지 화면에 적용하고 싶습니다.
+
+완료 기준은 화면의 시각적 완성도뿐 아니라, 기존 I1 산출물과의 일관성, I2 MVP 범위 준수, Android 구현 가능성, Figma Prototype 동작 및 예외 상태 검증입니다.
+
+**지금은 Phase 1부터 시작해주세요. 기존 I1 Figma를 확인하고, 수정된 UX Diagram과의 차이 및 I2에서 디자인해야 할 화면 목록을 먼저 정리해주세요.**
+
+ux diagram에서 오해방지를 위해 flow를 확실히 할게
+
+1. 메인페이지가 따로 존재하지 않게. 검색 탭  페이지가 default로 되어 있고 하단 탭에서 마이 페이지를 클릭하면 마이페이지로 넘어가는 느낌
+2. 위스키 검색 -> 목록 -> 목록에서 클릭하면 bar detail 로 가는 구조
+````
+
+**[11] 10-12 21:49**
+
+````text
+모두 확인했고 다음 phase 작업을 진행하면 돼. 추가로 I1의 wireframe 대로 demo를 확인했을 때 상하 여백을 주지 않아서 실제 기기에서 안드로이드 폰의 버튼이나 카메라 렌즈 등에 가려지는 경우가 생겨서 상하 여백을 적절히 주는 것도 필요해보여
+````
+
+**[12] 10-12 22:04**
+
+````text
+Navy Refined 방향으로 Phase 3을 진행해줘. Search Screen과 Bar Detail Screen을 실제 편집 가능한 Figma High-Fidelity 프레임으로 먼저 제작해줘. Android Safe Area 규칙도 두 화면에 반영해줘.
+````
+
+**[13] 10-12 22:56**
+
+````text
+![image.png](https://chatgpt.com/backend-api/estuary/content?id=file_0000000006b481ffbe8ca1fa5de7def8&ts=497924&p=fs&cid=1&sig=ae02f45e6299ceba70ad2ff92eb138285d000ec37b10aac28ad2f2892e46103c&v=0)
+
+피드백
+
+1. 검색 페이지에서 활동하고 (검색 하거나 바 상세 페이지이거나 지도 페이지이거나 등등) 마이페이지 탭을 눌러 마이페이지를 갔다가 다시 검색 탭을 누르면 마지막 활동의 검색 페이지가 아닌 처음 화면으로 돌아 오게 되는데 이것은 안드로이드 구현에서는 마지막 활동의 검색 페이지가 나타나는게 좋을 것 같아
+2. 바 상세에서 지도에서 위치보기 하여 넘어가고 다시 뒤로 오는 버튼과 바 상세로 돌아가기 버튼의 기능이 겹쳐 하나만 남기고 만약 바 상세로 돌아가기 버튼을 없애면 그 자리에 뭐가 있으면 좋을지 고민해줘
+3. 처음 검색 페이지에서 "한 잔의 목적지를 더 가깝게" 문구가 있는 frame을 없애고 칸을 좌우로 나누어서 오른쪽 칸에는  내 위치 기반으로 지도에서 바를 표시해주는 새로운 기능을 위해 지도 모양 아이콘 같은 버튼을 추가하고 왼쪽 칸에는 내 주변 바 리스트를 1개씩 카드 형태로 보여주는 것이 좋을 것 같아.이미지 참고하여 움직이는 느낌으로.
+
+이것을 반영해서 최종본을 완성해줘
+````
+
+**[14] 10-12 23:31**
+
+````text
+최종 요청 사항
+
+1. 상단 뒤로 가기 역할: 이전 페이지로 돌아가는 것. 현재 검색 홈의 주변 바 지도를 클릭하고 지도에서 바를 클릭해서 들어갔을 때 바 상세 페이지에서 뒤로 가기 버튼을 누르면 검색 홈으로 가짐. 주변 바 지도 페이지로 가져야해(이전 페이지 이므로) 마찬가지로 모든 상황에서 상단 뒤로 가기 역할은 이전 페이지로 가야해
+2. 주변 바 지도 페이지에서 지도 위에 점으로만 바를 표시하지 않고 점 위에 바 이름을 표시해야해
+3. 지도에서 위치보기 에서 하단의 바 주소를 확인만 하는 게 아니라 누르면 주소를 클립보드 복사할 수 있도록 하는 것이 좋아보여. 바 주소 확인은 위에 바 이름 밑에 작게 써있어
+
+이렇게 최종적으로 완성해줘. api 제약이 있는 것이 맞으니 tbd로 남기는 것이 맞아
+````
+
+**[15] 10-13 10:41**
+
+````text
+figma의 I2에서 내가 몇 가지 수정했어
+
+1. &#x20;Editable Screen Masters 에서 정렬이 잘 못된 부분을 수정함. 이것을 기준으로 export 부분에도 적용하여 기존의 것을 바꿔줘
+2. 뒤로가기를 너무 강박적으로 보여주는 느낌. 한번만 보여줘도 충분하다고 생각해서 부분부분 필요 없는 부분은 삭제했어. 확인하고 section 크기나 설명 같은 것을 수정해줘. 그리고 back 기능에 대해서는 과하게 user story로서 역할이라기 보다는 당연한 ux 이므로 한번만 짚고 간단하게 언급만하는 느낌인게 맞는 것 같아
+3. Outcome A — unresolved search term 이 부분에서 deanston 21이라고 표기한 것은 canonical product error이라는 것을 표현하기 위해서 일부로 수정한 것이야
+4. 굳이 비슷한 사례를 반복한 것도 삭제했어
+
+figma를 모두 수정하고 다시 documentation 채팅에 넣을 수정 프롬프트를 다시 작성해줘.
+````
+
+### Android Skeleton
+
+#### Android Skeleton — Implementing search UI and search results using the existing API
+
+**[16] 10-13 11:45**
+
+````text
+# BottleMap I2 — 10/13 Android Search Implementation
+
+## 1. 작업 목표
+
+오늘(2026년 10월 13일)은 BottleMap Iteration 2의 Android Frontend 담당 Task인 **I2-P13과 I2-P14를 실제 구현하고 검증**하려고 합니다.
+
+I1에서 작성한 Android Skeleton과 검색 기능을 기반으로, I2 Figma 디자인을 반영하여 검색 UI를 개선하고 Backend의 실제 검색 API까지 연동하는 것이 목표입니다.
+
+이번에는 Backend의 검색 결과에 필요한 바 식별 정보, 가격, 잔 용량, 메뉴 갱신일 필드가 준비되어 있다고 확인했습니다.
+
+따라서 Mock 데이터만 사용하는 수준에서 끝내지 말고, **실제 API 응답을 기반으로 검색 결과를 표시하고 정상·빈 결과·오류·재시도까지 동작하도록 완성해주세요.**
+
+## 2. 공식 작업 범위
+
+### I2-P13 [I2-07A] — 3시간
+
+Polish Compose search input, loading indicator, and successful results UI against approved UX flows.
+
+완료 목표:
+
+- I2 Figma 디자인을 검색 입력창에 반영
+- 검색어 입력 및 검색 실행
+- Loading Indicator 표시
+- Backend 검색 API 호출
+- 정상 검색 결과 표시
+- UI 상태를 ViewModel에서 관리
+
+### I2-P14 [I2-07B] — 3시간
+
+Display price, pour size, freshness date, and bar details in result cards; implement empty and retry states.
+
+완료 목표:
+
+- 검색 결과 카드에 바 이름, 가격, 용량, 메뉴 갱신일 표시
+- Backend 응답을 UI Model에 올바르게 매핑
+- 검색 결과가 없는 경우 Empty State 제공
+- 네트워크/서버 오류 시 Error State 제공
+- Retry 버튼으로 재요청
+- 재시도할 때 이전 검색어 유지
+- 검색 결과 → 바 상세 화면 진입을 위한 기존 Navigation 유지
+
+오늘 작업 범위를 넘어서는 Google 로그인, 지도 SDK, 바 상세 전체 화면 구현은 진행하지 마세요. 이 작업들은 이후 일정에서 진행합니다.
+
+## 3. 반드시 먼저 확인할 자료
+
+실제 코드를 작성하기 전에 다음 자료를 확인해주세요.
+
+1. GitHub의 최신 Android 프로젝트 구조와 현재 브랜치
+2. I1에서 구현한 SearchScreen 및 관련 컴포넌트
+3. SearchViewModel, Repository, API Service, DTO 구조
+4. 10/12에 확정한 I2 Figma 검색 화면 디자인
+5. 최신 Backend Product Search API 계약
+6. Guest 사용자의 검색 API 접근 가능 여부
+
+Figma:
+
+[https://www.figma.com/design/IvR6zZcQB5dsp0TRtqmWHq/BottleMap-Wireframe?t=pkLVGIjtiIdsZZwO-0](https://www.figma.com/design/IvR6zZcQB5dsp0TRtqmWHq/BottleMap-Wireframe?t=pkLVGIjtiIdsZZwO-0)
+
+이 링크는 I1 Wireframe입니다. I2에서 수정한 Figma 파일이 별도로 있다면 해당 디자인을 우선 적용해주세요.
+
+기존 코드를 확인하기 전에는 새로운 아키텍처나 API 필드를 임의로 만들지 마세요.
+
+## 4. 구현 전 간단한 분석
+
+먼저 다음 내용을 짧게 정리해주세요.
+
+- 현재 검색 기능에서 이미 구현된 부분
+- I2 디자인과 다른 부분
+- 실제 검색 API의 Endpoint, Query Parameter, Response DTO
+- 응답 필드의 Nullable 여부
+- 기존 ViewModel/Repository를 재사용할 수 있는지
+- 변경해야 할 파일 목록
+- 예상 테스트 방법
+
+이 분석을 마친 후 구현을 시작해주세요.
+
+## 5. 구현 순서
+
+### Step 1 — 기존 검색 기능 및 실제 API 확인
+
+현재 Android 검색 흐름을 추적해주세요.
+
+SearchScreen → ViewModel → Repository → API Service → Backend
+
+특히 현재 코드가 실제 서버를 호출하는지, Mock 데이터나 임시 응답을 사용하고 있는지 확인해주세요.
+
+최신 API 계약을 기준으로 요청·응답을 검증하고, 실제 서버로 정상 검색이 가능한지 확인합니다.
+
+필요한 설정은 기존 프로젝트의 방식에 따라 처리해주세요.
+
+API Base URL, 네트워크 권한, 에뮬레이터와 실제 기기의 서버 접근 차이를 검토하되, 비밀값을 코드에 하드코딩하지 마세요.
+
+### Step 2 — Search UI 개선 (P13)
+
+10/12에 확정한 Figma 디자인을 기준으로 Compose 검색 화면을 개선해주세요.
+
+구현할 항목:
+
+- Search TextField
+- 검색 실행 및 키보드 검색 액션
+- 검색어 삭제
+- 검색 진행 상태
+- 정상 검색 결과로의 전환
+- 입력 상태 유지
+- 중복 요청 방지
+- 필요한 경우 키보드 및 포커스 처리
+
+기존 Compose 컴포넌트와 Theme를 우선 재사용해주세요.
+
+검색 UI를 개선하기 위해 프로젝트 전체 구조를 재작성하지 마세요.
+
+### Step 3 — 검색 결과 카드 (P14)
+
+실제 API에서 수신한 데이터를 검색 결과 카드에 표시해주세요.
+
+필수 정보:
+
+- 바 이름 및 식별 정보
+- 해당 주류 이름
+- 가격
+- 잔 용량
+- 마지막 메뉴 갱신일
+
+실제 DTO 필드명과 자료형은 Backend 계약을 그대로 사용해주세요.
+
+DTO를 Compose에서 직접 가공하는 방식보다는, 기존 구조가 허용한다면 UI Model 또는 Mapper에서 날짜·가격·용량 표시를 처리하는 방식을 권장합니다.
+
+가격이나 용량, 갱신일이 누락되었을 때도 앱이 Crash되지 않도록 처리해주세요.
+
+서버에서 제공하지 않은 정보를 임의로 만들어 표시하지 마세요.
+
+결과 목록은 기존의 LazyColumn 구조를 우선 활용해주세요.
+
+검색 결과 카드를 누르면 기존 Navigation 구조를 통해 바 상세 화면으로 진입할 수 있도록 연결하되, 10/15 예정인 바 상세 화면 자체의 전면 구현은 오늘 범위에 포함하지 마세요.
+
+### Step 4 — UI State 구현
+
+검색 화면에 다음 상태를 구현해주세요.
+
+1. Initial — 검색어 입력 전
+2. Loading — API 요청 처리 중
+3. Success — 검색 결과 수신
+4. Empty — 검색 결과 0건
+5. Error — 네트워크 또는 서버 오류
+
+상태 관리는 기존 ViewModel 구조를 우선 활용합니다.
+
+중요한 요구사항:
+
+- API 호출 중 Loading 표시
+- 정상 응답 시 결과 목록 표시
+- 결과가 없을 때 사용자에게 명확히 안내
+- 네트워크 오류와 서버 오류에 적절한 메시지 표시
+- Retry 버튼 제공
+- Retry 시 기존 검색어 유지
+- 중복 요청이나 이전 요청의 늦은 응답이 화면을 잘못 덮어쓰지 않도록 검토
+
+Compose의 recomposition으로 불필요한 API 재요청이 발생하지 않도록 해주세요.
+
+### Step 5 — Backend 실제 연동
+
+Guest 사용자가 로그인하지 않은 상태에서도 검색 기능을 사용할 수 있어야 합니다.
+
+따라서 기존 인증 인터셉터나 세션 처리 때문에 검색 API가 차단되지 않는지 확인해주세요.
+
+실제 Backend를 사용하여 다음을 검증해주세요.
+
+- 정상 검색
+- 한글 주류명 검색
+- 영어 주류명 검색
+- 여러 바 검색 결과
+- 검색 결과 없음
+- 서버 오류
+- 네트워크 연결 실패
+- Retry 후 정상 검색 복구
+
+한글/영어 Alias 매칭 알고리즘 자체는 Backend/AI 담당 영역이므로 Android 쪽에서 새롭게 구현하지 마세요.
+
+백엔드 응답이 기대와 다르면 프론트에서 임의로 보정하기보다 계약과 실제 응답의 차이를 기록해주세요.
+
+### Step 6 — 테스트
+
+가능하면 ViewModel 및 UI State 전환을 검증하는 자동화 테스트를 작성해주세요.
+
+최소 검증 항목:
+
+- 입력한 검색어가 API 요청에 올바르게 전달되는지
+- Loading → Success
+- Loading → Empty
+- Loading → Error
+- Error → Retry → Success
+- Retry 시 검색어 유지
+- 결과 DTO의 UI 표시 매핑
+- Nullable 필드로 인한 Crash 방지
+- 검색 결과 다중 카드 렌더링
+
+Mock/Fake Repository는 테스트에 사용할 수 있지만, 실제 구현은 실제 API와 연결되어야 합니다.
+
+테스트 후 Debug APK 빌드도 확인해주세요.
+
+## 6. 범위 제한
+
+오늘은 다음 기능을 구현하지 않습니다.
+
+- Google Sign-in SDK (10/14)
+- 로그인 세션 전체 구현 (10/14)
+- Bar Detail 전체 Compose 화면 (10/15)
+- 지도 SDK 및 위치 이동 (10/15)
+- 업주 메뉴 등록 및 업로드 기능 (I3)
+- 새로운 검색 추천 알고리즘
+- 백엔드 스키마 수정
+- 불필요한 Android 아키텍처 전면 개편
+
+추가 기능보다 P13과 P14의 완성도가 우선입니다.
+
+## 7. 작업 진행 방식
+
+다음 순서로 작업해주세요.
+
+1. 최신 코드를 확인하고 구현 계획 제시
+2. 변경 파일과 의존성을 설명
+3. P13의 검색 입력 / Loading / Success 구현
+4. P14의 결과 카드 / Empty / Error / Retry 구현
+5. 실제 Backend API와 E2E 검증
+6. 자동화 테스트 및 Debug 빌드 확인
+7. 변경 사항 요약 및 최종 완료 판정
+
+가능하면 단계별로 작고 검증 가능한 변경을 적용해주세요.
+
+이미 잘 동작하는 기존 코드는 최대한 유지하고, 수정이 필요한 부분에 집중해주세요.
+
+## 8. Definition of Done
+
+다음 조건이 모두 충족되면 오늘 작업을 완료한 것으로 판단합니다.
+
+- P13 검색 입력 UI가 Figma 디자인에 맞게 구현됨
+- Loading 및 Success 상태가 동작함
+- 실제 Backend Search API 연동 성공
+- Guest 검색 가능
+- P14 검색 결과 카드에 필수 정보 표시
+- Empty State 구현
+- Error State 구현
+- Retry 동작 및 검색어 유지
+- 실제 API 요청 및 결과 검증
+- 관련 테스트 통과
+- Android Debug 빌드 성공
+- 수정 파일, 테스트 결과, 미해결 문제 정리
+
+## 9. 최종 결과 보고
+
+구현을 완료하면 다음 내용을 보고해주세요.
+
+**Implementation Summary**
+
+- 변경한 파일
+- 구현한 기능
+- 기존 코드에서 재사용한 부분
+- 주요 설계 결정
+
+**API Integration**
+
+- 실제 연동한 Endpoint
+- 요청·응답 DTO 일치 여부
+- Guest 검색 동작 여부
+- 오류 처리 방식
+
+**Testing**
+
+- 실행한 테스트
+- 통과/실패 결과
+- Debug 빌드 결과
+- 실제 서버 연동 검증 결과
+
+**Remaining Issues**
+
+- 발견된 버그
+- API/Backend 의존성
+- 10/14 및 10/15 작업으로 넘겨야 하는 사항
+
+**Course Documentation**
+
+- 이번 작업에서 AI를 사용한 부분
+- AI가 작성한 코드와 직접 검증한 부분
+- Git Commit 또는 PR에 기록할 내용
+
+테스트하지 않은 기능을 완료했다고 보고하지 말아주세요.
+
+---
+
+## 지금 시작할 작업
+
+우선 현재 GitHub Android 프로젝트를 확인하고, SearchScreen → ViewModel → Repository → API Service 흐름과 최신 Backend API 계약을 비교해주세요.
+
+그 결과를 바탕으로 변경 파일 및 구현 순서를 정리한 다음, I2-P13/P14 구현을 시작하겠습니다.
+````
+
+**[17] 10-13 18:52**
+
+````text
+![image.png](https://chatgpt.com/backend-api/estuary/content?id=file_00000000185081ff948a3e1a525ad7c8&ts=497918&p=fs&cid=1&sig=4a73016afb5e8cbf8e2c954e94be4ab4ea9cd4f94f6c518dfd43255eb0f8bf9b&v=0)
+
+android test 중인데 ui는 수정하지 않았어? 뭘 확인해야 하는지 그 방법을 처음부터 차근차근 자세하게 설명해줘.
+````
+
+**[18] 10-13 19:06**
+
+````text
+너가 말한대로 하고 앱을 에뮬레이터에서 삭제하고 다시 해봐도 여전히 영어 화면이야
+````
+
+**[19] 10-13 19:19**
+
+````text
+![image.png](https://chatgpt.com/backend-api/estuary/content?id=file_00000000c21c81ff9c5f61a4248e5231&ts=497918&p=fs&cid=1&sig=0f0913280830895b504deb9a3c93e6a1901a29da9e6605471b86222abeb70bd8&v=0)
+
+정상적으로 실행했는데 몇 가지 문제가 있어
+
+1. 한글 검색 불가 - 아예 입력 자체가 안됨
+2. 글자 색 문제 - 찾는 위스키, 어디에서 마실까요? / 위스키 검색 글자 색이 하얀색이어야 하는데 배경색과 유사하여 안보임
+3. 검색 목록 스크롤 - 정상적으로 검색 완료했을 때 뜨는 리스트들이 스크롤 되지 않아서 다 보이지 않음. 만약 스크롤 기능을 이번에 추가하게 되면 스크롤바 요소는 없어도 됨(지저분해보여)
+4. 화면 회전 시에 화면이 뒤틀리거나 꺼져버리는 문제 - 어짜피 이 앱은 세로로 사용하는 것을 가정했으니 아예 회전을 막고 세로 화면을 고정으로 해버리는 것이 좋아보여
+````
+
+**[21] 10-14 18:37**
+
+````text
+pr에 달린 review를 보고 어떻게 문제를 해결할지 계획을 세워줘
+````
+
+**[22] 10-14 19:01**
+
+````text
+빌드해서 테스트 완료했고 정상이야. merge전에 main과 충돌 여부를 확인해주고 pr 을 작성해줘
+````
+
+#### Android Skeleton — Implementing the Bar Detail screen and Kakao Map integration
+
+**[23] 10-17 16:44**
+
+````text
+# BottleMap I2 — Task 1: Bar Detail Implementation (P24)
+
+## 1. 작업 배경 및 목표
+
+오늘은 2026년 10월 17일입니다.
+
+BottleMap Iteration 2에서 10/14 이후 Android Frontend 작업이 지연되어, 남은 작업을 의존성 순서에 따라 집중적으로 진행하려고 합니다.
+
+**전체 I2 Scope는 축소하지 않습니다.** 기능적으로 중복되는 작업만 통합하고, 모든 요구사항을 구현·검증할 예정입니다.
+
+이번 요청은 전체 작업 중 첫 번째인 **I2-P24 [I2-13A] Bar Detail 구현**에 집중합니다.
+
+공식 Task:
+
+"Implement Compose bar-detail menu, last-update date, and back-stack navigation."
+
+### 최종 목표
+
+기존 검색 기능에서 사용자가 검색 결과 카드를 선택하면 해당 바의 상세 화면이 열리고, 실제 Backend API를 통해 전체 메뉴 정보를 불러와 표시할 수 있어야 합니다.
+
+또한 바 상세에서 뒤로 가면 이전 검색 결과와 검색어가 유지되어야 합니다.
+
+이번 작업을 완료하면 다음 작업인 Kakao Map SDK 통합(P25 + A6)으로 넘어갈 것입니다.
+
+---
+
+## 2. 반드시 먼저 확인할 사항
+
+코드 작성 전에 현재 GitHub Repository의 최신 Android 구현 상태를 확인해주세요.
+
+특히 다음 사항을 점검해주세요.
+
+1. 현재 작업 브랜치 및 최신 Commit
+2. I1에서 구현한 Android Navigation 구조
+3. I2-P13/P14에서 구현한 검색 화면 및 검색 결과 카드
+4. SearchScreen, SearchViewModel, Repository 구조
+5. 기존 Bar Detail 관련 Screen 또는 Placeholder 존재 여부
+6. 최신 Backend Bar Detail / Bar Menu API 계약
+7. 기존 Retrofit, DTO, Mapper 및 네트워크 오류 처리
+8. I2에서 완성한 Figma Bar Detail 디자인
+
+I1 Figma 참고 링크:
+
+[https://www.figma.com/design/IvR6zZcQB5dsp0TRtqmWHq/BottleMap-Wireframe?t=pkLVGIjtiIdsZZwO-0](https://www.figma.com/design/IvR6zZcQB5dsp0TRtqmWHq/BottleMap-Wireframe?t=pkLVGIjtiIdsZZwO-0)
+
+I2 Figma가 별도로 존재한다면 최신 디자인을 우선 사용해주세요.
+
+기존 코드가 이미 구현한 부분은 재사용하고, 불필요하게 재작성하지 마세요.
+
+## 3. 요구사항 및 API 계약
+
+Backend API는 최신 팀 API 명세를 Source of Truth로 사용합니다.
+
+다음 정보를 확인해주세요.
+
+- Bar ID 및 검색 결과와의 연결 방식
+- Bar Detail API Endpoint
+- Bar Menu API Endpoint
+- 바 이름과 기본 정보
+- 메뉴 항목과 표준화된 주류명
+- 가격과 용량
+- 마지막 메뉴 갱신일
+- Nullable 필드 및 데이터 부재 처리
+- 네트워크 실패와 서버 오류 응답
+
+API 필드명, 데이터 타입, Endpoint를 추측해서 구현하지 마세요.
+
+실제 API 계약과 코드 구현이 다르면 먼저 차이를 명시해주세요.
+
+Backend의 내부 설계나 DB Schema 변경은 이번 작업에 포함하지 않습니다.
+
+## 4. 구현 순서
+
+### Step 1 — 기존 코드 분석
+
+Search Results → Bar Detail로 이어지는 기존 Navigation 경로를 확인해주세요.
+
+이미 Bar Detail 화면이나 Repository가 존재한다면 현재 구현 수준과 부족한 부분을 설명해주세요.
+
+확인 결과를 바탕으로 수정 파일 목록과 구현 계획을 짧게 정리해주세요.
+
+### Step 2 — Bar Detail UI Model 및 API 연결
+
+실제 Backend 응답을 Android UI에 연결해주세요.
+
+기존 프로젝트 구조에 맞추어 DTO → Domain/UI Model → Compose 화면으로 데이터를 전달합니다.
+
+다음 정보를 표현해야 합니다.
+
+- 바 이름
+- 바 상세 기본 정보
+- 전체 메뉴
+- 각 메뉴의 주류명
+- 가격
+- 잔 용량
+- 마지막 메뉴 갱신일
+
+누락된 필드는 기존 계약에 맞게 안전하게 처리하고, 존재하지 않는 데이터를 임의로 생성하지 마세요.
+
+### Step 3 — Compose Bar Detail Screen
+
+I2 Figma 디자인을 기준으로 실제 Compose 화면을 구현해주세요.
+
+특히 다음을 신경 써주세요.
+
+- 검색 화면과 일관된 디자인 시스템
+- 적절한 Typography 및 Spacing
+- 메뉴 정보의 명확한 계층
+- 가격·용량의 가독성
+- 마지막 갱신일 표시
+- 스크롤 가능한 전체 메뉴
+- 작은 Android 화면에서도 정상적인 레이아웃
+- 접근 가능한 터치 영역
+
+기존 Material 3 Theme 및 재사용 가능한 Compose Component를 우선 활용해주세요.
+
+### Step 4 — Navigation 연결
+
+검색 결과 카드를 누르면 해당 바의 상세 화면으로 이동하게 해주세요.
+
+- 실제 Bar ID 전달
+- 해당 바의 데이터 요청
+- 기존 NavHost / Navigation 구조 유지
+- 뒤로 가기 시 이전 검색 결과 복귀
+- 검색어 및 검색 목록 상태 유지
+- 불필요한 중복 API 호출 방지
+
+Bar Detail로 이동할 때 전체 메뉴 데이터를 Navigation Argument로 전달하기보다, 기존 설계에 따라 Bar ID를 활용하는 방식을 우선 검토해주세요.
+
+### Step 5 — UI State 및 오류 처리
+
+다음 상태를 고려해주세요.
+
+- Loading
+- Success
+- Empty Menu
+- Error
+- Retry
+- 필수 정보 누락
+
+네트워크 오류나 API 실패로 앱이 종료되어서는 안 됩니다.
+
+Retry는 해당 바의 데이터를 다시 불러오도록 처리해주세요.
+
+검색 결과 화면으로 돌아왔을 때 기존 검색어와 결과가 유지되는지도 확인해주세요.
+
+### Step 6 — 테스트
+
+최소한 다음 시나리오를 검증해주세요.
+
+1. 검색 결과 카드 클릭 → 올바른 Bar Detail 표시
+2. 실제 API로 전체 메뉴 조회 성공
+3. 주류명·가격·용량·갱신일 정상 표시
+4. 여러 메뉴 항목 정상 스크롤
+5. 메뉴 데이터가 없을 때 Empty State
+6. 네트워크 오류 → Retry → 정상 결과
+7. 누락된 필드로 인한 Crash 없음
+8. Back → 기존 검색 결과 복귀
+9. 검색어와 검색 결과 유지
+10. Android Debug Build 성공
+
+가능하면 ViewModel 테스트 및 UI 상태 테스트도 추가해주세요.
+
+테스트에 Fake Repository를 사용해도 되지만, 실제 기능은 실제 Backend와 연결되어야 합니다.
+
+## 5. 이번 작업에서 제외할 범위
+
+다음 작업은 이후 단계에서 진행하므로 이번에 미리 구현하지 마세요.
+
+- Kakao Map SDK 화면 구현 (다음 작업)
+- 주변 500m 바 탐색 및 캐러셀
+- Google/Supabase 로그인
+- 업주 메뉴 등록 및 업로드
+- CI Pipeline 전체 구성
+- 발표 자료 제작
+
+단, 다음 작업에서 사용할 바 좌표나 지도 진입 데이터가 이미 API에 존재한다면 구조를 확인하고 재사용할 수 있도록 준비해주세요.
+
+지도 버튼은 기존 디자인에 맞게 배치할 수 있지만, 실제 지도 구현 완료라고 보고하지 마세요.
+
+## 6. 구현 방식
+
+다음 원칙을 지켜주세요.
+
+- 기존 Android Skeleton 아키텍처 유지
+- 작은 단위의 변경과 검증
+- 최신 API 계약 준수
+- 불필요한 파일 생성 최소화
+- 테스트 가능한 ViewModel 및 UI 상태 관리
+- Compose UI와 네트워크 로직 분리
+- 검색 기능에 대한 회귀 오류 방지
+- 개발 과정에서 기존 I2-P13/P14 구현을 손상하지 않을 것
+
+## 7. Definition of Done
+
+다음 조건을 모두 충족해야 P24를 완료했다고 판단합니다.
+
+- 최신 코드와 API 계약 확인
+- Compose Bar Detail 화면 구현
+- 실제 Bar Detail/Menu API 연결
+- 전체 메뉴 정상 표시
+- 가격·용량·갱신일 표시
+- 누락 데이터 처리
+- Loading/Empty/Error/Retry 동작
+- 검색 결과 → 바 상세 Navigation
+- 뒤로 가기 및 검색 상태 유지
+- 관련 테스트 실행 및 통과
+- Android Debug 빌드 성공
+
+## 8. 완료 후 보고
+
+구현이 완료되면 다음 형식으로 결과를 보고해주세요.
+
+**Implementation**
+
+- 수정 또는 추가한 파일
+- 구현 내용
+- 주요 기술적 결정
+
+**API**
+
+- 실제 사용한 Endpoint
+- DTO 및 응답 매핑
+- API 연동 테스트 결과
+
+**Verification**
+
+- 테스트 시나리오와 결과
+- 빌드 결과
+- 실행 기기 또는 Emulator
+- 발견된 문제
+
+**Task Tracking**
+
+- I2-P24 완료 여부
+- 실제 Human/Agent 작업 시간
+- Commit ID
+- 다음 Task인 P25 + A6에 필요한 준비 사항
+
+코드 변경이나 테스트를 실제로 수행하지 않았다면 완료했다고 주장하지 말아주세요.
+
+---
+
+## 지금 시작할 작업
+
+먼저 최신 Android GitHub 코드를 확인해주세요.
+
+기존 검색 결과 화면, Navigation, Backend Bar Detail API를 분석하여 **재사용할 코드와 변경해야 할 파일을 확인한 후 P24 구현을 시작**해주세요.
+
+분석만 하고 중단하지 말고, 확인 가능한 범위에서 실제 구현과 테스트까지 진행해주세요.
+
+이 작업을 했던 기억이 있는지 가물가물해서 이미 완료했다면 완료했다고 알려줘
+````
+
+**[24] 10-17 17:19**
+
+````text
+# BottleMap I2 — Task 2: Kakao Map SDK & Bar Location Integration
+
+## 1. 작업 목표
+
+BottleMap Iteration 2의 Android Frontend 작업을 이어서 진행합니다.
+
+이전 작업인 **I2-P24 Bar Detail 구현은 완료했습니다.**
+
+이번에는 다음 두 Task를 통합하여 구현해주세요.
+
+### I2-P25 [I2-13B] — 3시간
+
+"Connect bar-detail location to map navigation and handle unavailable coordinates."
+
+### I2-A6 — 3.5시간
+
+"Add embedded Kakao Map SDK screen with markers for bars using coordinates returned by the backend."
+
+두 Task를 하나의 구현 단위로 묶되, 각각의 완료 조건을 모두 충족해야 합니다.
+
+### 최종 목표
+
+사용자가 검색 결과에서 바 상세 화면으로 들어간 후 위치 버튼을 누르면 앱 내부의 Kakao Map 화면이 열리고, 실제 Backend에서 제공한 좌표를 사용해 선택한 바의 위치를 마커로 확인할 수 있어야 합니다.
+
+좌표가 없는 경우, 네트워크 오류, 지도 초기화 실패, 뒤로 가기까지 정상적으로 처리해주세요.
+
+**이번 작업에서는 외부 지도 앱으로 이동하는 기능만 구현하고 끝내지 마세요. 실제 Kakao Map SDK를 사용하는 앱 내부 지도 화면이 필수입니다.**
+
+---
+
+## 2. 구현 전 확인
+
+코드를 수정하기 전에 최신 Android Repository 상태부터 확인해주세요.
+
+확인 사항:
+
+1. P24에서 구현한 Bar Detail 화면
+2. Bar ID를 전달하는 Navigation 구조
+3. Backend Bar Detail DTO와 좌표 필드
+4. 기존 Location/Map 관련 코드
+5. 현재 Compose 및 Android 프로젝트 구조
+6. Kakao Map SDK 의존성 및 초기화 설정 유무
+7. Kakao Developers의 Android 앱 키 및 패키지 등록 상태
+8. 현재 사용 중인 minSdk, targetSdk, Gradle 및 Kotlin 버전
+
+기존 지도 구현이 있다면 재사용하고, 이미 구현된 기능은 다시 작성하지 마세요.
+
+Kakao Map SDK의 최신 공식 문서를 확인하여 실제 프로젝트 환경과 호환되는 설정을 선택해주세요.
+
+## 3. Backend 좌표 계약
+
+지도에 사용할 바 좌표는 반드시 기존 Backend API에서 제공된 데이터를 사용해야 합니다.
+
+다음을 확인해주세요.
+
+- Bar ID
+- 위도
+- 경도
+- 바 이름
+- 주소
+- 좌표가 없는 경우의 실제 응답 형태
+
+DTO 필드명을 임의로 추측하지 마세요.
+
+위도와 경도의 순서가 바뀌지 않도록 주의하고, 실제 유효한 좌표인지 검증해주세요.
+
+서울 관악구의 임의 좌표를 하드코딩하여 실제 바 위치처럼 보여주면 안 됩니다.
+
+좌표가 없으면 지도를 임의 위치로 표시하는 대신 적절한 안내를 제공해주세요.
+
+## 4. 구현 순서
+
+### Step 1 — Kakao Map SDK 설정
+
+공식 Kakao Map SDK를 Android 프로젝트에 통합해주세요.
+
+- Gradle 의존성 설정
+- Android Manifest 설정
+- 필요한 권한 확인
+- Android 앱 키 설정
+- 패키지명 및 키 등록 확인
+- SDK 초기화 및 기본 지도 표시
+
+API 키나 기타 민감한 설정은 저장소에 노출되지 않도록 기존 프로젝트의 설정 관리 방식을 따르세요.
+
+설정이 완료되면 먼저 빈 지도가 실제 기기 또는 Emulator에서 정상적으로 표시되는지 검증해주세요.
+
+### Step 2 — Compose Map Screen
+
+기존 Compose 및 Navigation 구조와 호환되는 지도 화면을 구현해주세요.
+
+필수 요소:
+
+- Kakao Map
+- 선택된 바 이름 또는 위치 정보
+- 지도 화면 상단 Back 버튼
+- 지도 Loading 상태
+- 지도 초기화 실패 안내
+- 정상적인 지도 렌더링
+
+Compose에서 SDK View를 사용해야 하는 경우 기존 구조와 호환되는 방식으로 통합해주세요.
+
+Composable 재구성이나 화면 복귀 때문에 지도가 불필요하게 반복 생성되지 않도록 Lifecycle을 고려해주세요.
+
+### Step 3 — 실제 바 좌표와 Marker
+
+Backend의 실제 좌표를 Map Screen에 전달해주세요.
+
+구현 항목:
+
+- 선택한 바의 좌표 수신
+- 올바른 위치로 지도 중심 이동
+- 해당 위치에 Marker 표시
+- 바 이름 표시
+- 다른 바로 진입했을 때 해당 바 좌표 반영
+- 잘못된 좌표 처리
+
+지도에 표시하는 마커가 실제 선택한 바와 일치하는지 확인해주세요.
+
+지도 SDK에 별도의 Marker 객체 관리나 Lifecycle 정리가 필요하다면 그 부분도 구현해주세요.
+
+### Step 4 — Bar Detail과 Navigation 연결
+
+P24에서 구현한 Bar Detail의 위치 버튼을 실제 Map Screen과 연결해주세요.
+
+기대 흐름:
+
+Search Results → Bar Detail → Kakao Map → Back → Bar Detail → Back → Search Results
+
+다음 조건을 만족해야 합니다.
+
+- 기존 NavHost 구조 유지
+- 선택한 Bar ID 일관성 유지
+- 바 상세 화면의 데이터와 지도 좌표 일치
+- 시스템 Back과 상단 Back 모두 정상 동작
+- 지도에서 돌아왔을 때 바 상세 정보 유지
+- 검색 결과로 복귀하면 검색어와 결과 유지
+
+불필요한 API 재요청이나 화면 재생성이 발생하지 않도록 확인해주세요.
+
+### Step 5 — 좌표 누락 및 오류 처리
+
+다음 상황을 처리해주세요.
+
+1. 정상적인 위도/경도 제공
+2. 좌표가 Null인 경우
+3. 좌표 범위가 잘못된 경우
+4. Backend 응답 실패
+5. 네트워크 연결 실패
+6. Kakao Map SDK 초기화 실패
+7. 지도 렌더링 실패
+8. 화면 이동 중 또는 뒤로 가기 시 Lifecycle 변경
+
+좌표가 없는 경우 임의 위치에 마커를 표시하지 마세요.
+
+오류 상태에서는 사용자에게 간단하고 이해하기 쉬운 메시지를 제공해주세요.
+
+복구 가능한 오류에는 Retry를 제공해주세요.
+
+### Step 6 — 테스트
+
+최소한 다음 시나리오를 검증해주세요.
+
+- Bar Detail 위치 버튼 클릭 → Map Screen
+- 실제 Backend 좌표 기반 지도 중심 설정
+- 선택한 바에 정확한 Marker 표시
+- 다른 바 선택 시 올바른 위치 표시
+- 위도/경도 순서 검증
+- 좌표가 없을 때 적절한 안내
+- 잘못된 좌표로 앱이 Crash되지 않음
+- 네트워크 오류 처리
+- 지도 초기화 오류 처리
+- 지도 → Bar Detail Back
+- Bar Detail → Search Results Back
+- 검색어 및 결과 상태 유지
+- Android Debug 빌드 성공
+- 실기기 또는 Emulator에서 실제 지도 렌더링 확인
+
+테스트에 Mock 좌표를 사용할 수는 있지만, 최종 실제 연동 검증에서는 Backend가 제공한 좌표를 사용해주세요.
+
+## 5. 다음 작업을 고려한 설계
+
+이후 다음 작업을 수행할 예정입니다.
+
+- A7: 사용자 위치 기반 반경 500m 주변 바 탐색 및 캐러셀
+- A8: 주변 바 캐러셀과 지도 마커 연동
+
+따라서 지도 화면과 Marker 관리 구조는 향후 여러 바의 마커를 지원할 수 있도록 적절히 설계해주세요.
+
+다만 이번 Task에서는 다음 기능을 미리 구현하지 않아도 됩니다.
+
+- 사용자 위치 권한 요청
+- 500m 주변 바 조회
+- Nearby Bars 캐러셀
+- 캐러셀 선택 시 마커 포커스 변경
+
+확장 가능성을 고려하되 지금 불필요한 추상화나 과도한 구조 설계는 피해주세요.
+
+## 6. 구현 원칙
+
+- 기존 P24 코드 재사용
+- 현재 Android 아키텍처 유지
+- 실제 Backend API 사용
+- 공식 Kakao Map SDK 사용
+- Jetpack Compose와 Lifecycle 호환성 검증
+- 코드 변경 범위 최소화
+- 작은 단계별 구현 및 검증
+- 위치 데이터 누락과 지도 실패에 안전하게 대응
+- 기존 검색 및 Bar Detail 동작을 손상하지 말 것
+
+Backend/AI 구현은 수정하지 마세요.
+
+## 7. Definition of Done
+
+### P25 완료 조건
+
+- Bar Detail에서 지도 진입 가능
+- 선택한 바의 위치 정보 전달
+- 좌표 없는 경우 처리
+- 뒤로 가기 및 기존 상태 유지
+- 관련 테스트 통과
+
+### A6 완료 조건
+
+- Kakao Map SDK 실제 통합
+- Compose 내 지도 렌더링
+- 실제 Backend 좌표 기반 마커
+- 올바른 바 위치 확인
+- SDK 실패 및 Lifecycle 처리
+- 실기기/Emulator 검증
+- Debug 빌드 성공
+
+두 Task 모두 검증되어야 이번 작업을 완료한 것으로 판단합니다.
+
+## 8. 작업 완료 후 보고
+
+완료하면 다음 내용을 알려주세요.
+
+**Implementation Summary**
+
+- 변경한 파일
+- SDK 의존성과 설정
+- 새로 추가한 Composable
+- Navigation 변경 사항
+- 좌표 및 Marker 처리 구조
+
+**API Integration**
+
+- 사용한 실제 Backend DTO 필드
+- 좌표 검증 방식
+- 실제 바 위치 확인 결과
+
+**Testing**
+
+- 실행한 테스트
+- 성공/실패
+- Debug 빌드 결과
+- 실제 지도 렌더링 확인 여부
+
+**Remaining Issues**
+
+- SDK 제한 및 알려진 문제
+- 누락된 Backend 데이터
+- 추후 A7/A8에 필요한 작업
+
+**Task Tracking**
+
+- P25 완료 여부
+- A6 완료 여부
+- Commit ID
+- Human/Agent 작업 시간
+
+실제로 검증되지 않은 부분은 완료라고 보고하지 마세요.
+
+---
+
+## 지금 시작할 작업
+
+우선 현재 Android 코드를 분석하고, P24 Bar Detail과 기존 Navigation을 확인해주세요.
+
+그다음 Kakao Map SDK 통합 → Compose Map Screen → Backend 좌표 Marker → Navigation → 오류 처리 → 테스트 순서로 구현해주세요.
+
+계획만 작성하고 멈추지 말고, 확인 가능한 범위에서 실제 코드 변경과 테스트까지 수행해주세요.
+````
+
+#### Android Skeleton — Validating and fixing nearby-bar and map behavior
+
+**[25] 10-17 17:37**
+
+````text
+지금 테스트 실행 전에 우선 그전에 작업한 p24 pr을 먼저 작성해줘. 이것을 우선 merge하는 것이 좋을 것 같아. 그리고 카카오 앱 키 설정하는 방법을 앱 키 발급부터 시작해서 더 자세하게 설명해줘.
+````
+
+**[26] 10-17 19:54**
+
+````text
+![image.png](https://chatgpt.com/backend-api/estuary/content?id=file_00000000f3e081ffbf9fe1a00b318007&ts=497918&p=fs&cid=1&sig=e8d6073af23b767ac65a88577120d072ef1da52eab93cbbfe94612ca7bdc8840&v=0)
+
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug "-PBOTTLEMAP_API_BASE_URL=https://bottlemap.o-r.kr/"
+
+> Task :app:compileDebugKotlin
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/navigation/BottleMapNavHost.kt:173:31 Unresolved reference 'navController'.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/navigation/BottleMapNavHost.kt:178:43 Argument type mismatch: actual type is 'Any', but 'ViewModelStoreOwner' was expected.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/ui/customer/BarLocationMapScreen.kt:301:43 Argument type mismatch: actual type is 'String', but 'LabelTextBuilder' was expected.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/ui/customer/BarLocationMapScreen.kt:302:62 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'LabelManager?'.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/ui/customer/BarLocationMapScreen.kt:302:68 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'LabelLayer?'.
+
+> Task :app:compileDebugKotlin FAILED
+
+[Incubating] Problems report is available at: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_REFERENCE
+       Kotlin compiler error
+         Unresolved reference 'navController'.
+         Location: C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/navigation/BottleMapNavHost.kt line 173
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 12s
+22 actionable tasks: 4 executed, 18 up-to-date
+
+이런 에러가 나왔어. 그리고 이번에는 실제 s23에서 실행하려고 하는데 캡쳐 화면과 같이 usb를 통해 연결은 했는데 어떻게 테스트 하는 것인지 자세하게 설명해줘
+````
+
+**[27] 10-17 20:12**
+
+````text
+![Screenshot_20261017_200901_BottleMap.jpg](https://chatgpt.com/backend-api/estuary/content?id=file_000000003e7c81ffa1f3a8f88539a731&ts=497918&p=fs&cid=1&sig=5d6af766641be5dae60afb92295d1fd97285dd3137aff9acb9c7b66842b5e2c1&v=0)
+
+실 기기에서 지도를 확인해봤는데 다음의 캡쳐화면 처럼 오류가 나왔어. log는 다음과 같아
+--------- beginning of main
+10-17 20:08:42.275  7735  7735 E BottleMapKakao: Kakao Map error: MapAuthException
+10-17 20:08:42.275  7735  7735 E BottleMapKakao: com.kakao.vectormap.MapAuthException: MapAuthException(401): Unauthorized
+10-17 20:08:42.275  7735  7735 E BottleMapKakao:        at com.kakao.vectormap.MapAuthHttpClient.run(MapAuthHttpClient.java:96)
+10-17 20:08:42.275  7735  7735 E BottleMapKakao:        at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1154)
+10-17 20:08:42.275  7735  7735 E BottleMapKakao:        at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:652)
+10-17 20:08:42.275  7735  7735 E BottleMapKakao:        at java.lang.Thread.run(Thread.java:1563)
+10-17 20:08:51.452  7735  7735 E BottleMapKakao: Kakao Map error: MapAuthException
+10-17 20:08:51.452  7735  7735 E BottleMapKakao: com.kakao.vectormap.MapAuthException: MapAuthException(401): Unauthorized
+10-17 20:08:51.452  7735  7735 E BottleMapKakao:        at com.kakao.vectormap.MapAuthHttpClient.run(MapAuthHttpClient.java:96)
+10-17 20:08:51.452  7735  7735 E BottleMapKakao:        at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1154)
+10-17 20:08:51.452  7735  7735 E BottleMapKakao:        at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:652)
+10-17 20:08:51.452  7735  7735 E BottleMapKakao:        at java.lang.Thread.run(Thread.java:1563)
+````
+
+**[28] 10-17 20:27**
+
+````text
+테스트를 정상적으로 실행했고 지도와 마커까지 확인했어. 한 가지 문제는 지도의 배율을 다르게 조정했을 때 마커의 위치가 고정적이어서 그런지 몰라도 실제 위치에서 왜곡되어서 표시되는 문제가 있어. 이를 수정해줘
+````
+
+**[29] 10-17 21:05**
+
+````text
+merge 완료했어 그럼 기존의 feature/i2-p25-a6-kakao-map 브랜치는 삭제할까?
+````
+
+#### Android Skeleton — Integrating Google/Supabase sign-in and guest access
+
+**[30] 10-17 21:15**
+
+````text
+# BottleMap I2 — Task 3: Google Sign-in + Supabase Auth Integration
+
+## 1. 작업 배경 및 목표
+
+BottleMap Iteration 2 Android Frontend 개발을 이어서 진행합니다.
+
+현재까지 완료한 작업:
+
+- I2-P13/P14: Compose 검색 UI 및 실제 Backend 검색 API 연동
+- I2-P24: Bar Detail 및 메뉴 조회, Navigation
+- I2-P25 + A6: Kakao Map SDK, Backend 좌표 기반 Marker, 바 상세와 지도 연결
+
+이번에는 아래 세 Task를 통합하여 구현합니다.
+
+### P19 [I2-10A] — 3시간
+
+Integrate Google sign-in SDK and success, cancel, and error callbacks in Android.
+
+### P20 [I2-10B] — 2시간
+
+Preserve guest search accessibility and login/session state across app restart and logout.
+
+### A5 — 3시간
+
+Implement Supabase-backed Google sign-in in Android, including session restoration and guest search access.
+
+**목표는 기능 축소 없이 세 Task를 하나의 일관된 Android 인증 구현으로 완성하는 것입니다.**
+
+기존 앱의 검색, 바 상세, 지도 기능은 모두 유지해야 합니다.
+
+---
+
+## 2. 핵심 제품 요구사항
+
+BottleMap은 Guest 사용자를 지원합니다.
+
+따라서 다음 사항은 필수입니다.
+
+1. 로그인하지 않아도 앱 사용 가능
+2. Guest도 주류 검색 가능
+3. Guest도 검색 결과 확인 가능
+4. Guest도 Bar Detail 접근 가능
+5. Guest도 Kakao Map 확인 가능
+6. Google 로그인은 선택 사항
+7. 로그인 취소/실패 시 Guest 사용 유지
+8. 로그인 성공 시 사용자 상태 반영
+9. 앱 재시작 시 유효한 세션 복원
+10. 로그아웃 시 Guest 상태로 전환
+
+**로그인 화면을 앱의 필수 통과 단계로 만들어서는 안 됩니다.**
+
+I2 UX Flow와 기존 Navigation 구조를 유지해주세요.
+
+---
+
+## 3. 구현 전 필수 확인
+
+코드를 수정하기 전에 최신 GitHub Android Repository와 팀의 최신 인증 계약을 확인해주세요.
+
+특히 다음 사항을 조사해주세요.
+
+### Android
+
+- 현재 MainActivity와 NavHost 구조
+- 기존 Login / Signup / My Page 관련 화면
+- 현재 로그인 상태 관리 방식
+- Credential Manager 또는 Google Sign-in 관련 의존성
+- Supabase 관련 라이브러리/설정
+- 검색 API 요청의 인증 헤더 처리
+- 앱 시작 시 초기 Navigation 처리
+
+### Backend / Supabase
+
+- 팀이 합의한 최종 인증 구조
+- Supabase Auth 사용 방식
+- Google OAuth 설정
+- Android에서 생성된 토큰을 Backend에 전달해야 하는지
+- Backend가 어떤 토큰을 검증하는지
+- 인증이 필요한 API와 Guest 접근 가능한 API
+- 세션 갱신 및 만료 처리
+- 로그아웃 시 필요한 처리
+
+기존 Backend가 Google ID Token을 직접 검증하는 구조와 Supabase JWT 기반 구조가 서로 충돌하지 않는지 확인해주세요.
+
+**두 방식을 임의로 동시에 적용하지 마세요.**
+
+현재 팀 계약에 맞는 하나의 일관된 인증 흐름으로 구현해야 합니다.
+
+Backend의 인증 설계를 임의로 변경하지 말고, 계약에 문제가 있으면 명확히 보고해주세요.
+
+---
+
+## 4. 구현 순서
+
+### Step 1 — 인증 구조 및 기존 코드 분석
+
+현재 앱에 이미 존재하는 인증 구현을 확인해주세요.
+
+- 기존 Login Screen
+- 기존 Google 로그인 코드
+- 현재 Session State
+- Supabase 초기화 코드
+- 인증 Repository 또는 Manager
+- API Client의 Authorization 처리
+- Guest Navigation
+
+기존 코드에서 재사용할 부분과 수정해야 할 부분을 구분합니다.
+
+변경 예정 파일 목록과 간단한 구현 계획을 제시한 뒤 작업을 진행해주세요.
+
+### Step 2 — Google Sign-in 연동
+
+현재 프로젝트와 공식 Android 인증 SDK 문서에 맞는 방식을 사용해주세요.
+
+구현해야 하는 결과:
+
+- Google 로그인 시작
+- 계정 선택 또는 인증 UI
+- 로그인 성공 Callback
+- 사용자가 취소한 경우
+- 네트워크/인증 오류
+- 중복 로그인 요청 방지
+- 로그인 진행 중 Loading 상태
+
+사용자 취소와 실제 인증 실패는 구분해서 처리해주세요.
+
+Google 인증 Client ID와 Android 패키지/SHA 설정이 필요한 경우 현재 프로젝트 및 Supabase 설정과 일치하는지 확인해주세요.
+
+비밀 키 또는 비밀값을 Repository에 하드코딩하지 마세요.
+
+### Step 3 — Supabase Auth 통합
+
+Google 로그인 결과를 팀에서 합의한 Supabase 인증 방식에 따라 처리해주세요.
+
+필수 구현:
+
+- Google 계정을 통한 Supabase 로그인
+- 인증 결과 확인
+- 사용자 Session State 업데이트
+- 필요한 토큰 저장·관리
+- 세션 만료 및 갱신 처리
+- 인증 실패 처리
+
+기존 프로젝트에서 사용하는 Supabase 라이브러리 및 아키텍처를 우선 활용해주세요.
+
+인증 상태는 화면별로 중복 관리하지 말고 기존 구조에 맞는 단일한 상태 원천으로 관리해주세요.
+
+### Step 4 — Guest / Signed-in UI State
+
+최소한 다음 상태를 명확하게 구분해주세요.
+
+- Initializing
+- Guest
+- SigningIn
+- SignedIn
+- SignInError
+
+다음 동작을 구현합니다.
+
+**Guest**
+
+- 검색 화면 접근
+- 검색 결과 접근
+- Bar Detail 접근
+- Kakao Map 접근
+- Google 로그인 선택 가능
+
+**Signed-in**
+
+- 모든 고객 검색 기능 접근
+- 로그인된 사용자 상태 표시
+- 마이페이지에서 계정 상태 확인
+- 로그아웃 가능
+
+**SignInError**
+
+- 오류 안내
+- 다시 로그인 가능
+- Guest 검색으로 돌아갈 수 있음
+
+인증 실패로 검색 화면 전체가 차단되거나 앱이 종료되지 않도록 해주세요.
+
+### Step 5 — 세션 복원 및 로그아웃
+
+앱을 완전히 종료한 후 다시 실행했을 때 다음 동작을 검증합니다.
+
+- 유효한 세션 존재 → 로그인 상태 복원
+- 세션 없음 → Guest 상태
+- 만료된 세션 → 안전한 갱신 또는 Guest 전환
+- 세션 확인 중 → 일관된 초기 Loading
+- 로그아웃 → 기존 인증 상태 제거 및 Guest 복귀
+
+Android Lifecycle, Activity 재생성, 백그라운드 복귀도 고려해주세요.
+
+세션이 없는 것을 오류로 취급하지 마세요. 정상적인 Guest 상태입니다.
+
+### Step 6 — Backend API와의 통합
+
+실제 검색 API가 Guest 사용자에게 정상 동작하는지 확인해주세요.
+
+다음 항목을 확인합니다.
+
+- Guest 검색에 불필요한 인증 요구가 없는지
+- Signed-in 상태에서 필요한 인증 헤더가 정확히 전달되는지
+- 인증된 사용자 전용 요청만 보호되는지
+- 만료 토큰으로 인해 앱 전체가 무한 재시도하지 않는지
+- 로그아웃 이후 이전 사용자 토큰이 요청에 남지 않는지
+
+API 요청/응답 및 인증 헤더는 최신 계약을 기준으로 처리합니다.
+
+토큰 종류와 서버가 요구하는 형식을 추측하지 마세요.
+
+---
+
+## 5. UI/UX 요구사항
+
+기존 I2 Figma와 Compose Theme를 최대한 재사용해주세요.
+
+필요한 화면:
+
+- Google Login UI
+- Login Loading
+- Login Error
+- Guest Account State
+- Signed-in Account State
+- Logout
+
+Google 로그인 버튼과 Guest 경로는 명확하게 구분되어야 합니다.
+
+로그인을 유도하기 위해 Guest 검색을 불필요하게 차단하거나 반복적인 로그인 팝업을 띄우지 마세요.
+
+새로운 UI 디자인 시스템을 만드는 작업은 필요하지 않습니다.
+
+현재 BottleMap의 디자인 일관성을 유지하는 데 집중해주세요.
+
+---
+
+## 6. 테스트 및 검증
+
+다음 테스트를 반드시 고려해주세요.
+
+### Google 로그인
+
+- 정상 로그인 성공
+- 사용자가 계정 선택/로그인 취소
+- 로그인 실패
+- 인터넷 연결 실패
+- 로그인 버튼 반복 클릭
+- 오류 이후 재시도
+
+### Supabase 세션
+
+- 로그인 후 Signed-in 상태 반영
+- 앱 재실행 후 세션 유지
+- 유효하지 않은 세션 처리
+- 세션 갱신 또는 만료 처리
+- 로그아웃 후 Guest 전환
+- 로그아웃 후 이전 토큰 제거
+
+### Guest 접근
+
+- 로그인 없이 검색 가능
+- 검색 결과 정상 표시
+- Bar Detail 진입
+- Kakao Map 진입
+- Google 로그인 취소 후 Guest 검색 유지
+- Google 로그인 실패 후 Guest 검색 유지
+
+### Android 안정성
+
+- Activity 재생성 시 상태 일관성
+- 백그라운드 복귀
+- 화면 이동 중 로그인 상태 변경
+- 관련 Unit Test 통과
+- Android Debug Build 성공
+
+Mock/Fake Auth Repository를 테스트에 사용할 수 있지만 최종 구현은 실제 Supabase 인증과 연결해야 합니다.
+
+실제 Google 계정 로그인은 가능한 경우 실기기에서 검증해주세요.
+
+---
+
+## 7. 이번 작업 범위 제한
+
+다음 작업은 지금 구현하지 않습니다.
+
+- Nearby Bars 500m 기능
+- Nearby Carousel / Map Marker 연동
+- Android CI Pipeline
+- 외부 사용자 테스트
+- 데모 전용 업주 메뉴 등록
+- 발표 자료 작성
+
+기존 검색, 바 상세, 지도 구현도 불필요하게 재작성하지 마세요.
+
+---
+
+## 8. Definition of Done
+
+세 Task는 다음 기준으로 개별 완료 판단합니다.
+
+### P19 완료 조건
+
+- Google 로그인 SDK 통합
+- 로그인 성공 처리
+- 사용자 취소 처리
+- 오류 및 재시도 처리
+- 실제 로그인 검증
+
+### P20 완료 조건
+
+- Guest 검색 유지
+- 앱 재실행 후 세션 처리
+- 로그아웃 후 Guest 전환
+- 로그인 상태에 따른 Navigation 안정성
+
+### A5 완료 조건
+
+- Supabase Auth 실제 통합
+- Google 계정 인증과 Supabase 세션 연결
+- 유효한 세션 복원
+- 인증 오류와 만료 처리
+- 실제 Backend와 인증 계약 일치
+- Guest 검색 회귀 테스트
+
+모든 조건을 만족해야 이번 통합 작업을 완료한 것으로 판단합니다.
+
+---
+
+## 9. 완료 후 보고 형식
+
+구현을 완료하면 다음 내용을 보고해주세요.
+
+**Implementation**
+
+- 수정한 파일
+- 인증 아키텍처
+- Google/Supabase 연결 방식
+- UI/Navigation 변경
+
+**API / Session**
+
+- 사용한 토큰 종류
+- Backend 인증 헤더 처리
+- 세션 저장 및 복원 방식
+- Guest API 접근 확인
+
+**Testing**
+
+- 실행한 Unit/UI Test
+- 실제 Google 로그인 테스트
+- 세션 복원 및 로그아웃 테스트
+- Debug Build 결과
+- 미검증 사항
+
+**Task Tracking**
+
+- P19 완료 여부
+- P20 완료 여부
+- A5 완료 여부
+- Git Commit ID
+- Human/Agent 작업 시간
+- 남은 문제 및 후속 작업 영향
+
+작업이 실제로 수행되었는지와 테스트가 통과했는지 구분해 보고해주세요.
+
+---
+
+## 지금 시작할 작업
+
+먼저 최신 Android 코드와 팀의 Google/Supabase 인증 계약을 확인해주세요.
+
+특히 Google ID Token 직접 검증과 Supabase Auth 구조가 충돌하거나 중복되지 않는지 분석하세요.
+
+그다음 기존 코드를 최대한 재사용하여 Google Sign-in → Supabase Session → Guest/Signed-in 상태 → 세션 복원/로그아웃 → 실제 API 검증 순서로 구현해주세요.
+
+계획만 작성하고 멈추지 말고, 확인 가능한 범위에서 실제 코드 변경과 테스트까지 수행해주세요.
+````
+
+**[31] 10-17 22:18**
+
+````text
+backend 담당자가 이미 supabase url, publishable key, google web client id를 제공해줬어. 여기서부터 어떻게 해야 하는지 자세하게 차근차근 설명해줘
+````
+
+**[32] 10-17 22:47**
+
+````text
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug "-PBOTTLEMAP_API_BASE_URL=https://bottlemap.o-r.kr/"                                                                                                                                       
+
+> Task :app:compileDebugKotlin
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:11:46 Unresolved reference 'IDToken'.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:82:21 Cannot infer type for type parameter 'C'. Specify it explicitly.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:82:21 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:82:21 Cannot infer type for type parameter 'Provider'. Specify it explicitly.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:82:32 Unresolved reference 'IDToken'.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:82:41 Cannot infer type for type parameter 'C'. Specify it explicitly.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:83:13 Unresolved reference 'provider'.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:84:13 Cannot infer type for type parameter 'C'. Specify it explicitly.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:84:18 Unresolved reference 'idToken'.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:85:13 Unresolved reference 'nonce'.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt:113:53 Unresolved reference 'accessToken' on receiver of type 'Unit'.
+
+> Task :app:compileDebugKotlin FAILED
+
+[Incubating] Problems report is available at: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_IMPORT
+       Kotlin compiler error
+         Unresolved reference 'IDToken'.
+         Location: C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/data/AuthRepository.kt line 11
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 53s
+````
+
+#### Android Skeleton — Android integration tests, device-specific defects, and final PR checks
+
+**[33] 10-18 00:09**
+
+````text
+# BottleMap I2 — Task 4: UI State & Lifecycle Stabilization
+
+## 1. 작업 배경 및 목표
+
+BottleMap Iteration 2 Android Frontend 개발을 이어서 진행합니다.
+
+현재까지 다음 작업을 완료했습니다.
+
+- P13/P14: Compose 검색 화면 및 Backend 검색 API 연동
+- P24: Bar Detail 및 실제 메뉴 조회
+- P25 + A6: Kakao Map SDK 및 실제 바 위치 표시
+- P19 + P20 + A5: Google/Supabase 인증 및 Guest Session
+
+이번에는 다음 두 Task를 통합합니다.
+
+**P31 [I2-16A]**
+
+Handle loading, empty, error, and retry states while preserving entered search and selected bar.
+
+**P32 [I2-16B]**
+
+Verify screen state after rotation, background return, and small-device layout changes.
+
+총 계획 시간은 5시간입니다.
+
+이번 작업의 목표는 기존 검색·바 상세·지도·인증 기능이 네트워크 오류, 화면 이동, 백그라운드 복귀, 앱 상태 변경 상황에서도 안정적으로 동작하게 만드는 것입니다.
+
+## 2. 중요한 프로젝트 결정: Portrait-only
+
+BottleMap은 사용자 결정에 따라 화면 방향을 세로(Portrait)로 고정했습니다.
+
+기존 Android 구현 과정에서 화면 회전이 필요하지 않다고 판단하여, 앱 기본 방향을 세로로 고정한 상태입니다.
+
+따라서 다음 원칙을 적용해주세요.
+
+- 화면 회전 지원 기능을 새로 구현하지 않습니다.
+- 회전 시 가로 화면 레이아웃을 별도로 작성하지 않습니다.
+- 화면 방향은 Portrait-only를 유지합니다.
+- 기존의 Portrait 고정 설정을 먼저 확인하고 불필요하게 수정하지 않습니다.
+- AndroidManifest나 Orientation 관련 설정을 중복 추가하지 않습니다.
+- 코드에 남아 있는 회전 전용 처리 중 불필요한 부분이 있다면 영향도를 검토한 후 정리합니다.
+- 회전과 무관한 Lifecycle 안정성 처리는 반드시 유지합니다.
+
+**화면 회전 미지원과 Activity 재생성 미지원은 다른 문제입니다.**
+
+앱이 세로로 고정되어 있더라도 Android 시스템에 의해 Activity가 재생성되거나 프로세스가 종료된 뒤 복원될 수 있으므로, 필요한 UI 상태 복원은 구현해야 합니다.
+
+P32의 원래 요구사항에 회전 검증이 포함되어 있다는 사실을 기록하고, Portrait-only 정책으로 테스트 범위를 변경한 이유를 Course Documentation에 남겨주세요.
+
+## 3. 구현 전 코드 분석
+
+기존 구현을 먼저 분석해주세요.
+
+확인 대상:
+
+1. MainActivity 및 AndroidManifest
+2. Portrait 고정 설정
+3. SearchScreen / SearchViewModel
+4. SearchResultCard 및 검색 결과 상태
+5. BarDetailScreen / BarDetailViewModel
+6. MapScreen 및 지도 SDK Lifecycle
+7. Auth/Session 상태 관리
+8. Navigation / Back Stack
+9. remember, rememberSaveable, SavedStateHandle 사용 현황
+10. 기존 Unit/UI Tests
+
+먼저 화면별 상태 관리가 어떻게 구성되어 있는지 정리해주세요.
+
+이미 구현된 Loading, Empty, Error, Retry를 다시 작성하지 말고 누락되거나 잘못된 부분만 보완해주세요.
+
+전체 아키텍처를 재작성하지 마세요.
+
+## 4. Step 1 — Search State 안정화
+
+다음 상태를 점검하고 필요한 부분을 구현해주세요.
+
+- Initial
+- Loading
+- Success
+- Empty
+- Error
+- Retry
+
+필수 동작:
+
+1. 검색어 입력 후 API 호출
+2. Loading 표시
+3. 검색 성공 시 결과 표시
+4. 검색 결과 0건 시 Empty 표시
+5. 네트워크/서버 오류 시 Error 표시
+6. Retry 시 기존 검색어로 재요청
+7. 중복 요청 방지
+8. 이전 요청의 늦은 응답으로 최신 결과가 덮어써지지 않도록 처리
+9. Bar Detail에서 Back 시 검색어와 결과 유지
+
+검색어와 검색 결과를 서로 독립적으로 관리하여 오류나 화면 전환으로 검색어가 초기화되지 않도록 해주세요.
+
+기존 ViewModel과 Repository 구조를 우선 활용해주세요.
+
+## 5. Step 2 — Bar Detail State 안정화
+
+다음 상태를 확인해주세요.
+
+- Loading
+- Success
+- Empty Menu
+- Error
+- Retry
+- 좌표 또는 일부 메뉴 필드 누락
+
+필수 동작:
+
+1. 선택한 Bar ID 유지
+2. API 요청 중 Loading
+3. 정상 응답 시 메뉴 표시
+4. 메뉴가 없을 때 Empty 안내
+5. 네트워크 오류 시 Retry
+6. Retry 시 동일한 Bar ID 사용
+7. Map Screen 진입 후 돌아와도 기존 바 상세 정보 유지
+8. 검색 결과 화면으로 복귀 시 기존 검색 상태 유지
+
+Null 또는 잘못된 API 데이터가 앱 Crash로 이어지지 않도록 검증해주세요.
+
+## 6. Step 3 — Map 및 Auth 상태 안정화
+
+기존 Kakao Map과 Supabase 인증 코드도 회귀 검토해주세요.
+
+### Map
+
+- 지도로 진입 후 Back
+- 지도 SDK 초기화 중 화면 종료
+- 백그라운드 복귀 시 지도 표시
+- 좌표 없는 바 처리
+- SDK 오류 발생 시 복구
+- 화면 복귀 후 중복 Marker 또는 중복 Map Instance 방지
+
+### Auth
+
+- Guest 상태 유지
+- Signed-in 상태 유지
+- 로그인 실패 후 Guest 검색 가능
+- 백그라운드 복귀 시 유효한 세션 유지
+- 세션 만료 시 안전한 상태 전환
+- 로그아웃 후 보호된 요청에 이전 토큰이 남지 않도록 처리
+
+이번 작업에서는 인증 기능을 새로 설계하지 말고 기존 구현의 안정성을 검증하는 데 집중해주세요.
+
+## 7. Step 4 — Lifecycle 및 UI State 복원
+
+다음 상황을 확인해주세요.
+
+### A. 백그라운드 복귀
+
+검색 중 앱을 백그라운드로 보냈다가 돌아오는 경우 검색 상태가 불필요하게 초기화되지 않아야 합니다.
+
+바 상세 및 지도에서도 정상적으로 화면을 복원해야 합니다.
+
+### B. Activity 재생성
+
+Portrait-only와 무관하게 Android가 Activity를 재생성할 수 있다는 점을 고려합니다.
+
+필요한 상태는 기존 SavedStateHandle, ViewModel 또는 rememberSaveable 등의 방식으로 복원해주세요.
+
+검색어, 선택한 바 ID, Navigation에 필요한 최소 상태를 우선 복원합니다.
+
+대용량 응답 데이터를 SavedStateHandle에 무조건 저장하지 말고, 필요하면 Repository 캐시 또는 API 재요청을 사용해주세요.
+
+### C. 프로세스 재시작
+
+시스템에 의해 프로세스가 종료된 뒤 복원되는 경우 앱이 Crash되지 않아야 합니다.
+
+완전한 강제 종료 후 모든 화면 데이터를 그대로 복원하는 것을 새 요구사항으로 추가하지는 마세요.
+
+기존 앱 요구사항에 맞게 Guest/Signed-in 상태와 필수 Navigation을 일관되게 처리하면 됩니다.
+
+### D. 작은 화면
+
+Galaxy S22/S23 및 작은 세로 화면을 고려해주세요.
+
+- 텍스트 잘림
+- 버튼 가림
+- 메뉴 리스트 스크롤
+- IME/키보드에 의한 UI 가림
+- 시스템 바와 콘텐츠 충돌
+- 긴 주류명 및 긴 바 이름
+- 글꼴 크기 증가에 따른 레이아웃 문제
+
+가로 화면 레이아웃은 구현하지 않습니다.
+
+## 8. Step 5 — 테스트
+
+다음 시나리오를 검증해주세요.
+
+### Search
+
+- Loading → Success
+- Loading → Empty
+- Loading → Error
+- Error → Retry → Success
+- Retry 시 검색어 유지
+- 중복 검색 요청 처리
+- 오래된 응답이 최신 결과를 덮어쓰지 않음
+
+### Bar Detail / Map
+
+- 검색 결과 → Bar Detail
+- Bar Detail → Map
+- Map → Bar Detail
+- Bar Detail → Search Results
+- 전체 이동 후 검색어와 결과 유지
+- Bar Detail Error → Retry
+- 지도 진입·복귀 시 안정성
+- 좌표 없음 처리
+
+### Auth
+
+- Guest 검색 가능
+- 로그인 상태에서 검색 가능
+- 로그아웃 후 Guest 전환
+- 백그라운드 복귀 시 인증 상태 유지
+
+### Lifecycle / Layout
+
+- Portrait 고정 확인
+- 백그라운드 복귀
+- Activity 재생성
+- 시스템 프로세스 재생성 상황의 최소 상태 복원
+- 작은 세로 화면에서 레이아웃 확인
+- 긴 텍스트 및 키보드 표시
+- Android Debug Build 성공
+
+화면 회전을 통한 가로 화면 지원 테스트는 수행하지 않습니다.
+
+가능하면 Unit Test와 Compose UI Test를 자동화해주세요.
+
+테스트를 실제 수행한 결과와 수행하지 못한 항목을 구분해 보고해주세요.
+
+## 9. 변경 범위 및 구현 원칙
+
+- 기존 코드를 우선 재사용합니다.
+- 이미 동작하는 상태 관리를 중복 구현하지 않습니다.
+- 기존 Portrait 고정 정책을 유지합니다.
+- UI State는 ViewModel 중심으로 일관되게 관리합니다.
+- 기존 API 계약을 변경하지 않습니다.
+- Backend/AI 코드는 수정하지 않습니다.
+- 검색·바 상세·지도·인증 기능의 회귀 오류를 방지합니다.
+- 수정 파일과 이유를 명확히 기록합니다.
+
+## 10. Definition of Done
+
+### P31
+
+- 검색 Loading/Empty/Error/Retry 동작
+- 바 상세 오류 및 Retry 동작
+- 검색어와 선택한 바 유지
+- Back Navigation 상태 유지
+- 관련 테스트 통과
+
+### P32 — Portrait-only 조정 범위
+
+- 기존 세로 화면 고정 유지
+- 백그라운드 복귀 정상 동작
+- Activity 재생성 시 필요한 상태 유지
+- 작은 세로 화면 레이아웃 검증
+- 시스템 바/키보드 레이아웃 문제 점검
+- 회전 미지원 설계 결정 문서화
+
+두 Task의 검증을 완료한 후에만 작업을 완료했다고 보고해주세요.
+
+## 11. 최종 보고 형식
+
+**Implementation**
+
+- 수정한 파일
+- 수정 이유
+- 개선한 UI State
+- Lifecycle 및 Portrait 고정 관련 변경
+
+**Verification**
+
+- 자동화 테스트 결과
+- Emulator/실기기 테스트 결과
+- Debug Build 결과
+- 회귀 테스트 결과
+
+**Design Decision**
+
+- Portrait-only 정책
+- 회전 지원 제외 이유
+- P32 공식 요구사항과 달라진 검증 범위
+
+**Task Tracking**
+
+- P31 완료 여부
+- P32 완료 여부
+- Commit ID
+- Human/Agent 작업 시간
+- 남은 문제
+
+구현 완료와 실제 검증 완료를 구분해주세요.
+
+---
+
+## 지금 시작할 작업
+
+우선 최신 Android Repository를 확인하여 P31/P32에서 이미 충족한 요구사항과 부족한 부분을 식별해주세요.
+
+그다음 Search State → Bar Detail State → Map/Auth 회귀 검증 → Lifecycle 및 작은 화면 테스트 → Debug Build 순서로 진행해주세요.
+
+기존 Portrait-only 설정은 유지하고 회전 지원 기능은 추가하지 마세요.
+
+분석만 하고 멈추지 말고, 실제 코드 수정과 검증까지 수행해주세요.
+````
+
+**[34] 10-18 00:54**
+
+````text
+모두 테스트 완료되었고 모두 정상이야. UI도 화면에 모두 잘 들어와. 한가지 거슬리는 것은 지도에서 위치보기 -> 바 상세 일 때 매우 잠깐동안 "바 상세에서 위치 보기를 다시 실행해주세요" 안내가 나오는 화면이 나오는데, 이것을 default로 두지 말고 페이지 이동 간에 시간이 임계값보다 오래 걸리면 나오게 하는 것이 신경 쓰이지 않고 좋을 것 같아. 다른 페이지 이동 사이사이에 로딩하는 듯한 화면이 나오는데 이것도 마찬가지로 임계값보다 오래 걸리면 나오게 하는 것이 나을 것 같아.
+````
+
+**[35] 10-18 01:06**
+
+````text
+다른 것은 모두 정상작동하는데 지도 -> 바 상세에서 매우 잠깐 동안 실제 지도가 남아서 바 상세 페이지 위에 겹쳐서 가리는 문제가 있어.
+````
+
+**[36] 10-18 01:19**
+
+````text
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug "-PBOTTLEMAP_API_BASE_URL=https://bottlemap.o-r.kr/"                                                                                                                                       
+
+> Task :app:compileDebugKotlin
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/ui/customer/BarLocationMapScreen.kt:442:35 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'SurfaceView?'.
+e: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/ui/customer/BarLocationMapScreen.kt:447:35 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'SurfaceView?'.
+
+> Task :app:compileDebugKotlin FAILED
+
+[Incubating] Problems report is available at: file:///C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNSAFE_CALL
+       Kotlin compiler error
+         Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'SurfaceView?'.
+         Location: C:/Users/jerem/Documents/GitHub/BottleMap/swpp-2026-project-team-19/android/app/src/main/java/com/zerotoone/bottlemap/ui/customer/BarLocationMapScreen.kt line 442
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 4s
+32 actionable tasks: 1 executed, 31 up-to-date
+````
+
+**[37] 10-18 01:25**
+
+````text
+모두 테스트 확인해서 정상 작동 해. pr을 작성해줘
+````
+
+#### Android Skeleton — Stabilizing Android features and verifying end-to-end integration
+
+**[44] 10-18 21:24**
+
+````text
+# BottleMap I2 — Task 5: Nearby Bars (500m) & Kakao Map Carousel Integration
+
+## 1. 작업 배경
+
+BottleMap Iteration 2 Android Frontend 개발을 계속 진행합니다.
+
+현재까지 완료한 작업:
+
+- P13/P14 — 주류 검색 화면 및 Backend API 연동
+- P24 — Bar Detail 및 메뉴 조회
+- P25 + A6 — Kakao Map SDK 및 Backend 좌표 기반 지도
+- P19/P20/A5 — Google/Supabase 로그인 및 Guest Session
+- P31/P32 — UI State 및 Lifecycle 안정화
+- P37/P38 — Android GitHub Actions CI 및 자동화 검증
+
+이번에는 다음 두 작업을 통합하여 구현해주세요.
+
+### A7 — 3.5시간
+
+"Add the 'Nearby Bars' section: request user location and display available bars within 500 m as swipeable carousel cards."
+
+### A8 — 2.5시간
+
+"Connect the nearby-bar carousel to the map: tapping a card focuses its marker; handle denied location permission and no nearby bars."
+
+기능 범위를 줄이지 않고 두 Task의 모든 요구사항을 구현하고 검증해주세요.
+
+---
+
+## 2. 최종 목표
+
+사용자가 앱에서 Nearby Bars 기능을 실행하면:
+
+1. 필요한 위치 권한을 요청합니다.
+2. Android Location API로 현재 위치를 획득합니다.
+3. 실제 Backend 데이터와 좌표를 사용하여 반경 500m 이내의 바를 확인합니다.
+4. 주변 바를 가로로 스와이프할 수 있는 Carousel Card로 표시합니다.
+5. 카드를 선택하면 Kakao Map에서 해당 바의 마커로 포커스합니다.
+6. 필요하면 기존 Bar Detail 화면으로 이동할 수 있습니다.
+7. 위치 권한 거절, 위치 획득 실패, 좌표 누락, 주변 바 없음 상황을 처리합니다.
+
+Guest 사용자와 로그인 사용자 모두 Nearby Bars를 사용할 수 있어야 합니다.
+
+---
+
+## 3. Source of Truth 및 사전 분석
+
+구현 전에 최신 GitHub Android 코드와 팀 API 계약을 확인해주세요.
+
+특히 다음 사항을 확인합니다.
+
+### Android
+
+- MainScreen 및 Bottom Navigation
+- 기존 Kakao Map Screen
+- Marker 관리 구조
+- BarDetailScreen
+- 기존 Location API 코드
+- 사용자 위치 권한 처리
+- 기존 Compose Theme 및 Card Components
+- ViewModel 및 Repository 구조
+- AndroidManifest의 위치 권한
+
+### Backend
+
+- 바 목록 조회 API
+- 주변 바 전용 API 존재 여부
+- 바 ID
+- 바 이름
+- 위도·경도
+- 주소
+- 실제 데이터 제공 범위
+- Pagination 및 데이터 개수 제한
+
+반경 500m 필터링을 서버와 클라이언트 중 어디서 수행할지는 기존 API 계약과 실제 제공 데이터 범위를 기준으로 결정해주세요.
+
+Backend가 전체 바 목록을 제공하지 않는다면 일부 데이터만 받아놓고 전체 주변 바를 탐색한 것처럼 처리하지 마세요.
+
+Backend 스키마나 API를 임의로 변경하지 말고, 데이터 계약 문제가 있으면 명확히 보고해주세요.
+
+---
+
+## 4. 구현 순서
+
+### Step 1 — 기존 코드와 API 분석
+
+먼저 A7/A8과 관련된 기존 코드를 조사해주세요.
+
+확인 결과로 다음을 정리합니다.
+
+- 재사용할 컴포넌트
+- 새로 작성할 컴포넌트
+- 필요한 API 및 DTO
+- 위치 권한 정책
+- 주변 바를 표시할 화면 위치
+- 수정할 파일 목록
+- 테스트 전략
+
+최신 Figma 디자인과 충돌하지 않도록 해주세요.
+
+### Step 2 — 사용자 위치 권한 처리
+
+Android의 현재 위치 권한을 안전하게 처리합니다.
+
+요구사항:
+
+- 사용자가 Nearby Bars 기능을 사용하려 할 때 권한 요청
+- 정확한 위치와 대략적인 위치 권한 상태 구분
+- 권한 허용
+- 권한 거절
+- 재요청 불가능한 상태
+- 위치 서비스 비활성화
+- 위치 획득 실패
+- 위치 요청 중 Loading
+- 앱 복귀 시 권한 상태 재확인
+
+Guest 사용자는 로그인 없이 위치 권한만으로 기능을 사용할 수 있어야 합니다.
+
+위치 권한을 허용하지 않아도 기존 주류 검색, 바 상세, 지도 확인 기능은 정상 동작해야 합니다.
+
+백그라운드 위치 권한은 요구하지 않습니다.
+
+사용자 위치를 불필요하게 영구 저장하거나 로그에 출력하지 마세요.
+
+### Step 3 — 현재 위치 획득
+
+기존 프로젝트에서 사용하는 Location API가 있다면 재사용해주세요.
+
+그렇지 않다면 Android 프로젝트와 호환되는 위치 API를 선택해주세요.
+
+다음 상황을 고려합니다.
+
+- 정상 위치 획득
+- 위치 획득 지연
+- 위치 정보 없음
+- 이전 위치만 존재
+- 위치 서비스 비활성화
+- 네트워크 또는 위치 제공자 오류
+- 사용자가 권한을 철회한 경우
+
+위치 요청은 Android Lifecycle을 고려하여 관리해주세요.
+
+화면이 종료된 뒤 불필요하게 위치 업데이트가 지속되지 않도록 처리해주세요.
+
+이번 요구사항에는 실시간 위치 추적이나 백그라운드 추적이 필요하지 않습니다.
+
+### Step 4 — 500m 거리 계산 및 필터링
+
+실제 사용자의 위치와 실제 바 좌표로 거리를 계산합니다.
+
+거리 계산 방식은 Android의 기존 API나 Haversine Formula 등 적절한 방법을 사용해주세요.
+
+요구사항:
+
+- 위도/경도 순서 검증
+- 잘못된 좌표 제외
+- 현재 위치와 바 위치 간 거리 계산
+- 500m 이하의 바만 Nearby 결과에 포함
+- 경계값 500m 처리
+- 거리순 정렬
+- 동일 바 중복 표시 방지
+- 좌표 누락 처리
+
+Backend에서 이미 거리와 주변 바 목록을 제공한다면 기존 계약을 우선 사용하세요.
+
+클라이언트에서 직접 계산하는 경우 전체 조회 데이터의 완전성을 확인해주세요.
+
+하드코딩된 바 위치로 실제 검색 결과를 대체하지 마세요.
+
+### Step 5 — Nearby Bars Carousel UI
+
+I2 Compose 디자인 시스템을 재사용하여 가로 스와이프 가능한 카드 목록을 구현해주세요.
+
+필수 정보:
+
+- 바 이름
+- 현재 위치로부터 거리
+- 주소 또는 위치 정보
+- 선택 상태
+- 지도 및 상세 화면으로 이동하는 인터랙션
+
+실제로 제공되지 않는 정보는 임의로 생성하지 마세요.
+
+UI 요구사항:
+
+- Horizontal Carousel
+- 자연스러운 Swipe
+- 선택 카드 강조
+- 작은 Portrait 화면 대응
+- Empty State
+- Loading State
+- Error / Retry State
+
+BottleMap은 Portrait-only 앱입니다. 화면 회전을 위한 Landscape Layout은 구현하지 않습니다.
+
+### Step 6 — Kakao Map Marker 연동
+
+기존 A6에서 구현한 Kakao Map SDK를 재사용해주세요.
+
+Nearby Bars 결과를 지도 마커와 연결합니다.
+
+필수 동작:
+
+1. Nearby Bars의 마커 표시
+2. 선택된 바와 마커의 ID 일치
+3. 카드 클릭 시 해당 마커로 지도 중심 이동
+4. 선택한 마커의 시각적 강조
+5. 카드와 지도 선택 상태 동기화
+6. 바 상세 진입 후 정상 복귀
+7. 불필요한 Marker 중복 생성 방지
+
+선택 상태의 단일한 Source of Truth를 정의해주세요.
+
+Compose State와 Kakao SDK Marker State가 서로 불일치하지 않도록 구현해주세요.
+
+Kakao Map의 Lifecycle과 Compose 재구성을 고려해주세요.
+
+### Step 7 — 오류 및 예외 상태
+
+다음 상황을 처리합니다.
+
+- 위치 권한 거절
+- 대략적 위치만 허용
+- 위치 서비스 비활성화
+- 위치 획득 실패
+- 위치 요청 Timeout
+- 주변 500m 이내 바가 없음
+- Backend 네트워크 오류
+- 일부 바 좌표 누락
+- Kakao Map SDK 로딩 실패
+- 선택한 바가 지도 마커에 존재하지 않음
+
+사용자에게 상황에 맞는 안내와 가능한 복구 동작을 제공해주세요.
+
+권한 거절 상태에서 반복적으로 권한 요청 팝업을 띄우지 마세요.
+
+---
+
+## 5. UI State Management
+
+기존 ViewModel 구조를 재사용하고 다음 상태를 고려해주세요.
+
+- Initial
+- PermissionRequired
+- LoadingLocation
+- LoadingBars
+- Success
+- Empty
+- Error
+
+기존 아키텍처와 맞지 않으면 동일한 동작을 보장하는 형태로 조정할 수 있습니다.
+
+선택된 Bar ID는 별도로 관리하여 카드 선택과 지도 마커 포커스가 일관되게 유지되도록 합니다.
+
+Navigation 복귀 후 사용자의 위치나 바 목록을 불필요하게 다시 가져오지 않도록 검토해주세요.
+
+---
+
+## 6. 자동화 테스트
+
+Android CI가 구축되어 있으므로 새 구현에 대한 테스트를 동일 PR에 포함해주세요.
+
+반드시 첨부된 BottleMap Testing Documentation의 정책을 따르세요.
+
+### Unit Test
+
+실제 위치 서비스나 Kakao Map SDK를 호출하지 않고 Fake/Test Double을 사용합니다.
+
+검증 항목:
+
+- 500m 미만 바 포함
+- 정확히 500m인 경계 처리
+- 500m 초과 바 제외
+- 거리순 정렬
+- 좌표 누락 제외
+- 잘못된 좌표 처리
+- 중복 바 처리
+- Permission Denied State
+- Empty State
+- Error → Retry
+- 선택한 바 ID 유지
+- Carousel 선택과 Marker 포커스 이벤트 매핑
+
+테스트 케이스는 Testing Documentation Section 3.1 형식에 따라 기록해주세요.
+
+### Device/UI Test
+
+실제 디바이스 또는 Emulator에서:
+
+- 위치 권한 허용
+- 위치 권한 거절
+- Nearby Bars 표시
+- Carousel Swipe
+- 지도 마커 확인
+- 카드 선택 후 Marker Focus
+- Bar Detail 이동
+- Back Navigation
+- 작은 Portrait 화면
+
+기기에서 실제로 검증하지 못한 항목은 미검증으로 표시해주세요.
+
+---
+
+## 7. CI 검증
+
+이번 작업의 PR에서 다음 항목이 자동으로 통과해야 합니다.
+
+- Android Lint
+- JUnit Unit Test
+- Debug APK Build
+
+CI Workflow가 Android 변경 사항을 감지하는지 확인해주세요.
+
+테스트가 실패하면 원인을 수정하고 재실행해주세요.
+
+기존 CI 설정을 우회하거나 테스트를 Skip하지 마세요.
+
+---
+
+## 8. Definition of Done
+
+### A7
+
+- 현재 위치 권한 요청
+- 실제 사용자 위치 획득
+- 반경 500m 바 탐색
+- 거리 계산 및 정렬
+- Swipeable Nearby Bars Carousel
+- Guest 접근
+- 관련 테스트 통과
+
+### A8
+
+- Nearby Carousel과 Kakao Map 연결
+- 카드 선택 시 해당 Marker Focus
+- 지도와 선택 상태 동기화
+- Bar Detail Navigation
+- 위치 권한 거절 처리
+- 주변 바 없음 처리
+- 지도 오류 및 Back Navigation 처리
+- 관련 테스트 통과
+
+두 Task의 모든 완료 조건을 검증해야 합니다.
+
+---
+
+## 9. 구현 범위 제한
+
+이번에 새로 구현하지 않을 기능:
+
+- Google/Supabase 인증 재구현
+- 주류 검색 알고리즘 변경
+- Backend API/DB 변경
+- AI 추출 및 매칭 변경
+- 업주 메뉴 등록 기능
+- Android CI Workflow 전면 재작성
+- UI 디자인 시스템 전체 재설계
+
+기존 구현을 최대한 활용해주세요.
+
+---
+
+## 10. 최종 결과 보고
+
+완료 후 다음 내용을 알려주세요.
+
+**Implementation**
+
+- 변경 파일
+- ViewModel / Repository 구조
+- 위치 권한 처리
+- 거리 계산 방식
+- Carousel 및 Marker 연결 방식
+
+**Backend Integration**
+
+- 사용한 API
+- 데이터 수신 범위
+- 실제 바 좌표 확인
+- 좌표 누락/중복 처리 방식
+
+**Testing**
+
+- Unit Test 결과
+- 실제 위치 및 Kakao Map 검증
+- Android Lint 결과
+- Debug APK Build 결과
+- GitHub Actions PR Check 결과
+
+**Task Tracking**
+
+- A7 완료 여부
+- A8 완료 여부
+- Commit ID
+- Human/Agent 작업 시간
+- 남은 이슈
+
+**Course Documentation**
+
+- 주요 설계 결정
+- AI가 작성한 코드
+- 개발자가 검토할 부분
+- 실제 검증한 근거
+
+구현 여부와 검증 여부를 구분하여 보고해주세요.
+
+---
+
+## 지금 시작할 작업
+
+우선 최신 Android Repository를 확인하고 기존 Kakao Map 구현, Backend 바 목록 API, Compose Navigation 구조를 분석해주세요.
+
+그다음 위치 권한 → 현재 위치 → 500m 탐색 → Carousel → 지도 마커 포커스 → 테스트 → CI 검증 순서로 실제 구현을 진행해주세요.
+
+계획만 제시하고 멈추지 말고, 실제 코드 수정과 테스트까지 수행해주세요.
+````
+
+**[45] 10-18 23:04**
+
+````text
+[https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/43](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/43)
+
+backend쪽에서 pr을 올려줬어. 이것을 검토해서 우리 구현에서 막힌 부분을 해결할 수 있는지 판단하고 가능하면 구현 완료까지 진행해줘
+````
+
+### BottleMap ! Android CI & Testing
+
+#### BottleMap ! Android CI & Testing — Setting up GitHub Actions for Android lint, unit tests, and APK builds
+
+**[38] 10-18 01:43**
+
+````text
+이 채팅방의 이름을 "BottleMap | Android CI & Testing" 로 해줘
+
+[Attachment: 붙여넣은 텍스트(1).txt]
+
+[Attachment: 붙여넣은 텍스트(2).txt]
+````
+
+**[39] 10-18 01:44**
+
+````text
+이전 input에서 첨부한 두 텍스트를 읽어
+````
+
+**[40] 10-18 02:33**
+
+````text
+지금 repo owner가 우리가 아닌 교수이기 때문에 관리자 설정은 불가능해. 너가 우려하는 부분은 우리가 충분히 인지하고 checks가 통과하지 못하면 merge 하지 않기로 합의해서 괜찮을 거야. 더 추가하거나 세분화할 ci가 없는지 검토해서 pr을 최종적으로 작성하고 testing documentation 기존 문서에서 남호진 (android)에 해당하는 부분만 우리가 지금 한 것을 반영하여 기존 양식을 무조건 지켜서 작성해줘.
+````
+
+### Android 구현 검토
+
+#### Android 구현 검토 — Integrating the nearby-bars API and reviewing PR #41 on-device
+
+**[46] 10-18 23:43**
+
+````text
+기존 android 구현 채팅방의 길이 제한 때문에 이 채팅방에서 android 구현을 담당할거야. 기존 채팅방의 내역을 첨부해줄게.
+
+아래 작업을 이어서 하면돼
+
+[https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/43](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/43)
+backend쪽에서 pr을 올려줬어. 이것을 검토해서 우리 구현에서 막힌 부분을 해결할 수 있는지 판단하고 가능하면 구현 완료까지 진행해줘.
+
+[Attachment: ChatGPT-Android Skeleton-20261018-2334.md]
+````
+
+**[47] 10-19 00:52**
+
+````text
+임시로 만든 md 파일은 main에 필요없을 것 같아.
+````
+
+**[48] 10-19 01:15**
+
+````text
+# BottleMap I2 — A12 + A13: Customer / Developer Build Variant 분리
+
+## 1. 작업 목표
+
+BottleMap Iteration 2의 Android Frontend 작업을 진행합니다.
+
+이번 작업은 2026년 10월 19일 일정에 추가된 다음 두 Task를 통합 구현하는 것입니다.
+
+### A12 — Customer Release Build
+
+Configure customer-release Android build variant: exclude owner-only screens/features from regular distribution; retain customer search, bar detail, map, nearby bars, and login.
+
+### A13 — Developer Release Build & Customer Entry
+
+Configure developer-only Android build variant with owner features; remove customer/owner selection on first launch and open customer search by default in the regular build.
+
+**목표는 기존 Android 앱을 Customer 배포용과 Developer 배포용으로 명확하게 분리하면서 기존 구현을 최대한 재사용하는 것입니다.**
+
+이번 작업 완료 후에는 두 종류의 설치 가능한 Debug APK를 생성하고 각각의 기능 접근 범위를 검증해야 합니다.
+
+---
+
+## 2. 확정 요구사항
+
+### Customer Build — 일반 배포용
+
+일반 사용자에게 배포하는 Android 앱입니다.
+
+다음 요구사항을 반드시 충족해야 합니다.
+
+1. 앱 실행 시 Customer/Owner 선택 화면이 나타나지 않습니다.
+2. 앱 실행 후 Customer 검색 화면으로 직접 진입합니다.
+3. 로그인하지 않은 Guest 사용자도 검색 기능을 이용할 수 있습니다.
+4. 기존 Google/Supabase 로그인과 세션 복원이 정상 작동합니다.
+5. 주류 검색, 검색 결과, Bar Detail, Kakao Map, Nearby Bars 기능을 유지합니다.
+6. Owner 등록, 메뉴 사진 업로드, 메뉴 추출 검수, 메뉴 게시 등 Owner 전용 기능은 일반 사용자가 접근할 수 없어야 합니다.
+7. Owner 메뉴 또는 개발자 전용 기능으로 이동하는 Navigation 경로가 일반 배포 UI에 노출되지 않아야 합니다.
+8. 기존 고객용 UI State와 오류 처리 기능이 유지되어야 합니다.
+
+기본 검색 화면 진입과 기존 세션 복원은 충돌해서는 안 됩니다.
+
+즉, 앱을 시작하면 검색 화면이 기본으로 표시되지만, 로그인된 사용자의 세션은 백그라운드에서 정상적으로 복원되어야 합니다.
+
+### Developer Build — 개발자 및 시연용
+
+개발자용 빌드는 다음 기능을 모두 유지합니다.
+
+1. Customer 검색
+2. Google/Supabase 로그인
+3. Bar Detail
+4. Kakao Map
+5. Nearby Bars
+6. 기존 Owner 기능
+7. 메뉴 사진 선택 및 업로드
+8. 메뉴 추출 결과 검수
+9. 기존 API를 통한 메뉴 게시
+
+Developer Build에는 기존 Owner 기능이 누락되면 안 됩니다.
+
+Owner 기능 진입 방식은 기존 Navigation을 우선 재사용하되, 개발자 빌드에서만 접근할 수 있도록 구성해주세요.
+
+기존 첫 실행 역할 선택 화면을 Developer Build에 유지할 필요가 있는지는 현재 구현을 검토한 뒤 결정해주세요. Customer Build에서는 반드시 제거해야 합니다.
+
+---
+
+## 3. 구현 전 필수 분석
+
+먼저 최신 GitHub Android Repository와 현재 브랜치의 코드를 확인해주세요.
+
+다음 파일과 구조를 중점적으로 조사합니다.
+
+- Android Gradle 빌드 설정
+- `android/app/build.gradle.kts` 또는 실제 모듈 빌드 파일
+- `settings.gradle.kts`
+- `AndroidManifest.xml`
+- `MainActivity`
+- `NavHost` 및 Navigation Graph
+- 첫 실행 Customer/Owner 선택 화면
+- Owner 관련 Screen, ViewModel, Repository
+- Customer 관련 Screen 및 ViewModel
+- Supabase/Google 인증 구성
+- Kakao Map SDK 설정
+- Android GitHub Actions Workflow
+- 현재 applicationId와 앱 서명 설정
+
+특히 다음 사항을 확인해주세요.
+
+1. 기존 Product Flavor가 있는지
+2. 기존 BuildConfig Flag가 있는지
+3. Owner 기능이 Customer 코드와 어느 정도 결합되어 있는지
+4. 공통 인증과 API Client를 두 빌드에서 재사용할 수 있는지
+5. Google OAuth 및 Kakao 앱 등록이 applicationId에 의존하는지
+6. 현재 CI가 어떤 Debug Variant를 빌드하는지
+
+분석 결과를 바탕으로 변경 파일 목록과 구현 방식을 정리한 다음 실제 작업을 진행해주세요.
+
+---
+
+## 4. Step 1 — Build Variant 설계
+
+기존 Android 프로젝트 구조에 적합하다면 **Gradle Product Flavor**를 사용하는 방식을 우선 검토해주세요.
+
+권장 구분:
+
+- `customer`
+- `developer`
+
+Flavor Dimension은 기존 프로젝트에 맞게 설정해주세요.
+
+예상 빌드 예시:
+
+- `customerDebug`
+- `developerDebug`
+
+실제 Task 명칭은 Gradle 설정에 따라 확인해주세요.
+
+### 설계 원칙
+
+- Customer와 Developer는 가능한 한 동일한 고객용 코드를 재사용합니다.
+- Owner 기능은 Developer에서만 활성화합니다.
+- 기존 코드를 대규모로 복제하지 않습니다.
+- 공통 UI, Theme, Repository, API Client를 재사용합니다.
+- 빌드별 차이는 최소한의 설정과 진입점으로 구분합니다.
+- 장기적으로 유지보수 가능한 구조를 선택합니다.
+
+Customer Build에서 Owner 기능을 제외하는 수준을 명확히 구분해주세요.
+
+- UI Navigation 차단
+- Owner 기능 진입점 제거
+- Owner 전용 코드의 빌드 포함 여부
+- 인증 및 권한 정책
+
+단순히 화면에 보이지 않는 것과 실제 빌드에서 제외되는 것은 다릅니다.
+
+가능하면 Developer 전용 구현을 Flavor별 Source Set으로 분리하는 방식을 검토해주세요.
+
+다만 기존 구조상 대규모 리팩터링이 필요한 경우에는 변경 규모와 한계를 설명하고, A12의 요구사항을 충족할 수 있는 최소 변경 방식을 선택해주세요.
+
+**보안 주의:** Customer Build에서 Owner UI를 제외하는 것만으로 Backend Owner API의 접근 제어가 완성되는 것은 아닙니다. 서버 권한 검증은 기존 Backend 계약에 따라 유지해야 하며, 이번 작업에서 Backend 인증 체계를 수정하지 않습니다.
+
+---
+
+## 5. Step 2 — Customer Build 초기 화면 변경
+
+현재 앱의 첫 실행 과정에서 Customer/Owner 선택 화면이 나타나는 구조를 분석해주세요.
+
+Customer Build에서는 해당 화면을 거치지 않고 **Customer Search Screen이 앱의 시작 Destination**이 되도록 변경합니다.
+
+필수 요구사항:
+
+- 앱 실행 → 검색 화면
+- Guest 검색 가능
+- 기존 로그인 상태 복원
+- Google 로그인 접근 가능
+- Customer Bottom Navigation 정상 작동
+- 뒤로 가기 시 역할 선택 화면으로 돌아가지 않음
+- 앱 재실행 시 역할 선택 화면이 다시 나타나지 않음
+- 검색어 및 검색 화면의 기존 상태 관리 유지
+
+필요하다면 초기 Session Check를 수행할 수 있지만, Guest 사용자가 인증을 기다려야만 검색할 수 있는 구조로 변경하지 마세요.
+
+Splash가 기존에 구현되어 있다면 필요한 최소 수준만 유지합니다.
+
+---
+
+## 6. Step 3 — Owner 기능 분리
+
+Customer Build에서 다음 요소를 확인하고 제거하거나 비활성화해주세요.
+
+- Owner 진입 버튼
+- Owner 등록 화면
+- Owner 전용 Navigation
+- 사진 업로드 진입 화면
+- 메뉴 추출 검수 화면
+- 메뉴 게시 화면
+- 기타 개발자 전용 기능
+
+Developer Build에서는 기존 Owner 기능을 유지합니다.
+
+Owner 전용 코드가 일반 빌드에서 컴파일 대상에 남는 경우와 실제 제외되는 경우를 구분해서 보고해주세요.
+
+Customer Build에서 Owner Route로 직접 이동하거나 Deep Link로 진입할 가능성도 확인해주세요.
+
+Owner 기능을 제거하는 과정에서 Customer 검색, 바 상세, 지도 기능이 손상되지 않도록 해주세요.
+
+---
+
+## 7. Step 4 — Developer Build 유지
+
+Developer Build에서는 기존 Customer 기능과 Owner 기능을 모두 사용할 수 있어야 합니다.
+
+특히 다음 기존 흐름을 손상하지 마세요.
+
+- Owner 메뉴 사진 선택
+- 사진 업로드
+- 메뉴 추출 요청
+- 추출 결과 확인
+- 메뉴 항목 검수
+- 기존 API를 통한 게시
+
+이번 작업에서는 Owner의 사진 다중 선택이나 카메라 다중 촬영 기능을 새로 구현하지 않습니다.
+
+해당 기능은 다음 Task에서 진행합니다.
+
+- A14: 갤러리 다중 이미지 선택
+- A15: 카메라 다중 촬영
+
+따라서 이후 두 기능을 추가할 때 Developer Build에만 반영될 수 있도록 구조를 준비해주세요.
+
+---
+
+## 8. Step 5 — 인증 및 외부 SDK 설정
+
+Flavor 분리로 인해 다음 기능의 설정이 깨지지 않도록 확인해주세요.
+
+### Google / Supabase
+
+- 기존 OAuth 설정
+- Client ID
+- Redirect URI
+- applicationId
+- 세션 복원
+- Guest 접근
+
+### Kakao Map
+
+- Native App Key
+- Android 패키지 등록
+- SDK 초기화
+- 지도 렌더링
+
+Customer와 Developer의 applicationId를 다르게 구성해야 하는지 검토해주세요.
+
+다르게 구성한다면 각 앱의 Google/Supabase/Kakao 설정도 호환되는지 반드시 확인해야 합니다.
+
+기존 설정이 허용하는 범위에서 가장 안전하고 단순한 방식을 선택해주세요.
+
+두 빌드를 동일 기기에 동시에 설치할 필요가 있는지도 고려하되, 근거 없이 applicationId를 바꿔 인증 연동을 손상시키지 마세요.
+
+비밀값을 소스 코드에 하드코딩하지 마세요.
+
+---
+
+## 9. Step 6 — CI 및 빌드 검증
+
+현재 Android GitHub Actions CI가 구축되어 있습니다.
+
+기존 CI를 확인하여 Product Flavor 추가 후에도 자동화 테스트와 빌드가 정상 작동하도록 조정해주세요.
+
+검증 대상:
+
+- Android Lint
+- JUnit Local Unit Tests
+- Customer Debug Build
+- Developer Debug Build
+
+기존 `assembleDebug` 등이 Flavor 추가로 여러 Variant를 대상으로 실행되는지 실제 Gradle Task를 확인해주세요.
+
+필요하면 명시적인 Variant Task를 사용하도록 Workflow를 최소 수정해주세요.
+
+단, CI 전체 구조를 재설계하지 말고 기존 Workflow를 유지해주세요.
+
+CI에서 생성된 APK Artifact가 Customer와 Developer 중 어느 빌드인지 구분 가능해야 합니다.
+
+새 코드와 버그 수정에 대한 테스트는 동일 PR에 포함하고, Testing Documentation의 정책을 따르세요.
+
+---
+
+## 10. Step 7 — 테스트 시나리오
+
+### Customer Build
+
+- APK 설치 및 앱 실행 성공
+- Customer/Owner 선택 화면이 나타나지 않음
+- 검색 화면으로 바로 진입
+- Guest 검색 가능
+- 검색 결과 표시
+- Bar Detail 진입
+- Kakao Map 정상 동작
+- Nearby Bars 진입
+- Google 로그인 정상 동작
+- 앱 재실행 후 세션 복원
+- Owner 메뉴와 진입점 없음
+- Owner 전용 Route 접근 불가
+- Debug Build 성공
+
+### Developer Build
+
+- APK 설치 및 앱 실행 성공
+- Customer 기능 정상 동작
+- Owner 기능 진입 가능
+- 메뉴 사진 선택 가능
+- 기존 추출/검수 흐름 유지
+- 기존 게시 흐름 유지
+- Google/Supabase 설정 정상
+- Kakao Map 정상 작동
+- Debug Build 성공
+
+### 빌드 및 CI
+
+- 두 Flavor의 Gradle Task 정상 동작
+- 관련 Unit Test 통과
+- Android Lint 통과
+- Customer Debug APK 생성
+- Developer Debug APK 생성
+- GitHub Actions 필수 Check 통과
+- APK Artifact 이름으로 Variant 구분 가능
+
+실기기 검증이 어려운 경우에는 Emulator 결과와 미검증 항목을 명확하게 구분해주세요.
+
+---
+
+## 11. Definition of Done
+
+### A12 완료 조건
+
+- Customer Build Variant 구현
+- Owner 전용 기능 배포 범위 분리
+- 모든 기존 Customer 기능 유지
+- Guest 검색 및 Google 로그인 유지
+- Customer APK 빌드 성공
+- Owner 기능 접근 불가 검증
+
+### A13 완료 조건
+
+- Developer Build Variant 구현
+- 기존 Owner 기능 유지
+- Customer Build의 역할 선택 화면 제거
+- Customer Search를 시작 화면으로 설정
+- 두 Variant의 빌드 및 Navigation 검증
+- CI에서 두 Variant 검증 가능
+
+A12와 A13 모두 충족되어야 이번 작업을 완료한 것으로 판단합니다.
+
+---
+
+## 12. 변경 범위 제한
+
+이번 작업에서는 다음 기능을 새로 구현하지 않습니다.
+
+- 갤러리 다중 사진 선택
+- 카메라 다중 촬영
+- AI 추출 파이프라인 수정
+- Backend API 변경
+- Nearby Bars 기능 재설계
+- Google/Supabase 인증 재구현
+- Kakao Map SDK 전면 변경
+- UI 디자인 시스템 전체 개편
+
+BottleMap은 Portrait-only 앱입니다.
+
+기존 세로 고정 정책을 유지하고 Landscape UI는 추가하지 마세요.
+
+---
+
+## 13. 최종 결과 보고
+
+작업을 완료하면 다음 형식으로 보고해주세요.
+
+### Implementation
+
+- 변경 파일 목록
+- Product Flavor 구성
+- Customer/Developer 차이
+- 공통 코드 재사용 방식
+- Owner 코드 분리 수준
+- 초기 Navigation 변경
+
+### Build & SDK Verification
+
+- Customer APK 생성 결과
+- Developer APK 생성 결과
+- Google/Supabase 설정 검증
+- Kakao Map 설정 검증
+- Debug Build 명령어 및 결과
+
+### Testing & CI
+
+- Unit Test 결과
+- Lint 결과
+- GitHub Actions 실행 결과
+- Customer 기능 회귀 테스트
+- Developer Owner 기능 회귀 테스트
+
+### Task Tracking
+
+- A12 완료 여부
+- A13 완료 여부
+- Commit ID
+- PR URL
+- 실제 Human/Agent 작업 시간
+- 미해결 문제
+
+### Course Documentation
+
+- 배포 Variant 분리 결정 및 이유
+- 기존 코드 재사용 및 변경 범위
+- AI가 구현에 기여한 부분
+- 직접 검증한 결과
+- 이후 A14/A15에서 재사용할 구조
+
+구현 결과와 실제 테스트로 확인한 사실을 구분해서 보고해주세요.
+
+---
+
+## 14. 지금 시작할 작업
+
+먼저 최신 Android GitHub Repository를 분석하고 기존 Gradle, Navigation, Owner/Customer 코드의 결합 상태를 확인해주세요.
+
+그다음 다음 순서로 진행합니다.
+
+1. Build Variant 설계
+2. Customer/Developer Gradle 설정
+3. Customer 초기 검색 화면 진입
+4. Owner 기능의 Developer 전용 분리
+5. Google/Supabase 및 Kakao 설정 확인
+6. 두 APK 빌드
+7. 자동화 테스트 및 CI 검증
+8. 결과 보고
+
+**계획만 작성하고 멈추지 말고 실제 코드 변경, 빌드, 테스트까지 수행해주세요.**
+
+기존 Owner 기능은 삭제하지 말고 Developer Build에 보존해야 합니다.
+````
+
+**[49] 10-19 02:56**
+
+````text
+# BottleMap I2 — A14: Owner Multi-Image Gallery Selection & Extraction
+
+## 1. 작업 배경
+
+BottleMap Iteration 2 Android Frontend 개발을 이어서 진행합니다.
+
+현재까지 다음 작업을 완료했습니다.
+
+- 고객 검색, Bar Detail, Kakao Map, Nearby Bars
+- Google/Supabase 인증 및 Guest Session
+- Android CI 및 자동화 테스트
+- A12/A13: Customer / Developer Build Variant 분리
+
+BottleMap은 이제 두 가지 빌드로 구분됩니다.
+
+- Customer Build: 고객 기능 전용
+- Developer Build: 고객 기능과 Owner 기능 포함
+
+이번 작업에서는 **Developer Build의 기존 Owner 사진 등록 기능을 확장**합니다.
+
+### 공식 Task A14
+
+"Extend developer-only owner photo registration to select multiple gallery images and submit them through the existing extraction/review flow, including validation and partial-failure handling."
+
+- Deadline: 2026-10-19
+- Planned Effort: 3h
+- Owner: Hojin Nam
+
+---
+
+## 2. 최종 목표
+
+기존 Owner 메뉴 등록 기능에서 사진 한 장만 선택하던 흐름을 여러 장 선택이 가능한 형태로 확장합니다.
+
+사용자는 다음 작업을 할 수 있어야 합니다.
+
+1. Developer Build에서 Owner 메뉴 등록 화면 진입
+2. Android 사진 선택기를 통해 여러 이미지 선택
+3. 선택한 사진들을 목록에서 미리보기
+4. 개별 이미지 제거
+5. 사진 추가 선택
+6. 중복 이미지 방지
+7. 선택한 사진들을 메뉴 추출에 전달
+8. 여러 이미지의 추출 결과를 검수
+9. 기존 메뉴 게시 흐름까지 진행
+
+여러 사진을 한 번에 선택했다는 이유로 일부 사진이 누락되거나, 기존 추출 결과가 조용히 덮어써져서는 안 됩니다.
+
+---
+
+## 3. 구현 전 필수 확인
+
+최신 GitHub Repository의 Developer Build를 먼저 분석해주세요.
+
+특히 다음을 확인합니다.
+
+### Android
+
+- Developer Flavor 및 Source Set 구성
+- Owner 메뉴 등록 화면
+- 기존 사진 선택 방식
+- Activity Result API 사용 여부
+- 이미지 URI 관리 방식
+- 기존 Owner ViewModel
+- Owner Repository
+- Upload DTO 및 API Service
+- Extraction 결과 검수 화면
+- 메뉴 게시 Navigation
+- 기존 Owner 관련 테스트
+
+### Backend API
+
+- 현재 이미지 업로드 Endpoint
+- 한 요청에서 허용하는 파일 수
+- 지원하는 이미지 형식
+- 업로드 크기 및 수량 제한
+- 추출 작업 ID 및 결과 조회 방식
+- 이미지별 추출 결과의 구분 가능 여부
+- 복수 이미지의 메뉴 결과를 결합하는 계약
+- 부분 성공 및 부분 실패 처리 방식
+- 최종 메뉴 게시 방식
+
+반드시 최신 `docs/frontend_backend_api_spec.md`와 실제 Backend 구현을 확인해주세요.
+
+Backend 계약이 문서와 다르면 차이를 보고해주세요.
+
+**API 필드나 다중 이미지 Endpoint를 추측해서 구현하지 마세요.**
+
+---
+
+## 4. 구현 순서
+
+### Step 1 — 기존 Owner 흐름 분석
+
+현재 단일 이미지 등록 흐름을 확인하고 재사용할 구조를 정리해주세요.
+
+먼저 다음을 보고해주세요.
+
+- 현재 단일 이미지 처리 구조
+- 다중 이미지로 확장할 때 변경할 파일
+- 실제 Backend가 지원하는 다중 이미지 처리 방식
+- 기존 추출·검수 화면 재사용 가능 여부
+- 예상 위험
+
+분석 후 실제 구현을 이어서 진행해주세요.
+
+### Step 2 — Android Photo Picker 다중 선택
+
+기존 프로젝트와 호환되는 Android 공식 Photo Picker 또는 Activity Result API를 사용해주세요.
+
+요구사항:
+
+- 여러 이미지 선택
+- 기존 선택 목록에 사진 추가
+- 선택 취소 시 기존 목록 유지
+- 중복 URI 제거
+- 지원하지 않는 파일 처리
+- 읽기 실패 처리
+- 이미지 크기 및 형식 검증
+- 기존 Android 버전과 호환성 확인
+
+불필요하게 기기 전체 사진 접근 권한을 요청하지 마세요.
+
+이미지 선택기의 실제 지원 범위와 프로젝트의 minSdk를 확인해주세요.
+
+### Step 3 — 선택된 사진 목록 관리
+
+선택된 이미지를 하나의 일관된 UI State로 관리해주세요.
+
+필수 UI:
+
+- 선택된 사진의 썸네일
+- 총 선택 장수
+- 개별 이미지 제거
+- 추가 선택 버튼
+- 추출 시작 버튼
+- 사진이 없을 때의 안내
+- 업로드 진행 상태
+
+화면 회전은 지원하지 않습니다. BottleMap은 Portrait-only 앱입니다.
+
+하지만 앱 백그라운드 복귀나 Activity 재생성 후 필요한 이미지 참조가 유지되는지 검토해주세요.
+
+이미지 URI가 유효하지 않거나 접근이 불가능해진 경우 안전하게 처리해야 합니다.
+
+### Step 4 — 여러 사진의 추출 요청
+
+실제 Backend API 계약에 맞추어 다중 사진을 처리해주세요.
+
+#### 경우 A: Backend가 다중 이미지 요청을 지원하는 경우
+
+계약에 정의된 파일 목록 형식으로 업로드하고, 하나의 추출 작업으로 처리합니다.
+
+#### 경우 B: Backend가 단일 이미지만 지원하는 경우
+
+기존 API를 통해 이미지별 추출 요청을 수행할 수 있는지 확인합니다.
+
+이때 다음을 고려합니다.
+
+- 업로드 순서
+- 각 이미지별 처리 상태
+- 이미지별 성공/실패
+- 중복 요청 방지
+- 부분 실패 시 재시도
+- 추출 결과의 출처 구분
+- 최종 검수 결과 통합 가능 여부
+
+단일 이미지 API를 반복 호출한다고 해서 자동으로 하나의 메뉴로 안전하게 합쳐지는 것은 아닙니다.
+
+**기존 Backend가 여러 추출 결과를 하나의 메뉴 검수·게시 흐름으로 결합할 수 있는지 확인해야 합니다.**
+
+지원되지 않는 결합·게시 동작을 Android에서 임의로 만들어서는 안 됩니다.
+
+필요한 Backend 계약이 없다면 구현 가능한 범위와 차단된 범위를 명확하게 구분해서 보고해주세요.
+
+Backend 코드는 이번 작업에서 직접 변경하지 않습니다.
+
+### Step 5 — Extraction Review 연결
+
+기존 Owner 추출 결과 검수 화면을 재사용해주세요.
+
+여러 사진에서 추출된 메뉴를 확인할 때 다음을 고려합니다.
+
+- 처리된 이미지 수
+- 성공한 이미지
+- 실패한 이미지
+- 이미지별 추출 결과
+- 중복 메뉴 항목
+- 누락된 가격/용량
+- 사용자가 검수해야 하는 항목
+- 기존 메뉴 게시 기능
+
+추출 성공과 최종 메뉴 게시 성공을 별개의 상태로 관리해주세요.
+
+중복 항목을 자동으로 병합할 필요가 있다면 기존 Backend 계약과 사용자 검수 원칙을 따르세요.
+
+### Step 6 — 부분 실패 처리
+
+여러 이미지 중 일부만 성공하는 상황을 반드시 처리해주세요.
+
+예:
+
+- 3장 중 3장 성공
+- 3장 중 1장 실패
+- 전부 실패
+- 업로드 도중 연결 끊김
+- 응답 지연
+- 사용자가 화면을 떠나는 경우
+- 이미 업로드한 사진의 재요청
+
+이미 성공한 이미지를 무조건 재업로드하여 중복 메뉴가 생기지 않도록 해주세요.
+
+실패한 항목은 사용자가 알아볼 수 있도록 표시하고, 가능한 경우 해당 항목만 재시도하도록 구현해주세요.
+
+불완전한 추출 결과가 사용자 확인 없이 게시되지 않도록 해주세요.
+
+---
+
+## 5. UI State 설계
+
+기존 아키텍처에 맞추어 다음 상태를 표현해주세요.
+
+- NoImages
+- ImagesSelected
+- Uploading
+- Extracting
+- PartialSuccess
+- Success
+- Error
+- Reviewing
+- Publishing
+
+반드시 이 이름으로 새 클래스를 만들 필요는 없습니다.
+
+기존 ViewModel과 UI State 구조를 재사용하되 각 사진의 상태와 전체 작업 상태를 구분할 수 있어야 합니다.
+
+Compose 화면 안에서 네트워크 요청이나 업로드 상태를 직접 관리하지 마세요.
+
+---
+
+## 6. 자동화 테스트 및 CI
+
+Testing Documentation의 기존 정책을 따르세요.
+
+새 기능과 테스트를 동일 PR에 포함합니다.
+
+### Unit Test
+
+실제 Google, Supabase, Backend 및 사진 선택기 서비스를 호출하지 않는 Fake/Test Double 기반 테스트를 작성해주세요.
+
+필수 시나리오:
+
+- 여러 이미지 선택
+- 사진 추가 선택
+- 중복 사진 제거
+- 개별 사진 삭제
+- 선택 이미지 0장
+- 지원하지 않는 파일
+- URI 접근 실패
+- 전체 업로드 성공
+- 일부 업로드 실패
+- 전체 업로드 실패
+- 실패 항목 재시도
+- 중복 제출 방지
+- 추출 결과 검수 상태 이동
+
+### UI/Device Verification
+
+- Developer Build에서 Owner 진입
+- 갤러리 다중 선택
+- 썸네일 미리보기
+- 개별 이미지 제거
+- 업로드 진행 상태
+- 실제 Backend 추출 연동
+- 기존 검수 화면 연결
+- 최종 게시 흐름
+- Customer Build에 Owner 기능이 나타나지 않음
+
+### CI
+
+- Android Lint
+- JUnit Unit Test
+- Customer Debug Build
+- Developer Debug Build
+
+네 가지 검증을 실제 프로젝트 설정에 맞게 수행해주세요.
+
+테스트를 Skip하거나 CI를 우회하지 마세요.
+
+---
+
+## 7. 이번 작업에서 제외할 기능
+
+다음 작업은 지금 구현하지 않습니다.
+
+- 카메라로 여러 사진 직접 촬영 (A15)
+- Android Bottom Navigation 신규 구현
+- Backend/AI 추출 알고리즘 변경
+- Backend API 스키마 변경
+- Customer Build에 Owner 기능 노출
+- UI 디자인 시스템 전체 개편
+
+다만 A15에서 갤러리 사진과 카메라 사진을 동일한 선택 목록으로 관리할 수 있도록 필요한 최소 구조는 준비해주세요.
+
+---
+
+## 8. Definition of Done
+
+A14의 완료 조건은 다음과 같습니다.
+
+- Developer Build에서 다중 갤러리 선택 가능
+- 선택된 이미지 목록 표시
+- 사진 추가 및 개별 제거
+- 중복 및 유효하지 않은 이미지 처리
+- 기존 API 계약에 따른 다중 이미지 추출 실행
+- 이미지별 처리 결과 확인
+- 부분 실패 처리 및 재시도
+- 추출 결과 검수 흐름 연결
+- 기존 게시 흐름 유지
+- Unit Test 및 Android CI 통과
+- Customer Build의 Owner 기능 제외 유지
+
+Backend 계약상 지원되지 않아 완료하지 못한 기능은 임의로 완료 표시하지 마세요.
+
+---
+
+## 9. 최종 보고 형식
+
+### Implementation
+
+- 변경 파일 목록
+- 이미지 목록 관리 방식
+- Photo Picker 연동 방식
+- 업로드 및 추출 처리 구조
+- 기존 Review 화면 재사용 범위
+
+### API Integration
+
+- 실제 사용한 Endpoint
+- 단일/다중 이미지 지원 여부
+- 추출 작업과 결과를 연결한 방식
+- 부분 실패 처리 방식
+- Backend 계약상 제약
+
+### Verification
+
+- Unit Test 결과
+- 실제 갤러리 선택 테스트
+- 실제 Backend 추출 테스트
+- Customer/Developer Build 결과
+- CI 결과
+
+### Task Tracking
+
+- A14 완료 여부
+- Commit ID
+- PR URL
+- 실제 Human/Agent 작업 시간
+- 남은 이슈
+- A15에서 재사용할 구현
+
+### Course Documentation
+
+- 주요 설계 결정
+- 테스트 및 검증 근거
+- AI가 작성하거나 수정한 부분
+- 직접 검토해야 하는 위험
+
+구현 완료와 실제 테스트 완료를 구분하여 보고해주세요.
+
+---
+
+## 지금 시작할 작업
+
+우선 최신 Developer Build의 Owner 사진 등록 코드와 Backend 이미지 추출 API 계약을 확인해주세요.
+
+그다음 기존 단일 이미지 흐름을 최대한 재사용하여 Photo Picker 다중 선택 → 이미지 목록 관리 → 추출 요청 → 결과 검수 → 오류 및 재시도 → 테스트 및 CI 검증 순서로 구현해주세요.
+
+**분석만 하고 멈추지 말고 실제 코드 변경과 테스트까지 수행해주세요.**
+````
+
+**[50] 10-19 04:08**
+
+````text
+실기기에서 테스트 했는데 모두 잘 작동하는 것을 확인했어. 다만 메뉴 추출에서 1장당 약 3~4분 정도로 굉장히 오래 걸렸는데 이번 작업하면서 추출 과정이 오래걸릴만하게 한 것이 있는지 의심스러운 지점을 분석해주고 이번 작업에서 의심되는 부분이 없다면 추출 과정을 빠르게 할 수 있을만한 방법을 생각해서 의견만 줘. 절대로 추가 구현은 하지마
+````
+
+#### Android 구현 검토 — Validating real-device behavior and fixing map/search defects
+
+**[54] 10-19 15:39**
+
+````text
+일단 실기기에서 우리가 만든 android 쪽은 정상 작동하는 것 같으니 pr을 업데이트해도 될 것 같아
+````
+
+**[55] 10-19 15:57**
+
+````text
+# BottleMap I2 — A15: Multi-Photo Camera Capture & Menu Extraction
+
+## 1. 작업 배경 및 목표
+
+BottleMap Iteration 2 Android Frontend 개발을 이어서 진행합니다.
+
+이전 작업:
+
+- A12/A13 — Customer/Developer Build Variant 분리
+- A14 — Developer Build에서 갤러리 다중 사진 선택 및 메뉴 추출 연결
+
+이번 작업은 2026년 10월 19일 일정에 추가된 **A15**입니다.
+
+### 공식 Task A15
+
+"Extend developer-only owner photo registration to capture multiple photos with the in-app camera, review/manage the batch, and submit it to extraction; verify camera permissions and end-to-end behavior."
+
+- Planned Effort: 3h
+- Deadline: 2026-10-19
+- Owner: Hojin Nam
+
+### 최종 목표
+
+Developer Build의 Owner 메뉴 등록 화면에서 카메라로 메뉴판 사진을 여러 장 연속 촬영하고, 촬영한 이미지를 A14의 다중 이미지 목록에 추가한 뒤 기존 추출·검수·게시 흐름을 사용할 수 있도록 구현해주세요.
+
+**A14의 기존 갤러리 다중 선택 기능을 새로 작성하지 말고 재사용해주세요.**
+
+Customer Build에는 Owner 카메라 등록 기능을 포함하거나 노출하지 않습니다.
+
+---
+
+## 2. 이번 작업의 필수 요구사항
+
+1. Owner 메뉴 등록 화면에서 카메라 실행
+2. 메뉴판 사진 직접 촬영
+3. 촬영한 사진 미리보기
+4. 사진 사용 또는 재촬영 선택
+5. 사진 한 장 촬영 후 추가 촬영 가능
+6. 여러 장을 하나의 사진 목록에서 관리
+7. 갤러리에서 선택한 사진과 카메라 사진 혼합 가능
+8. 개별 사진 삭제
+9. 전체 사진을 기존 메뉴 추출 흐름에 전달
+10. 사진별 처리 결과와 오류 상태 확인
+11. 추출 결과 검수 및 기존 게시 흐름 유지
+12. 카메라 취소·권한 거절·촬영 실패·파일 접근 실패 처리
+
+이번 작업에서 실시간 카메라 프리뷰를 제공하는 별도 커스텀 카메라 화면이 필수인 것은 아닙니다.
+
+공식 Android Camera Intent / Activity Result API 또는 기존 프로젝트에서 이미 사용하는 CameraX를 활용하여 **앱에서 카메라를 실행해 사진을 촬영하고 결과를 Owner 등록 흐름으로 가져올 수 있으면 됩니다.**
+
+단, 사용자는 앱에서 사진을 여러 장 연속 촬영할 수 있어야 합니다.
+
+---
+
+## 3. 구현 전 확인
+
+최신 Android Repository를 먼저 확인해주세요.
+
+### A14 코드 분석
+
+- 다중 이미지 선택 UI
+- 이미지 목록 UI State
+- 사진 추가·삭제 로직
+- URI 및 이미지 데이터 관리
+- 파일 검증
+- 업로드 및 추출 Repository
+- 추출 진행률/결과 상태
+- 부분 실패 및 재시도
+- Review/Publish Navigation
+
+A14에서 구축한 구조를 재사용합니다.
+
+### 카메라 관련 분석
+
+- 현재 AndroidManifest
+- minSdk / targetSdk
+- Camera 관련 기존 라이브러리
+- Activity Result API 사용 여부
+- FileProvider 구성 여부
+- 임시 파일 저장 방식
+- URI 접근 권한 관리
+- Developer Flavor Source Set
+- 기존 Portrait-only 설정
+
+필요한 경우 최신 Android 공식 문서를 참조해주세요.
+
+불필요한 카메라 라이브러리나 대규모 아키텍처 변경을 추가하지 마세요.
+
+### Backend 확인
+
+기존 A14에서 검증한 API 계약을 그대로 사용합니다.
+
+- 이미지 업로드 형식
+- 파일 크기/형식 제한
+- 다중 이미지 처리
+- 추출 작업 상태
+- 부분 실패 및 재시도
+- 검수와 게시
+
+새로운 Backend Endpoint를 임의로 만들지 마세요.
+
+---
+
+## 4. Step 1 — Camera Capture 구현 방식 결정
+
+현재 앱과 가장 잘 맞는 촬영 방식을 선택해주세요.
+
+우선순위:
+
+1. 기존에 구현된 카메라 기능 재사용
+2. Android Activity Result API 기반 `TakePicture` 활용
+3. 필요성이 확인된 경우에만 CameraX 사용
+
+시스템 카메라를 이용할 경우 사진을 저장할 URI를 미리 준비하고, 촬영 성공 여부와 실제 파일 유효성을 확인해주세요.
+
+사용자가 "앱에서 직접 촬영"한다는 요구는 앱에서 카메라를 실행해 촬영 결과를 등록하는 흐름을 의미합니다.
+
+별도의 커스텀 카메라 UX 개발에 시간을 쓰지 않아도 됩니다.
+
+카메라 권한은 선택한 구현 방식에 따라 필요한 경우에만 요청하세요. 시스템 카메라 Intent 방식에서 불필요한 CAMERA 권한을 추가하지 마세요.
+
+---
+
+## 5. Step 2 — 사진 촬영 및 추가 촬영
+
+Owner 등록 화면에 기존 갤러리 선택 기능과 함께 카메라 촬영 진입점을 추가해주세요.
+
+예상 UI:
+
+- 사진 선택
+- 사진 촬영
+- 선택된 사진 목록
+- 메뉴 추출 시작
+
+촬영 흐름:
+
+1. 카메라 실행
+2. 사진 촬영
+3. 성공 여부 검증
+4. 사진 미리보기
+5. 사진 사용 또는 재촬영
+6. 사진 사용 시 기존 목록에 추가
+7. 필요하면 카메라를 다시 실행하여 다음 사진 촬영
+
+사진을 촬영할 때마다 이전에 선택한 이미지 목록이 초기화되어서는 안 됩니다.
+
+촬영 실패 또는 취소 시에는 기존 목록을 유지해야 합니다.
+
+---
+
+## 6. Step 3 — 갤러리 사진과 카메라 사진의 통합 관리
+
+A14에서 이미 구현한 이미지 목록 State를 최대한 재사용해주세요.
+
+갤러리와 카메라 사진을 서로 별도의 업로드 기능으로 구현하지 마세요.
+
+다음 동작을 지원합니다.
+
+- 갤러리 사진 여러 장 추가
+- 카메라 촬영 사진 추가
+- 갤러리 + 카메라 사진 혼합
+- 총 이미지 수 표시
+- 썸네일 표시
+- 사진 삭제
+- 중복 추가 방지
+- 선택된 이미지 순서 유지
+- 무효한 URI 또는 파일 제거
+- 추출 시작 시 동일한 처리 흐름 사용
+
+필요하다면 이미지의 출처(`Gallery`, `Camera`)를 내부 UI Model에서 구분할 수 있지만, 기존 DTO나 Backend 필드를 임의로 변경하지 마세요.
+
+---
+
+## 7. Step 4 — 임시 파일 및 URI 관리
+
+카메라 결과는 촬영 이후 실제로 읽을 수 있는 이미지여야 합니다.
+
+다음을 고려해주세요.
+
+- 앱 전용 저장소 또는 안전한 URI 사용
+- 필요한 경우 FileProvider 활용
+- 촬영 실패 시 임시 파일 정리
+- 재촬영으로 사용하지 않게 된 파일 정리
+- 사진 삭제 시 앱이 소유한 임시 파일 정리
+- 외부 갤러리 원본은 삭제하지 않음
+- 파일 크기 및 MIME Type 검증
+- Activity 재생성 이후 촬영 결과 복원
+- 카메라 실행 중 앱 프로세스 재생성 가능성
+- 메모리 사용량과 이미지 디코딩 크기
+
+카메라 사진을 원본 Bitmap 전체로 ViewModel 상태에 저장하지 마세요.
+
+썸네일은 이미지 로딩 라이브러리 또는 적절한 비동기 디코딩 방식을 사용해주세요.
+
+---
+
+## 8. Step 5 — 기존 Extraction/Review/Publish 흐름 연결
+
+이번 단계에서는 A14의 기존 업로드·추출 로직을 그대로 재사용해야 합니다.
+
+카메라로 촬영한 이미지도 갤러리 이미지와 동일하게 처리합니다.
+
+검증할 사항:
+
+- 여러 장 촬영 후 추출
+- 갤러리 + 카메라 혼합 추출
+- Backend 파일 형식 계약 준수
+- 사진별 업로드 상태
+- 전체 추출 상태
+- 부분 실패 처리
+- 실패한 이미지 재시도
+- 기존 Review 화면 진입
+- 추출 결과 검수
+- 기존 Publish 기능
+
+A14에서 이미 구현한 기능을 복사하여 Camera 전용으로 중복 구현하지 마세요.
+
+업로드 API의 실제 다중 이미지 지원 방식과 결과 통합 방식은 최신 Backend 계약을 따릅니다.
+
+Backend가 지원하지 않는 동작을 Android에서 추측하여 구현하지 마세요.
+
+---
+
+## 9. Step 6 — 오류 및 예외 처리
+
+최소한 다음 상황을 처리해주세요.
+
+### Camera
+
+- 사용자가 촬영을 취소함
+- 사진을 찍지 않고 돌아옴
+- 촬영 실패
+- 카메라 앱이 없음
+- 카메라 실행 실패
+- 권한 거절(요청이 필요한 방식인 경우)
+- 저장 공간 부족
+- 저장 URI 접근 실패
+- 촬영된 파일이 비어 있음
+- 재촬영 중 기존 이미지 손실 방지
+
+### Upload / Extraction
+
+- 유효한 이미지가 없음
+- 파일 크기 초과
+- 업로드 오류
+- 네트워크 오류
+- 추출 오류
+- 일부 이미지만 성공
+- 실패 항목 재시도
+- 중복 제출 방지
+- 게시 오류
+
+에러 발생 시 전체 이미지 목록이 사라지지 않아야 합니다.
+
+---
+
+## 10. Step 7 — 테스트
+
+Testing Documentation의 Android 테스트 정책에 따라 신규 코드 테스트를 동일 PR에 포함해주세요.
+
+### Unit Tests
+
+카메라 기기 자체를 JVM 테스트에서 호출하지 않고, 추상화한 결과와 Fake/Test Double을 사용합니다.
+
+- 촬영 성공 시 이미지 목록 추가
+- 촬영 취소 시 기존 목록 유지
+- 촬영 실패 시 기존 목록 유지
+- 연속 촬영 시 여러 장 누적
+- 갤러리와 촬영 이미지 혼합
+- 사진 삭제
+- 중복 이미지 추가 방지
+- 유효하지 않은 파일 거절
+- 이미지 목록 순서 유지
+- 부분 실패 및 Retry
+- 중복 추출 요청 방지
+
+### Device / Emulator Tests
+
+- Developer Build에서 카메라 실행
+- 실제 사진 촬영
+- 촬영 사진 미리보기
+- 사진 재촬영
+- 연속 다중 촬영
+- 갤러리 사진과 혼합
+- 개별 이미지 삭제
+- 추출 요청 및 결과 확인
+- Review/Publish 흐름
+- 촬영 취소와 오류 처리
+- Customer Build에서 Owner 기능 접근 불가
+
+실제 촬영 또는 Backend 연동이 검증되지 않았다면 완료했다고 표시하지 마세요.
+
+### Android CI
+
+다음 Check가 통과해야 합니다.
+
+- Android Lint
+- JUnit Unit Tests
+- Customer Debug APK Build
+- Developer Debug APK Build
+
+기존 CI를 우회하거나 테스트를 Skip하지 마세요.
+
+---
+
+## 11. Developer Build 및 Portrait-only 유지
+
+이번 기능은 Developer Build에서만 사용할 수 있어야 합니다.
+
+Customer Build는 기존의 고객 전용 기능만 유지해야 합니다.
+
+- 검색
+- 검색 결과
+- Bar Detail
+- Kakao Map
+- Nearby Bars
+- Google/Supabase 로그인 및 Guest Session
+
+Owner 기능을 Customer Build에 노출하지 마세요.
+
+BottleMap은 Portrait-only 앱입니다.
+
+카메라 촬영 후 돌아왔을 때 방향 설정 때문에 앱이 종료되거나 Navigation 상태가 초기화되지 않도록 확인해주세요.
+
+화면 회전을 위한 별도 Landscape UI는 작성하지 않습니다.
+
+---
+
+## 12. Definition of Done
+
+다음 조건을 모두 충족해야 A15를 완료한 것으로 판단합니다.
+
+- Developer Build에서 카메라 실행 가능
+- 사진 촬영 결과를 앱에 가져올 수 있음
+- 촬영한 사진 미리보기
+- 사진 재촬영
+- 여러 장 연속 촬영
+- 기존 사진 목록에 누적
+- 갤러리 사진과 카메라 사진 혼합
+- 개별 이미지 삭제
+- 임시 파일 및 URI 안전하게 관리
+- 촬영 취소·실패 처리
+- 기존 다중 이미지 추출 기능 재사용
+- 실제 추출·검수·게시 흐름 확인
+- Unit Test 통과
+- Android CI 통과
+- Customer Build의 Owner 기능 분리 유지
+
+---
+
+## 13. 완료 후 보고
+
+### Implementation
+
+- 수정·추가 파일
+- 카메라 실행 방식
+- 이미지 URI 및 파일 관리
+- A14 코드 재사용 범위
+- Developer Flavor 적용 방식
+
+### Backend Integration
+
+- 실제 이미지 업로드 API
+- 카메라 이미지와 갤러리 이미지 처리 일치 여부
+- 다중 이미지 추출 결과
+- Review/Publish 연결 결과
+
+### Testing
+
+- Unit Test 결과
+- Emulator/실기기 촬영 테스트
+- 추출 및 게시 테스트
+- Customer/Developer 빌드 결과
+- CI 실행 결과
+
+### Task Tracking
+
+- A15 완료 여부
+- Commit ID
+- PR URL
+- 실제 Human Hours / Agent Hours
+- 남은 이슈
+- 10/20 A11 통합 E2E 테스트에서 추가로 확인할 항목
+
+### Course Documentation
+
+- AI-assisted Implementation 내용
+- 카메라 API 선택 근거
+- 보안·권한·파일 관리 판단
+- 실제 검증 근거
+- 개발자가 직접 확인할 사항
+
+실제 구현과 검증을 수행하지 않은 부분은 완료했다고 주장하지 마세요.
+
+---
+
+## 지금 시작할 작업
+
+먼저 최신 Developer Build와 A14의 다중 이미지 선택·추출 코드를 확인해주세요.
+
+그다음 다음 순서로 진행해주세요.
+
+1. 기존 구조 분석 및 재사용 전략
+2. 카메라 촬영 기능 구현
+3. 사진 미리보기·재촬영·연속 촬영
+4. A14 이미지 목록 통합
+5. 기존 추출·검수·게시 연결
+6. 예외 및 Lifecycle 처리
+7. Unit Test / CI / 기기 검증
+8. 결과 보고
+
+계획만 작성하고 멈추지 말고, 실제 코드 변경과 테스트까지 수행해주세요.
+````
+
+#### Android 구현 검토 — Reviewing Android integration and improving UI/build configurations
+
+**[62] 10-20 22:59**
+
+````text
+# BottleMap I2 — Final Frontend Refinement: Map-Based Bar Discovery & UI Polish
+
+## 1. 작업 배경
+
+BottleMap Iteration 2의 마지막 Android Frontend 수정 작업입니다.
+
+이전에 세운 다른 작업 계획은 이번 요청과 무관합니다. 이번 작업에 집중해주세요.
+
+별도의 Project Schedule 수정은 필요하지 않습니다.
+
+이번 작업은 크게 두 부분입니다.
+
+1. 기존 Nearby Bars 기능을 지도 중심의 바 탐색 기능으로 개선
+2. 검색·바 상세·지도 화면의 작은 UI 수정 4개
+
+모든 변경은 기존 Customer/Developer Build Variant와 Android 아키텍처를 유지하면서 구현합니다.
+
+## 2. 브랜치 정책 — 반드시 먼저 확인
+
+GitHub Repository:
+
+[https://github.com/snuhcs-course/swpp-2026-project-team-19](https://github.com/snuhcs-course/swpp-2026-project-team-19)
+
+기존 Nearby Bars 개발 브랜치:
+
+`feature/i2-a7-a8-nearby-bars`
+
+관련 PR:
+
+[https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/41](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/41)
+
+기존 PR #41은 이미 `main`에 Merge된 것으로 확인했습니다.
+
+따라서 **최신 main에서 새로운 작업 브랜치를 생성하는 것을 우선 권장합니다.**
+
+예시:
+
+`fix/i2-map-discovery-final-polish`
+
+진행 순서:
+
+1. 현재 작업 트리의 미커밋 변경 확인
+2. 현재 브랜치 및 원격 `main` 상태 확인
+3. 이전 Nearby Bars 브랜치와 PR #41의 구현 참고
+4. 최신 `main`에서 새 브랜치 생성
+5. 기존 변경을 잃지 않고 필요한 코드만 수정
+
+기존 브랜치에 강제로 Commit을 추가하거나 Force Push하지 마세요.
+
+기존 작업 브랜치의 코드가 최신 `main`에 이미 반영되었는지 확인하고, 구현을 중복하지 마세요.
+
+## 3. 핵심 요구사항: Nearby Bars → Map-Based Bar Discovery
+
+현재 구현된 Nearby Bars는 사용자 위치에서 반경 500m 이내의 바를 조회하고, 캐러셀 또는 지도에서 확인하는 기능입니다.
+
+하지만 원하는 UX는 단순한 주변 바 목록이 아닙니다.
+
+**사용자가 '주변 바' 메뉴를 누르면 내 위치를 중심으로 Kakao Map이 즉시 열리고, 지도 위의 여러 바 마커를 직접 탐색하는 기능**이어야 합니다.
+
+이 기능의 성격은 '지도에서 바 찾기'에 가깝습니다.
+
+### 목표 사용자 흐름
+
+1. 사용자가 기존 '주변 바' 진입점을 누릅니다.
+2. 필요한 경우 위치 권한을 요청합니다.
+3. 현재 위치를 획득합니다.
+4. 현재 위치를 중심으로 Kakao Map을 표시합니다.
+5. 지도 위에 Backend에서 조회한 바들의 마커를 표시합니다.
+6. 사용자가 지도를 직접 이동·확대·축소하면서 바를 탐색합니다.
+7. 마커를 선택하면 해당 바의 기본 정보를 확인할 수 있습니다.
+8. 선택한 바의 Bar Detail 화면으로 이동할 수 있습니다.
+9. 기존 Nearby Bars 캐러셀도 유지합니다.
+10. 캐러셀의 탐색 반경은 기존 500m에서 1km로 변경합니다.
+
+### UX 우선순위
+
+**지도가 주 화면이고 캐러셀은 보조 UI입니다.**
+
+기존처럼 주변 바 목록을 먼저 보여주고 사용자가 특정 카드를 선택해야 지도에서 위치를 확인할 수 있는 구조를 유지하지 마세요.
+
+지도 자체를 사용자가 자유롭게 탐색할 수 있어야 합니다.
+
+기존 Bar Detail에서 '지도에서 위치 보기'를 통해 들어가는 단일 바 지도 화면은 별도로 유지해주세요.
+
+즉, 다음 두 화면 또는 진입 맥락을 구분해야 합니다.
+
+- Map Discovery: 여러 바를 지도에서 탐색
+- Bar Location: 특정 바 하나의 위치 확인
+
+기존 Kakao Map SDK 및 Compose 코드를 가능한 한 재사용해주세요.
+
+## 4. Backend Bar Location API — 우선 확인
+
+지도 UX 구현 전에 반드시 최신 Backend API 계약과 현재 Android Repository 코드를 확인해주세요.
+
+확인된 참고 계약:
+
+`GET /api/search/nearby-bars`
+
+요청:
+
+- `lat`
+- `lng`
+- `radiusMeters`
+
+기존 Backend PR #43에 따르면:
+
+- `radiusMeters`의 허용 범위는 1\~3000m입니다.
+- 기본값은 500m입니다.
+- 응답은 서버에서 거리 기준으로 필터링되고 정렬됩니다.
+- 응답에는 `barId`, `name`, `address`, `latitude`, `longitude`, `distanceMeters`, `menuUpdatedAt`이 포함됩니다.
+- 바 목록은 페이지네이션 없이 제공됩니다.
+
+관련 PR:
+
+[https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/43](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/43)
+
+**반드시 최신 API Specification과 실제 Backend 구현을 다시 확인해주세요.**
+
+### 1km 캐러셀
+
+기존 Nearby API가 해당 계약을 유지하고 있다면 다음과 같이 요청합니다.
+
+`radiusMeters=1000`
+
+Android에서 서버 응답에 다시 Haversine 필터를 적용하지 마세요.
+
+서버의 거리 반올림과 포함 기준이 Android의 재계산과 달라져 경계에 있는 바가 잘못 제외될 수 있습니다.
+
+### 지도 탐색 범위
+
+중요한 것은 지도 탐색 범위와 캐러셀의 1km 범위를 구분하는 것입니다.
+
+- 캐러셀: 사용자 현재 위치 기준 1km
+- 지도: 사용자가 자유롭게 이동하고 살펴볼 수 있는 탐색 영역
+
+기존 Nearby API는 중심 좌표와 반경을 입력으로 받으므로, 지도 이동 시 표시할 바 목록을 어떻게 갱신할지 결정해야 합니다.
+
+우선 다음 방법을 검토해주세요.
+
+1. 지도 중심 좌표를 기준으로 Nearby API 재호출
+2. 현재 지도 Viewport를 덮을 수 있는 반경 계산
+3. API 최대 반경 3000m 제약 확인
+4. 지도 이동 종료 시 요청 수행
+5. 불필요한 연속 API 요청 방지
+6. 응답이 늦게 도착한 이전 요청으로 현재 마커가 덮어써지지 않도록 처리
+
+단, API가 3000m까지만 지원한다면 더 넓은 Viewport의 모든 바를 조회할 수 있다고 가정하지 마세요.
+
+현재 API로 완전한 지도 영역 탐색이 어려운 경우에는 지원 가능한 탐색 범위를 정확히 설명하고, Backend 변경 없이 가능한 최선의 UX를 구현해주세요.
+
+Backend API 또는 DB 구조를 임의로 수정하지 마세요.
+
+필요한 API 확장이 확인되면 Backend 담당자에게 전달할 사항을 정리해주세요.
+
+## 5. 지도 UI 구현
+
+기존 Kakao Map SDK 화면을 재사용해 새로운 지도 중심 탐색을 구현해주세요.
+
+필수 요소:
+
+- 사용자 현재 위치 중심으로 초기 지도 표시
+- 현재 위치 표시
+- Backend 좌표 기반 바 마커
+- 지도 이동(Pan)
+- 확대/축소(Zoom)
+- 마커 선택
+- 선택한 바 정보 확인
+- 기존 Bar Detail Navigation
+- 필요 시 현재 위치로 돌아가는 버튼
+- Loading / Empty / Error / Retry
+
+지도 이동 후에도 마커가 정상적으로 관리되어야 합니다.
+
+같은 바에 중복 마커가 생성되지 않도록 `barId` 기반으로 관리해주세요.
+
+마커 선택과 캐러셀 카드 선택은 가능하면 같은 선택 상태를 공유하도록 해주세요.
+
+지도 화면이 재구성되거나 백그라운드에서 복귀해도 Kakao Map SDK Lifecycle 문제가 발생하지 않아야 합니다.
+
+## 6. 캐러셀 유지 및 반경 1km 변경
+
+기존 Carousel UI를 삭제하지 않습니다.
+
+변경 사항:
+
+- 500m → 1000m
+- 실제 Backend 결과 사용
+- 기존 카드 스와이프 동작 유지
+- 카드 선택 시 지도 마커 포커스
+- 마커 선택 시 카드 선택 상태 동기화
+- 해당 바 상세 화면 진입 가능
+
+캐러셀은 지도 전체에서 보이는 바가 아니라 **사용자 현재 위치로부터 반경 1km 이내의 바**를 보여주도록 구현해주세요.
+
+사용자가 지도를 다른 지역으로 이동하더라도 캐러셀의 거리 기준이 암묵적으로 지도 중심으로 바뀌어서는 안 됩니다.
+
+별도의 UX 정책이 필요하다면 명확히 구분해서 보고해주세요.
+
+## 7. 위치 권한과 예외 처리
+
+다음 상황을 처리해주세요.
+
+- 정확한 위치 허용
+- 대략적인 위치만 허용
+- 권한 거절
+- 영구 거절
+- 위치 서비스 비활성화
+- 위치 획득 실패
+- API 오류
+- 주변 1km 이내 바 없음
+- 지도 영역 조회 결과 없음
+- Kakao Map SDK 초기화 오류
+- 잘못된 바 좌표
+
+권한 거절 시 앱 전체 검색 기능이 차단되지 않아야 합니다.
+
+위치 접근이 불가능한 상태에서는 기존 앱에 안전하게 복귀할 수 있도록 해주세요.
+
+사용자의 위치 좌표를 불필요하게 저장하거나 로그에 출력하지 마세요.
+
+---
+
+## 8. 추가 UI 변경 사항 4개
+
+다음 변경도 반드시 함께 처리해주세요.
+
+### UI-1. 검색 페이지 안내 문구 삭제
+
+검색창 바로 아래에 있는 다음 문구를 제거합니다.
+
+"한글,English 주류명 검색"
+
+이 문구만 삭제하고 검색창, 검색 API, 결과 UI, 검색어 상태 관리는 그대로 유지해주세요.
+
+문구 제거 후 불필요한 여백이 남지 않도록 Spacing을 조정해주세요.
+
+### UI-2. Bar Detail 화면 제목 변경
+
+Bar Detail 화면 상단의 제목:
+
+기존: `바 상세`
+
+변경: `Bar Detail`
+
+화면 제목만 변경하고 바 이름, 메뉴, 가격, 용량, 갱신일 및 Navigation 동작은 그대로 유지해주세요.
+
+### UI-3. 지도 주소 클릭 시 클립보드 복사
+
+기존 단일 바 위치 보기 화면 하단에 있는 `Bar Address` 영역을 클릭하면 주소를 클립보드에 복사할 수 있도록 구현해주세요.
+
+요구사항:
+
+- 실제 Backend에서 받은 주소 사용
+- 주소 텍스트 또는 해당 주소 영역 클릭 가능
+- Android Clipboard API 사용
+- 복사 성공에 대한 사용자 피드백
+- 빈 주소나 Null 주소는 복사하지 않음
+- 접근성에 적합한 클릭 영역
+- 기존 지도 표시와 Back Navigation 유지
+
+주소를 클립보드에 복사할 때는 정확한 주소 원문을 사용해주세요.
+
+복사 피드백은 기존 Compose 디자인에 맞는 Snackbar 또는 적절한 방식으로 제공해주세요.
+
+### UI-4. 지도 안내 문구 삭제
+
+단일 바 위치 보기 화면에서 다음 문구를 제거합니다.
+
+"지도에서 바의 위치를 확인하세요"
+
+해당 안내만 제거하고 Kakao Map, 마커 및 주소 표시 영역은 유지해주세요.
+
+불필요한 여백도 정리해주세요.
+
+---
+
+## 9. 영향 범위와 구현 원칙
+
+변경이 예상되는 구성 요소:
+
+- Nearby Bars 진입 UI
+- Nearby Bars ViewModel
+- Nearby Repository / API Service
+- Kakao Map Screen
+- Marker 관리
+- Nearby Carousel
+- Search Screen
+- Bar Detail Screen
+- 단일 바 위치 보기 화면
+- 관련 문자열 리소스 및 Unit Tests
+
+실제 프로젝트의 파일 이름은 Repository 확인 후 결정해주세요.
+
+원칙:
+
+- 기존 아키텍처 유지
+- 기존 API 계약 준수
+- 불필요한 전면 리팩터링 금지
+- 기존 Owner 기능 변경 금지
+- Customer/Developer Build 유지
+- Portrait-only 설정 유지
+- Bottom Navigation 신규 구현 금지
+- Backend/AI 구현 수정 금지
+
+## 10. 테스트
+
+### Map Discovery
+
+- Nearby 진입 즉시 지도 표시
+- 정상 권한 시 사용자 위치 중심
+- Backend 좌표 기반 여러 바 마커
+- 지도 이동 및 확대/축소
+- 지도 이동 후 바 데이터 갱신
+- 마커 중복 생성 방지
+- 늦은 API 응답의 상태 덮어쓰기 방지
+- 마커 선택 및 Bar Detail 이동
+- 지도 → Bar Detail → 지도 복귀
+- 위치 권한 거절 및 오류 처리
+
+### Carousel 1km
+
+- API 요청에서 `radiusMeters=1000`
+- 1km 결과 표시
+- 거리순 정렬 유지
+- 서버 경계 포함 기준 유지
+- 카드 선택 시 마커 포커스
+- 마커 선택과 카드 상태 동기화
+- 주변 바가 없을 때 Empty State
+
+### UI Polish
+
+- 검색 안내 문구 삭제
+- `바 상세` → `Bar Detail`
+- 주소 클릭 시 정확한 주소 복사
+- 주소가 없을 때 안전한 처리
+- 복사 피드백 표시
+- 지도 안내 문구 삭제
+- 삭제된 문구 주변 레이아웃 정상
+
+### Regression
+
+- Guest 검색
+- 검색 결과
+- Bar Detail
+- 단일 바 지도
+- Nearby 지도 탐색
+- Google/Supabase 인증
+- Customer Build
+- Developer Build
+- 기존 Owner 기능 손상 없음
+
+Unit Test는 실제 Backend나 Kakao SDK를 호출하지 않는 방식으로 구성해주세요.
+
+실제 지도 이동, 마커 렌더링, 위치 권한, 주소 복사는 Emulator 또는 실기기에서 별도 확인해주세요.
+
+## 11. Android CI
+
+기존 GitHub Actions를 유지하면서 다음 검증을 수행해주세요.
+
+- Android Lint
+- JUnit Unit Tests
+- Customer Debug Build
+- Developer Debug Build
+
+신규 버그 수정에 대한 Regression Test를 추가하고 기존 테스트를 삭제하거나 Skip하지 마세요.
+
+## 12. Definition of Done
+
+이번 작업은 다음 조건을 모두 만족해야 완료로 판단합니다.
+
+- 최신 main에서 안전한 작업 브랜치 생성
+- Nearby 진입 시 지도 중심 UX로 변경
+- 현재 위치 중심 Kakao Map 표시
+- 지도 위 여러 바 마커 표시
+- 지도 이동 및 확대/축소를 통한 바 탐색
+- 마커 선택 → Bar Detail 진입
+- 캐러셀 유지
+- 캐러셀 반경 1km 변경
+- 캐러셀·마커 선택 상태 연동
+- 검색 안내 문구 삭제
+- Bar Detail 영문 제목
+- Bar Address 클립보드 복사
+- 지도 안내 문구 삭제
+- Android 테스트 및 CI 통과
+- 실기기 또는 Emulator 검증
+- Customer/Developer Build 정상 동작
+
+## 13. 완료 후 결과 보고
+
+다음 항목을 보고해주세요.
+
+### Git
+
+- 사용한 Branch
+- Base Commit
+- 변경 Commit
+- PR URL
+- 기존 Nearby 브랜치 재사용 여부와 판단 이유
+
+### Implementation
+
+- 변경 파일
+- 지도 탐색 구조
+- Backend API 활용
+- 지도 이동 시 데이터 요청 정책
+- 1km 캐러셀 구현
+- UI 수정 4개 완료 여부
+
+### Verification
+
+- Unit Test 결과
+- Android Lint 결과
+- 두 Build Variant 결과
+- GitHub Actions 결과
+- 실제 기기/Emulator 지도 검증
+- 발견된 문제
+
+### Final Frontend Status
+
+- 요구사항별 완료 여부
+- 검증되지 않은 부분
+- Backend API의 제약
+- 남아 있는 사용자 확인 사항
+
+## 지금 시작할 작업
+
+먼저 GitHub의 기존 Nearby 구현 브랜치와 최신 main을 확인하고 새 작업 브랜치를 안전하게 생성해주세요.
+
+그다음 Backend Bar Location API → 기존 Nearby UI → Kakao Map SDK → 지도 탐색 UX → 1km 캐러셀 → UI 수정 4개 → 테스트 및 CI 순서로 진행해주세요.
+
+계획만 작성하지 말고 실제 코드 변경과 검증까지 완료해주세요.
+
+I2 customer frontend demo를 이걸로 마무리하려고 해
+````
+
+**[63] 10-20 23:50**
+
+````text
+이전 답변에서 연결이 해제되었습니다. 전체 답변을 기다리는 중입니다.라고 나와서 답변을 중지했어. 해결이 되었다면 다시 답변을 진행해줘.
+````
+
+**[64] 10-21 00:33**
+
+````text
+![KakaoTalk_20261021_001453501.png](https://chatgpt.com/backend-api/estuary/content?id=file_0000000088e481ff8e68a444a0d7e721&ts=497923&p=fs&cid=1&sig=fa6c6d673f0b69bfbcc3d4778b41a41798a95477e5fdf58b74231edc8ed1f726&v=0)
+
+의도한 것과 다른 것이 꽤 많아서 다시 추가 명세를 줄게
+
+1. 검색 페이지에서 "내 주변 바" 텍스트 삭제
+2. "주변 바" 버튼을 기능에 맞게 "지도로 보기", "지도에서 바 찾기", "매장 지도" 같은 식으로 변경. 간단하면서 의미를 바로 알 수 있게
+3. 캐러셀 부분에 만약 현재 1km 내 매장이 없으면 비활성화. 현재 1km 내 매장이 없어서 정확한 확인은 불가능하나 버튼을 클릭하면 지도에서 바 찾기으로 가짐. 이것은 명확히 의도와 다르기 때문에 막아야 함. 버튼 내 텍스트도 최소화하여 비활성화 상태이면 그냥 근처에 매장이 없다는 식으로만 알려주고 1km내 매장이 있으면 그때 캐러셀 활성화하여 캐러셀 카드로 바 보여주면 됨
+4. 지도에서 위치보기에서 우리가 추가한 하단 주소 복사 버튼에서 "BAR ADDRESS" 텍스트 삭제. 그리고 버튼 오른쪽 끝에 복사하기 기능을 알려주는 아이콘을 추가
+5. 아래부터 지도에서 바 찾기 페이지의 구성과 성능에 대하여
+
+업로드한 이미지는 gs25 앱에서 픽업 매장을 선택할 때 화면이다. 이를 참고해서 화면을 구성하면 좋을 것 같아. 우선 현재 우리 지도에서 바 찾기 페이지에서 쓸모 없는 텍스트와 기능이 많아서 모두 없애고 참고 이미지처럼 화면 전체를 (검색 탭과 뒤로가기 버튼만 남기고/지도에서 바 찾기 라는 페이지 제목도 없애는게 좋을 듯) 지도로 채운다. 우리는 아직 필터 기능이 없으니 필터 기능은 없어도 돼. 태그도 없어도 돼. 중요한 것은 "목록보기" 버튼으로 지도가 아닌 목록으로 바 리스트를 볼 수도 있어야 함. 이때 별도의 목록 페이지로 이동하는 것이 아니라 지도로 표시되는 부분에 오버레이로 목록이 뜨는 식으로 하면 될거 같아. 만약 매장이 없으면 근처에 매장이 없다는 식의 간단한 안내 텍스트만 표시하면 될거 같아. 이때에도 지도 일부만 가리지 말고 지도 전체를 가리는게 일관적이야. 마지막으로 내 위치로 이동하는 버튼을  참고 이미지처럼 오른쪽 하단에 조그만하게 위치 아이콘으로 표시하는 것이 화면을 가리지 않아서 좋을 듯. 바를 선택했을 때 현재는 지도 하단을 줄이고 바 디테일로 가는 버튼이 표시되는데 그러지 말고 그냥 지도 위에 오버레이하여 표시하는 것이 ui 적으로 좋을듯
+
+기능에 대해서는 현재 지도를 이동하고 바 선택하여 바 디테일 화면으로 갔다가 다시 돌아오면 지도가 이동한 상태가 아닌 현재 내 위치로 돌아와 있는데 우리의 뒤로가기 일관성을 위해 마지막으로 이동했던 지도 viewpoint가 이어지도록 해야해
+````
+
+**[65] 10-21 01:10**
+
+````text
+두 가지만 수정해줘
+
+1. 위치권한을 설정하지 않았을 때 매장 지도를 누르면 위치 권한에 대한 안내가 나오는데 이에 대한 모든 텍스트나 안내를 가운데 정렬로 표시
+2. 현재 매장 지도 페이지에서 검색 탭을 클릭하면 검색 페이지로 가지는데 그러지 말고 매장 지도 페이지를 유지한채로 "주류"에 대한 검색이 아닌 "지도"에 대한 검색을 하도록 구현. 여기서 지도에 대한 검색이라는 것은 지하철역이나 어떤 매장 이름 등 보편적인 지도 검색 기능을 말하는 것임
+````
+
+**[66] 10-21 01:34**
+
+````text
+마지막 수정사항
+
+1. 강남역, 서울역은 잘 되지만 우리에게 등록된 "위스키복춘"이나 "서로상" 은 검색이 안되는데 원래 그런지. 아니라면 가능하게 할 수 있는지
+2. 강남역 같이 검색해서 지도가 이동했을 때 검색 장소를 바 선택했을 때 하단에 표시되는 것처럼 표시될 필요 없으니 그 기능은 삭제하고 현재처럼 마커로만 그 위치를 표시하는 것이 좋아보여
+3. 쿼리에 강남역 입력 후 검색해서 이동했을 때 검색한 쿼리 없애서 검색창 비우기
+4. "지도 중심 3km 내 매장만 표시됩니다." 안내는 거슬리니 삭제하고 근처에 바가 없다는 안내만 있으면 좋을 것 같아
+5. 검색 결과가 없을 때 현재는 줄바꿈 없이 되는데 검색 결과가 없습니다. 하고 줄바꿈하는 것이 좋아보여. 이것은 왼쪽 정렬
+6. 필요없는 외국의 지명도 검색이 되는데 이것을 막을 수 있는지?
+7. 위치권한을 설정하지 않았을 때는 캐러셀에 "근처에 매장이 없습니다" 텍스트가 아닌 위치권한을 설정하라는 안내 텍스트를 표시
+````
+
+#### Android 구현 검토 — Fixing Android defects and stabilizing the app before the midterm presentation
+
+**[68] 10-21 02:52**
+
+````text
+# Commit 74e4d59
+
+에서 backend 쪽 담당자가 api 라이트 구현을 해줬어&#x20;
+
+[https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/54](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/54)
+
+pr 도 제공해줄게.
+
+이전 답변에서의 구현 한계를 해결해줘.
+````
+
+**[69] 10-21 03:30**
+
+````text
+![Screenshot_20261021_032622_BottleMap.jpg](https://chatgpt.com/backend-api/estuary/content?id=file_000000001e4481ff8682e7f1dcb018a9&ts=497923&p=fs&cid=1&sig=cbdd4a36257b087d6c9287e5d20144cf20790237a0eec8bba80909a1d5ef5ac6&v=0)
+
+첨부한 이미지처럼 간헐적으로 실제로 매장이 있는 영역인데 매장을 찾을 수 없는 에러가 발생해
+내가 확인한 경로는 바 이름 검색해서 이동했을 때 나타나고 지도를 확대, 축소해서 다른 매장이 있는 영역까지 보거나 그 영역으로 지도를 이동해도 다른 매장도 조회가 안돼. 그리고 다른 에러로는 한 번 매장이 조회되었을 때 지도를 넓게 축소하면 원래는 확대 안내가 표시되어야 하는데 표시되지 않고 조회도 정상적으로 될 때가 있어. 둘 모두 간헐적으로 나타나는 증상이야. 이외에도 다른 증상이 나타날 수도 있지만 확인한 것은 위 두가지이고 코드를 꼼꼼히 검토해서 에러를 해결해주고 추가 에러가 있을 수 있는지도 검토해줘.
+````
+
+**[70] 10-21 03:59**
+
+````text
+![Screenshot_20261021_035303_BottleMap.jpg](https://chatgpt.com/backend-api/estuary/content?id=file_0000000071b481ffad655d6800e1dd34&ts=497923&p=fs&cid=1&sig=3ffa8013a45656af8e8e897c472d2c927e97c39e7f2691a1a93c85725c283f14&v=0)
+
+![Screenshot_20261021_035323_BottleMap.jpg](https://chatgpt.com/backend-api/estuary/content?id=file_00000000dd1081ffa5730f1aa5f86afa&ts=497923&p=fs&cid=1&sig=314a0c9e017025568496fed372a2f73b0dde1a5d18fc7ad9de82b8981eb2aee9&v=0)
+
+좋아 실기기에서 테스트했고 이전에 발생한 버그는 모두 해결된 것으로 보여
+
+마지막으로 pr을 업데이트하기 전에 다음의 자잘한 수정사항을 해결해줘
+
+1. 사진들처럼 지도 검색 바 영역 하단 테두리쪽에 약간 있는 주황색, 하얀색 부분이 왜 발생하는지 검토해서 없애줘
+2. "지도를 확대하면 매장을 볼 수 있습니다." 같은 안내 메시지가 이미 매장을 선택해서 매장 정보가 하단에 나오는 상태일 때 이와 약간 겹치는 문제가 발생해서 아예 이 "지도를 확대하면 매장을 볼 수 있습니다." 같은 안내 메시지 위치를 위로 조금 올려줘
+3. 지금 우리가 작업 중인 #53 pr을 스케쥴 시트에 A19로 추가했으니 pr 제목, 내용 등에 이것을 반영해서 수정할 것이 있다면 그전의 pr 과 일관성을 위해 수정해줘
+````
