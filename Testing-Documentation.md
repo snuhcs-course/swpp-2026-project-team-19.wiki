@@ -43,6 +43,7 @@
 | 1.2 | 2026-10-21 | Added the AI component: AI CI schedule and merge check (1.1, 1.3, 1.4), and the AI unit-test plan and results (2.1, 2.2). |
 | 1.3 | 2026-10-21 | Added the backend unit-test plan and results, including deliberate-failure runs for a failing test and for coverage under 98% (2.1, 2.2); grouped Section 2 by component, with one shared Frameworks list; mapped every test case to the requirements updated for Iteration 2 (FR 4.1–4.8, NFR 5–9) and rebuilt the requirements-to-test matrix around them (3.2); added backend cases for search, bar detail and location, and sign-in, planned device cases, and owner-flow cases with the screen cases deferred to Iteration 3 (3.3–3.6); small updates to 1.1, 1.2, and 1.4. |
 | 1.4 | 2026-10-23 | Recorded the Iteration 2 Galaxy S23 manual device check, added Android customer, nearby/map and login device cases, and updated the requirements-to-test matrix. |
+| 1.5 | 2026-10-23 | Added the backend regression checks of I2-P40 as cases BD-30, CS-28, CS-29 and LG-19, and widened BD-13, BD-14 and OW-09 to the map-area and bar-name APIs (3.3–3.6, 3.2); updated the backend results to 918 tests and kept only the representative CI runs (2.2.2); updated the Android commands to the two app flavors and the Android results to 110 tests in 14 files (1.3, 2.1.1, 2.2.1); joined the cases added in 1.4 to their tables so they render. |
 
 ---
 
@@ -80,7 +81,7 @@ Test locations and naming:
 | Every PR that changes `backend/`, `ai/catalog/`, `eval/`, or the backend workflow | Backend tests with coverage on PostgreSQL 18 | GitHub Actions (`Backend CI/CD`) |
 | Every push to `main` with the same paths | The same backend tests, then deployment to production only if they pass | GitHub Actions (`Backend CI/CD`) |
 | After each deployment | `GET /health` must report the commit that was just deployed as its `version`; otherwise the deploy job fails | GitHub Actions (`Backend CI/CD`, `deploy` job) |
-| Every PR open/update/reopen and `main` push (Android-relevant paths detected in-job: `android/**`, shared Gradle files, Android workflow); manual dispatch available | `:app:lintDebug`, `:app:testDebugUnitTest`, `:app:assembleDebug`; unrelated PRs skip Android build jobs | GitHub Actions (`Android CI`, `.github/workflows/android-ci.yml`) |
+| Every PR open/update/reopen and `main` push (Android-relevant paths detected in-job: `android/**`, shared Gradle files, Android workflow); manual dispatch available | Lint, unit tests, and a debug build of both app flavors (`customer`, `developer`); unrelated PRs skip Android build jobs | GitHub Actions (`Android CI`, `.github/workflows/android-ci.yml`) |
 | Every PR open/update/reopen and `main` push (AI-relevant paths detected in-job: `ai/**`, `backend/app/matching/**`, `backend/app/core/**`, the AI workflow); manual dispatch available | All `ai/` unit tests with coverage, then a check of the test count and skips (see 2.1). Offline: no API keys or network calls | GitHub Actions (`AI CI`) |
 | Before each demo | End-to-end customer search and bar detail on Galaxy S22 and S23 with the build used in the demo | Manual |
 
@@ -111,16 +112,16 @@ Proposed forward-looking goals, not retrospectively achieved thresholds.
 
 | Architectural layer | Proposed line-coverage goal | Justification / verification status |
 |---|---:|---|
-| ViewModels (Search, Bar Detail, Auth) | ≥ 80% | Branching state transitions and error/retry paths; **not measured** (no coverage collector configured). |
+| ViewModels (Search, Bar Detail, Nearby Bars, Map Discovery, Map Place Search, Auth) | ≥ 80% | Branching state transitions and error/retry paths; **not measured** (no coverage collector configured). |
 | Mappers and DTO contract code | ≥ 85% | Deterministic contract parsing and conversions; **not measured**. |
 | Android repositories / network adapters | ≥ 70% | Network boundaries to be isolated by fakes; **not measured**. |
 | Jetpack Compose View / Kakao SDK UI | Excluded from JVM line-coverage target | UI behavior needs manual Galaxy S22/S23 checks (or later instrumentation); JVM tests do not validate rendering. |
 
-These are proposed Android-only targets for the **next measured baseline**, pending team agreement. `:app:testDebugUnitTest` currently checks correctness but does not generate a coverage percentage or JaCoCo screenshot. Accordingly no numeric actual/goal attainment is claimed for Iteration 2. Adding coverage instrumentation is future work, separate from I2-P37/P38.
+These are proposed Android-only targets for the **next measured baseline**, pending team agreement. The unit-test tasks currently check correctness but do not generate a coverage percentage or JaCoCo screenshot. Accordingly no numeric actual/goal attainment is claimed for Iteration 2. Adding coverage instrumentation is future work, separate from I2-P37/P38.
 
 ##### Scope & Exclusions
 
-- **Included:** customer search state and mapping, published bar-menu detail, coordinate validation for map navigation, Google/Supabase authentication state, DTO contract handling, and the existing owner review-mapping tests. Loading, Success, Empty, Error, and Retry are covered where they apply. All test doubles are local and deterministic.
+- **Included:** customer search state and mapping, published bar-menu detail, coordinate validation for map navigation, nearby-bar cards, map discovery and map place search, Google/Supabase authentication state, and DTO contract handling. Loading, Success, Empty, Error, and Retry are covered where they apply. All test doubles are local and deterministic.
 - **Excluded from JVM tests:** generated `BuildConfig`, third-party SDK internals, UI rendering, real device permissions, and emulator end-to-end runs. A green debug APK build does not prove on-device login, map rendering, or end-to-end behavior.
 - **Known contract discrepancy:** `SearchResultsViewModelTest.backendQueryValidationCodesReturnToInputWithoutRetry` treats `MISSING` as an editable invalid query, while API 3.10.5 treats a missing query parameter as an app bug (general error). No spec-aligned claim is made for that assertion; it is a follow-up frontend issue, not a reason to change the API contract.
 
@@ -129,10 +130,12 @@ These are proposed Android-only targets for the **next measured baseline**, pend
 Run at the repository root. Use the checked-in Gradle Wrapper 9.5.1, JDK 17, Android Gradle Plugin 9.3.1, compile SDK 37 and Android SDK command-line tools. CI uses Ubuntu 24.04 and `android-actions/setup-android@v3` with `platform-tools`; Gradle resolves the compile platform. No service credentials are required for the debug compile.
 
 ```bash
-./gradlew :app:lintDebug --no-daemon
-./gradlew :app:testDebugUnitTest --no-daemon
-./gradlew :app:assembleDebug --no-daemon
+./gradlew :app:lintCustomerDebug :app:lintDeveloperDebug --no-daemon
+./gradlew :app:testCustomerDebugUnitTest :app:testDeveloperDebugUnitTest --no-daemon
+./gradlew :app:assembleCustomerDebug :app:assembleDeveloperDebug --no-daemon
 ```
+
+The app has two flavors since PR #53, so the single-variant tasks used in the runs of 2026-10-18 (`:app:testDebugUnitTest` and the others) no longer exist.
 
 The Android workflow is `.github/workflows/android-ci.yml` (`Android CI`). It runs on PR open/update/reopen/ready-for-review, `main` push, and manual dispatch; an internal change job filters `android/**` plus shared Gradle/build files and this workflow. Android checks are `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK`. Reports are uploaded as `android-lint-reports` and `android-unit-test-reports`; the APK is `android-debug-apk`. Job failures are not suppressed; even failed JUnit runs upload diagnostic reports. A Python standard-library summary counts tests/failures/errors/skips and rejects a successful but zero-test run.
 
@@ -226,6 +229,7 @@ All evidence below is GitHub-hosted Actions execution, not local-only YAML revie
 | 2026-10-18 | `0ccfaf7` / PR #38 | `:app:lintDebug`, `:app:testDebugUnitTest`, `:app:assembleDebug` | All three passed; test/lint reports and debug APK uploaded | [Successful PR run #39052646147](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052646147) |
 | 2026-10-18 | `4467a71` / isolated PR #40 | `:app:testDebugUnitTest` | Expected failure: 54 tests executed, 1 intentional `AssertionError`; lint and APK build passed | [Deliberate failure #39052068445](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052068445) |
 | 2026-10-18 | `a0053aa` / PR #40 after removal | `:app:lintDebug`, `:app:testDebugUnitTest`, `:app:assembleDebug` | All three passed; test-only PR #40 closed without merge | [Restored run #39052354880](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052354880) |
+| 2026-10-21 | `15cae69` / push to `main` (PR #53 merged) | Lint, unit tests, and debug APK of both flavors | All four Android jobs passed | [Run #144](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39482416799) |
 
 ##### Iteration 2 Manual Device Verification
 
@@ -259,15 +263,15 @@ No coverage screenshots or numerical pass-against-threshold judgments can be sup
 
 ##### Test Counts & Known Failures
 
-At the passing PR baseline, 53 local JVM tests across 8 `*Test.kt` files passed. No failing test was retained. The isolated deliberate-failure run had 54 tests, 1 expected failed assertion; after removing that file the green baseline was restored. Tests that require actual Kakao map rendering, Google account selection, Supabase integration, and Galaxy S22/S23 end-to-end execution are **not covered by this CI**. Separate reported Galaxy S23 manual checks are recorded above; Galaxy S22 and the customer-flavor APK remain unverified.
+110 local JVM tests in 14 `*Test.kt` files, all passing for each flavor. Run #144 passed at `15cae69`; the counts below are from a local run of the same Android code. The first baseline (PR #38, 2026-10-18) had 53 tests in 8 files; PR #53 added the nearby and map tests and removed the owner review-mapping test. No failing test was retained. The isolated deliberate-failure run had 54 tests, 1 expected failed assertion; after removing that file the green baseline was restored. Tests that require actual Kakao map rendering, Google account selection, Supabase integration, and Galaxy S22/S23 end-to-end execution are **not covered by this CI**. Separate reported Galaxy S23 manual checks are recorded above; Galaxy S22 and the customer-flavor APK remain unverified.
 
-| Android test area | Test files | Tests in baseline | CI result |
+| Android test area | Test files | Tests | CI result |
 |---|---:|---:|---|
 | Customer search (mapping and ViewModel) | 2 | 17 | Passed |
-| Bar detail, menu DTO and map target | 3 | 16 | Passed |
+| Bar detail, menu DTO and map target | 3 | 17 | Passed |
+| Nearby bars and map (nearby cards, map discovery, map place search, their DTOs and repositories) | 7 | 58 | Passed |
 | Auth / session and current-user DTO | 2 | 18 | Passed |
-| Existing owner review mapping | 1 | 2 | Passed |
-| **Android total** | **8** | **53** | **53 passed, 0 failed** |
+| **Android total** | **14** | **110** | **110 passed, 0 failed (each flavor)** |
 
 I2-P38 demonstrates **failure detection and recovery**, but NOT automatic Merge blocking. No fixed test case was deleted to obtain the final pass. The temporary `IntentionalCiFailureTest.kt` was on isolated PR #40 only and was removed before that PR was closed.
 
@@ -275,48 +279,50 @@ I2-P38 demonstrates **failure detection and recovery**, but NOT automatic Merge 
 
 ##### Test Run Information
 
-All runs are GitHub-hosted `Backend CI/CD` runs. The two failures come from Draft PR #56, a test-only branch that was closed without merging.
+All runs are GitHub-hosted `Backend CI/CD` runs. The table keeps a pull-request run, the runs that show a failure being caught, and the latest `main` run; it is updated when this document is revised, not on every merge. The two failures come from Draft PR #56, a test-only branch that was closed without merging.
 
 | Date (KST) | Revision / event | Command or check | Result | Evidence |
 |---|---|---|---|---|
 | 2026-10-21 | `de65a6f` / PR #54 | `backend-tests` | 902 passed, coverage 98.95%; `deploy` skipped (pull request) | [Run #48](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39468927170) |
-| 2026-10-21 | `74e4d59` / push to `main` (PR #54 merged) | `backend-tests`, then `deploy` | Tests passed; deployed, and `/health` reported the new commit | [Run #49](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39469492856) |
 | 2026-10-21 | `95342b7` / Draft PR #56 | `backend-tests` | Expected failure: one deliberately failing test failed, 902 passed; `deploy` did not run | [Run #52](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39542929435) |
 | 2026-10-21 | `50286db` / Draft PR #56 | `backend-tests` | Expected failure: all 902 tests passed, but coverage was 97.60%, under 98%; `deploy` did not run | [Run #54](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39553703145) |
+| 2026-10-23 | `9f71adc` / push to `main` (PR #60 merged) | `backend-tests`, then `deploy` | 918 passed, coverage 98.95%; deployed, and `/health` reported the new commit | [Run #62](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39949819819) |
 
 A failing `backend-tests` job marks the PR check as failed. On `main`, the same failure would also stop the deployment, because `deploy` needs `backend-tests`. The coverage check compares the total at two decimals (PR #57).
 
 ##### Coverage by Component
 
-Measured on 2026-10-21 with the commands in 2.1 at `15cae69`; the backend code is the same as in run #49.
+Measured on 2026-10-23 with the commands in 2.1 at `9f71adc`, the commit of run #62.
 
 | Component | Frameworks | Target | Actual | Date | Command / Report |
 |---|---|---|---|---|---|
-| Routes (`app/api`) | pytest, pytest-cov | 100% | 100% | 2026-10-21 | `pytest --cov` |
-| Schemas and core (`app/schemas`, `app/core`) | pytest, pytest-cov | 100% | 100% | 2026-10-21 | Same |
-| Services (`app/services`) | pytest, pytest-cov | 98% | 99.25% | 2026-10-21 | Same |
-| Matching (`app/matching`) | pytest, pytest-cov | 95% | 96.68% | 2026-10-21 | Same |
-| Extraction (`app/extraction`) | pytest, pytest-cov | 95% | 99.30% | 2026-10-21 | Same |
-| Adapters (`app/adapters`) | pytest, pytest-cov | 95% | 99.36% | 2026-10-21 | Same |
-| **Whole backend (`backend/app`)** | pytest, pytest-cov | **98% (enforced)** | **98.95%** | 2026-10-21 | `pytest --cov`; CI enforces it in every `backend-tests` run |
+| Routes (`app/api`) | pytest, pytest-cov | 100% | 100% | 2026-10-23 | `pytest --cov` |
+| Schemas and core (`app/schemas`, `app/core`) | pytest, pytest-cov | 100% | 100% | 2026-10-23 | Same |
+| Services (`app/services`) | pytest, pytest-cov | 98% | 99.25% | 2026-10-23 | Same |
+| Matching (`app/matching`) | pytest, pytest-cov | 95% | 96.74% | 2026-10-23 | Same |
+| Extraction (`app/extraction`) | pytest, pytest-cov | 95% | 99.30% | 2026-10-23 | Same |
+| Adapters (`app/adapters`) | pytest, pytest-cov | 95% | 99.36% | 2026-10-23 | Same |
+| **Whole backend (`backend/app`)** | pytest, pytest-cov | **98% (enforced)** | **98.95%** | 2026-10-23 | `pytest --cov`; CI enforces it in every `backend-tests` run |
 
 All layers meet their goals. `app/matching` is the lowest: a few rare branches in the matching rules (`staged.py`) and the catalog lookups are not exercised.
 
 ##### Test Counts & Known Failures
 
-902 tests in 50 files, all passing in run #49.
+918 tests in 50 files, all passing in run #62. Since version 1.3 (902 tests), PR #58 added 4 tests that check which matching rule decided each candidate, and PR #60 added 12 regression tests (cases CS-28, CS-29, LG-19) and extended the cross-API tests to the map-area and bar-name APIs (BD-13, BD-14, BD-30).
 
 | Backend test area | Test files | Tests | CI result |
 |---|---:|---:|---|
-| Authentication and permissions (Supabase tokens, temporary login, `/api/me`, the permission table of every route) | 7 | 145 | Passed |
-| Customer search and bars (product search, aliases, nearby bars, map area, bar names, bar menu) | 10 | 249 | Passed |
+| Authentication and permissions (Supabase tokens, temporary login, `/api/me`, the permission table of every route) | 7 | 152 | Passed |
+| Customer search and bars (product search, aliases, nearby bars, map area, bar names, bar menu) | 10 | 254 | Passed |
 | Menu import, review, and publishing (upload, processing, review, apply, draft diff, operator bar list, catalog search) | 12 | 170 | Passed |
 | Extraction and storage (Gemini, hybrid with CLOVA OCR, response parsing, photo storage) | 5 | 153 | Passed |
-| Matching and normalization (exact alias, rules S1–S3, catalog lookups, alias renormalization) | 6 | 102 | Passed |
+| Matching and normalization (exact alias, rules S1–S3, catalog lookups, alias renormalization) | 6 | 106 | Passed |
 | Platform and scripts (errors, OpenAPI, access log, health, settings, seed and reset scripts, deploy files) | 10 | 83 | Passed |
-| **Backend total** | **50** | **902** | **902 passed, 0 failed** |
+| **Backend total** | **50** | **918** | **918 passed, 0 failed** |
 
 No test is skipped when `POSTGRES_TEST_DATABASE` is set, as it is in CI.
+
+Known slow runs: from PR #37 until PR #59, the test step sometimes took 5–14 minutes instead of about 1, stalling in `test_search_catalog_aliases.py`. Autovacuum could leave the catalog tables with a row estimate of 0, so PostgreSQL planned the alias searches as full scans. PR #59 runs `ANALYZE` after seeding the catalog in that test. No test failed because of it, but one PR run was cancelled and run again.
 
 #### 2.2.3 AI
 
@@ -430,14 +436,14 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | FR4.1-AC5 Search failure | CS-12, CS-27 | CS-06 |  |
 | FR4.1-AC6 No canonical product match | CS-09, CS-26 | CS-16 |  |
 | FR4.1-AC7 No bars serving a matched product | CS-08, CS-26 | CS-07 |  |
-| FR4.2-AC1 Result information | CS-10, CS-25 | CS-18, CS-19, CS-22 |  |
+| FR4.2-AC1 Result information | CS-10, CS-25 | CS-18, CS-19, CS-22, CS-28 |  |
 | FR4.2-AC2 Distance information | — | CS-20, CS-21 | No Android case for the screen |
 | FR4.2-AC3 Selecting a result | CS-24 (Manual, S23) | — | S22 and customer-flavor device check remain open |
 | FR4.3-AC1 Opening bar details | BD-01, BD-03, BD-05, BD-06, BD-23 | BD-09, BD-18 |  |
 | FR4.3-AC2 Menu freshness | BD-23 | BD-11, BD-12, BD-13, BD-14 | S23 developer flavor only |
 | FR4.3-AC3 Viewing the bar location | BD-07, BD-25, BD-27 | BD-09 |  |
 | FR4.3-AC4 Copying the address | BD-24 | — | S23 manual device check |
-| FR4.3-AC5 Missing menu and recovery | BD-02, BD-04, BD-08, BD-25 | BD-10, BD-11, BD-15, BD-16, BD-17 |  |
+| FR4.3-AC5 Missing menu and recovery | BD-02, BD-04, BD-08, BD-25 | BD-10, BD-11, BD-15, BD-16, BD-17, BD-30 |  |
 | FR4.7-AC1 Nearby bar cards | BD-26 | BD-19 | S23 developer flavor only |
 | FR4.7-AC2 Map discovery | BD-27 | BD-20 | S23 developer flavor only |
 | FR4.7-AC3 Searching within the map | BD-28 | BD-21 | S23 developer flavor only |
@@ -445,18 +451,19 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | FR4.8-AC1 Guest access | LG-01, LG-18 | CS-23 |  |
 | FR4.8-AC2 Optional Google sign-in | LG-03, LG-08, LG-18 | LG-09, LG-10, LG-11, LG-12, LG-13, LG-14 |  |
 | FR4.8-AC3 Cancelled or failed sign-in | LG-04, LG-05, LG-18 (cancel only) | — |  |
-| FR4.8-AC4 Session restoration and sign-out | LG-01, LG-02, LG-06, LG-07, LG-18 | — |  |
+| FR4.8-AC4 Session restoration and sign-out | LG-01, LG-02, LG-06, LG-07, LG-18 | LG-19 |  |
 | NFR-6 Recoverable failures | CS-12, CS-27, BD-04, BD-25, LG-06, OW-17 (Deferred I3) | CS-06, BD-17, OW-05 |  |
 | NFR-7 Menu update date in results | CS-10, CS-25, BD-23 | CS-18, CS-22, BD-12, BD-14 |  |
 | NFR-8 Explicit empty states | CS-08, CS-09, CS-26, BD-02 | CS-07, CS-16, BD-10, BD-11 |  |
 | NFR-9 Galaxy S22 and S23 | BD-22 (Planned; S23 developer flavor checked separately) | — | S22 not tested; customer-flavor cross-device requirement remains unverified |
 
-**Permissions (no FR; API spec and task I2-05B)**
+**Permissions and search cost (no FR; API spec and tasks I2-05B, I2-20B)**
 
 | Requirement | Android cases | Backend cases |
 |---|---|---|
 | API 2.2 Permissions per route | — | LG-16, LG-17 |
 | API 3.1.4 Roles come from the database | — | LG-15 |
+| API 3.10 Search queries do not grow with the results | — | CS-29 |
 
 **Owner requirements (FR 4.4–4.6, NFR-5)**
 
@@ -507,10 +514,11 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `CS-22` | Menu update date follows the latest publish | `FR4.2-AC1`, `NFR-7`, `API 3.10.3` | `Integration` | The menu is published again | `GET /api/search/bars` before and after | `menuUpdatedAt` moves to the new publish time, in UTC | Haeul Yang | `backend/tests/test_search_api.py::test_menu_updated_at_follows_the_latest_publish` | `Automated` |
 | `CS-23` | Guest search ignores any token | `FR4.1-AC1`, `FR4.8-AC1`, `API 3.1.5`, `I2-05B` | `Integration` | Expired, invalid, and valid tokens; Supabase keys out of reach | `GET /api/search/bars` with and without `Authorization` | The same `200` result as a guest; signing keys are not looked up | Haeul Yang | `backend/tests/test_search_api.py::test_guest_search_ignores_any_token` | `Automated` |
 | `CS-24` | Selecting a result opens that bar's detail | `FR4.2-AC3` | `Device` | Search results are shown | Tap a result card | The bar detail of the same bar opens; back returns to the results | Hojin Nam | Manual | `Manual` |
-
 | `CS-25` | Guest search, Korean/English names and result fields on device | `FR4.1-AC1`, `FR4.1-AC2`, `FR4.1-AC3`, `FR4.2-AC1`, `NFR-7` | `Device` | S23 developer build connected to deployed backend, Guest mode | Search in Korean and English; inspect bar, whisky, price, pour size and menu date | Both queries work without login, and results display the corresponding fields | Hojin Nam | Manual | `Manual` |
 | `CS-26` | Distinct canonical-no-match and no-serving-bars screens | `FR4.1-AC6`, `FR4.1-AC7`, `NFR-8` | `Device` | S23 developer build; test queries for both response states | Submit each query and inspect the empty state | Two distinct explanations rather than the same generic empty result | Hojin Nam | Manual | `Manual` |
 | `CS-27` | Search network failure provides Retry | `FR4.1-AC5`, `NFR-6` | `Device` | S23 developer build; a recoverable search failure can be reproduced | Trigger/observe failure and tap Retry | Error appears and the search can be retried | Hojin Nam | Manual | `Manual` |
+| `CS-28` | Every result field is sent, with missing values as null | `FR4.2-AC1`, `API 3.10.3`, `I2-20B` | `Integration` | A product with no age or edition, an option with no label or pour size, no location sent | `GET /api/search/bars?query=…` | Exactly the fields of the spec at each level (response, `matchedProducts`, `items`, `options`); `distanceMeters`, `ageYears`, `editionName`, `optionLabel`, and `pourMl` are `null`, not left out | Haeul Yang | `backend/tests/test_search_api.py::test_every_field_is_sent_even_when_its_value_is_missing` | `Automated` |
+| `CS-29` | The number of database queries does not grow with the results | `API 3.10`, `I2-20B` | `Integration` | One bar row, then more than 10 rows, for a brand, an exact-alias (with location), and a partial query | Count the SQL statements of each search | The same number of statements for 1 and 10+ rows; every statement is a `SELECT` | Haeul Yang | `backend/tests/test_search_api.py::test_the_number_of_queries_does_not_grow_with_the_results` | `Automated` |
 
 ### 3.4 Bar Detail and Location Cases (FR 4.3, 4.7)
 
@@ -528,8 +536,8 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `BD-10` | A bar without a published menu returns an empty menu | `FR4.3-AC5`, `NFR-8`, `API 3.9.1` | `Integration` | A bar that never published a menu | `GET /api/bars/{barId}/menu` | `200`; `menuBoardId` and `publishedAt` `null`; `items` empty | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_bar_without_menu_board_returns_empty_menu` | `Automated` |
 | `BD-11` | A menu with every item removed keeps its id and date | `FR4.3-AC2`, `FR4.3-AC5`, `NFR-8`, `API 3.9.1` | `Integration` | A published menu with no items | `GET /api/bars/{barId}/menu` | `200`; `menuBoardId` and `publishedAt` set; `items` empty | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_board_with_every_item_removed_keeps_its_id_and_date` | `Automated` |
 | `BD-12` | Publishing again keeps the menu and moves its date | `FR4.3-AC2`, `NFR-7`, `API 3.9` | `Integration` | A published menu with an older date | Publish a review, then get the menu | Same `menuBoardId`; later `publishedAt` | Haeul Yang | `backend/tests/test_menu_publish.py::test_publishing_again_keeps_the_board_and_moves_its_date` | `Automated` |
-| `BD-13` | An import not yet applied changes nothing customers see | `FR4.3-AC2`, `API 3.9.2` | `Integration` | An import that is `uploaded`, `processing`, `ready_for_review`, or `failed` | Get the menu, search, and nearby bars | The published menu and its date are unchanged in all three | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_an_import_not_applied_changes_no_view` | `Automated` |
-| `BD-14` | Search, nearby bars, and bar menu agree on the bar and the update date | `FR4.3-AC2`, `NFR-7`, `API 3.9.4` | `Integration` | An import is applied | Get the menu, search, and nearby bars | Same name, address, coordinates, and update time in all three | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_applying_the_import_moves_the_time_in_every_view` | `Automated` |
+| `BD-13` | An import not yet applied changes nothing customers see | `FR4.3-AC2`, `API 3.9.2` | `Integration` | An import that is `uploaded`, `processing`, `ready_for_review`, or `failed` | Get the menu, search, nearby bars, map area, and bar names | The published menu and its date are unchanged; search, nearby, and map show that date, and all five show the same bar | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_an_import_not_applied_changes_no_view` | `Automated` |
+| `BD-14` | Every customer view agrees on the bar and the update date | `FR4.3-AC2`, `NFR-7`, `API 3.9.4` | `Integration` | An import is applied | Get the menu, search, nearby bars, map area, and bar names | Same name, address, and coordinates in all five; the same new update time in all but bar names, which has no time | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_applying_the_import_moves_the_time_in_every_view` | `Automated` |
 | `BD-15` | Unknown or malformed bar id is not found | `FR4.3-AC5`, `API 3.9.3` | `Integration` | No bar with the id | `GET /api/bars/{barId}/menu` with a random or malformed id | `404 BAR_NOT_FOUND` with `details.barId` | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_unknown_bar_returns_bar_not_found` | `Automated` |
 | `BD-16` | An inactive bar is hidden from guests and customers | `FR4.3-AC5`, `API 3.9` | `Integration` | An inactive bar | Get its menu as a guest and as a customer | `404 BAR_NOT_FOUND` for both | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_inactive_bar_is_hidden_from_anonymous_and_customer` | `Automated` |
 | `BD-17` | After a 401, the same request without a token succeeds | `FR4.3-AC5`, `NFR-6`, `API 3.1.5` | `Integration` | An invalid token | Get the menu with the token, then without | `401`, then `200` as a guest | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_after_a_401_the_same_request_without_a_token_succeeds` | `Automated` |
@@ -538,7 +546,6 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `BD-20` | Map area returns every active bar inside it | `FR4.7-AC2`, `API 3.13`, `I2-A20` | `Integration` | Bars inside and outside the area | `GET /api/search/map-bars?south=…&west=…&north=…&east=…` | Every active bar inside the area, edges included, with coordinates and `menuUpdatedAt` | Haeul Yang | `backend/tests/test_map_bars_api.py::test_returns_every_active_bar_inside_the_area_with_its_fields` | `Automated` |
 | `BD-21` | Bar-name search returns the bar with its coordinates | `FR4.7-AC3`, `API 3.11.11`, `I2-A20` | `Integration` | A bar whose name contains the query | `GET /api/search/bar-names?query=…` | The bar with `latitude` and `longitude` | Haeul Yang | `backend/tests/test_bar_names_api.py::test_finds_a_bar_by_part_of_its_name_with_every_field` | `Automated` |
 | `BD-22` | Customer search and bar detail work end to end on Galaxy S22 and S23 | `NFR-9`, `I2-22A` | `Device` | The customer build installed on each device | Search a whisky, open a bar, open its map, go back | Each step works on both devices | Hojin Nam | Manual | `Planned` |
-
 | `BD-23` | Bar detail presents whole menu, prices, options and update date | `FR4.3-AC1`, `FR4.3-AC2`, `NFR-7` | `Device` | S23 developer build and a bar with a published menu | Open bar detail and inspect the full menu, options and date | Entries, prices, pour sizes and update date are displayed as supplied | Hojin Nam | Manual | `Manual` |
 | `BD-24` | Copy bar address with feedback | `FR4.3-AC4` | `Device` | S23 developer build; bar location screen has an address | Tap the address card | Address is copied to clipboard and a confirmation is displayed | Hojin Nam | Manual | `Manual` |
 | `BD-25` | Missing coordinates and recoverable bar-detail failure | `FR4.3-AC3`, `FR4.3-AC5`, `FR4.7-AC4`, `NFR-6` | `Device` | S23 developer build; missing-coordinate and failing-load scenarios available | Open these states; use the recovery action | No fabricated map location; recoverable failure offers working recovery | Hojin Nam | Manual | `Manual` |
@@ -546,6 +553,7 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `BD-27` | Nearby map markers open bar detail and support Back | `FR4.7-AC2`, `FR4.3-AC3` | `Device` | S23 developer build; map data available | Open nearby map, select marker, view detail, go Back | Map and marker work; Back returns to the prior screen | Hojin Nam | Manual | `Manual` |
 | `BD-28` | Map search finds bars and places | `FR4.7-AC3` | `Device` | S23 developer build; map open | Search for a bar name and a place | Map responds to each supported search | Hojin Nam | Manual | `Manual` |
 | `BD-29` | Location denial provides an alternative path | `FR4.7-AC4` | `Device` | S23 developer build; location permission denied | Open nearby/map discovery | App provides a usable state instead of blocking guest use | Hojin Nam | Manual | `Manual` |
+| `BD-30` | A deactivated bar leaves every customer view | `FR4.3-AC5`, `API 3.9.3`, `I2-20B` | `Integration` | A bar with a published menu, listed in every view, is then made inactive | Get the menu, search, nearby bars, map area, and bar names | `404 BAR_NOT_FOUND` for the menu; the bar is in none of the four lists, so reloading the results after the 404 drops it | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_a_deactivated_bar_leaves_every_view` | `Automated` |
 
 ### 3.5 Login Cases (FR 4.8)
 
@@ -568,8 +576,8 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `LG-15` | Token claims never grant a role | `API 3.1.4`, `I2-05B` | `Integration` | A customer whose token claims `operator` | Call an operator API | `403 FORBIDDEN`; the role comes from the database | Haeul Yang | `backend/tests/test_auth_permissions.py::test_token_claims_never_grant_a_role` | `Automated` |
 | `LG-16` | A customer cannot call operator APIs | `API 2.2`, `I2-05B` | `Integration` | A signed-in customer | Call an operator API | `403 FORBIDDEN` | Haeul Yang | `backend/tests/test_auth_permissions.py::test_customer_cannot_call_operator_api` | `Automated` |
 | `LG-17` | Protected routes reject a guest | `API 2.2`, `I2-05B` | `Integration` | No token | Call every protected route | `401 UNAUTHENTICATED` for each | Haeul Yang | `backend/tests/test_route_permissions.py::test_guest_is_unauthenticated` | `Automated` |
-
 | `LG-18` | Guest use, Google sign-in, cancellation, session restore and logout on device | `FR4.8-AC1`, `FR4.8-AC2`, `FR4.8-AC3`, `FR4.8-AC4` | `Device` | S23 developer build; Wi-Fi; configured Google/Supabase sign-in | Search as guest; sign in; cancel a separate attempt; reopen app; log out | Guest search works; success shows member state; cancellation stays guest; session restores; logout returns to guest | Hojin Nam | Manual | `Manual` |
+| `LG-19` | A GET /api/me that changes nothing keeps `updatedAt` | `FR4.8-AC4`, `API 3.2`, `I2-20B` | `Integration` | An existing user; the app calls `GET /api/me` on every start | Call again with the same token, the same email with spaces around it, or another Google name | `updatedAt` unchanged; it moves only when the email or the role changes | Haeul Yang | `backend/tests/test_users_api.py::test_a_call_that_changes_nothing_keeps_updated_at` | `Automated` |
 
 ### 3.6 Owner Flow Cases
 
@@ -585,7 +593,7 @@ The server side of the owner flow (upload, processing, review, publishing, and m
 | `OW-06` | The review data shows each line's name, prices, pour sizes, and candidates | `FR4.4-AC4`, `FR4.5-AC1`, `API 5.4` | `Integration` | An import `ready_for_review` | `GET /api/menu-imports/{id}` | Items with extracted name and options, candidate products, and proposed changes | Haeul Yang | `backend/tests/test_menu_import_review_api.py::test_review_payload` | `Automated` |
 | `OW-07` | Corrections and decisions are recorded | `FR4.5-AC3`, `API 8.1` | `Integration` | An import `ready_for_review` | Submit decisions that correct names, prices, and pour sizes | Each line and option stores the reviewer's decision and corrected values | Haeul Yang | `backend/tests/test_menu_review_apply_api.py::test_decisions_are_recorded_on_items_and_options` | `Automated` |
 | `OW-08` | Applying the review publishes the menu and makes it searchable | `FR4.5-AC5`, `API 8.8` | `Integration` | An import `ready_for_review` | `POST /api/menu-imports/{id}/review-and-apply` | `200` `applied`; the bar menu and customer search show the new items | Haeul Yang | `backend/tests/test_menu_review_apply_api.py::test_review_to_customer_search` | `Automated` |
-| `OW-09` | Nothing is published until the review is applied | `FR4.5-AC6`, `NFR-5`, `API 3.9.2` | `Integration` | An import `uploaded`, `processing`, `ready_for_review`, or `failed` | Get the bar menu, search, and nearby bars | The published menu and its date are unchanged | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_an_import_not_applied_changes_no_view` | `Automated` |
+| `OW-09` | Nothing is published until the review is applied | `FR4.5-AC6`, `NFR-5`, `API 3.9.2` | `Integration` | An import `uploaded`, `processing`, `ready_for_review`, or `failed` | Get the bar menu, search, nearby bars, map area, and bar names | The published menu and its date are unchanged | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_an_import_not_applied_changes_no_view` | `Automated` |
 | `OW-10` | A review based on outdated data is rejected | `FR4.5-AC4`, `API 9.4` | `Integration` | The review version changed after loading | Submit with the old `reviewVersion` | `409 REVIEW_OUTDATED`; nothing is applied | Haeul Yang | `backend/tests/test_menu_review_apply_api.py::test_an_old_review_version_is_outdated` | `Automated` |
 | `OW-11` | Korean and English names of one product resolve to the same product | `FR4.6-AC1`, `API 3.10.1` | `Unit` | A line written as "Korean / English" for one product | Resolve it | `exact_match` to that product | Haeul Yang | `backend/tests/test_resolve.py::test_bilingual_both_parts_same_product` | `Automated` |
 | `OW-12` | Different ages stay separate products | `FR4.6-AC2` | `Unit` | A line whose age differs from the matched product | Resolve it | `ambiguous`, never `exact_match` | Haeul Yang | `backend/tests/test_resolve_staged.py::test_age_conflict_is_never_exact` | `Automated` |
