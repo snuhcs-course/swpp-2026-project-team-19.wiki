@@ -35,6 +35,7 @@
 | 1.7 | 2026-10-21 | Revised Section 2 for Iteration 2: rewrote the Android app design for the customer and developer builds, sign-in, the map, and the nearby carousel (2.1); updated the backend layers with a new diagram, the package layout, the class diagrams (split in three), and request handling for Supabase sign-in, public routes, `500` errors, and the access log (2.2); bar coordinate checks, user creation, and UUIDv5 seed ids (2.3); the new public search endpoints, examples, and errors (2.4); hybrid extraction and the matching rules in the pipeline (2.5); the corrected search order (2.6); and Supabase authentication, the temporary login still used by the developer build, location privacy, and CLOVA OCR in the security notes (2.7). |
 | 1.8 | 2026-10-23 | Added `evidence.rule` (`alias`, `S1`, `S2`, `S2b`, `S3`), recorded since I2-A22, to the `resolution_candidates` table and its menu import example (2.3), the review API example (2.4), and the matching rules in menu import (2.6). |
 | 1.9 | 2026-10-23 | Verified Android implementation details against the repository: added rationale for build variants, MVVM and location access (1.5), and clarified SDK settings, navigation state handling, location behavior, and request logging (1.4, 2.1). |
+| 1.10 | 2026-10-23 | Redrew the Android layer diagram (2.1) and the matching-rules flowchart (2.6) in draw.io, in the style of the backend layer diagram; spaced the class-diagram annotations (`<< interface >>`) so the page also converts to PDF (2.2). |
 
 ---
 
@@ -187,35 +188,7 @@ Until owner sign-up and approval (spec 3.11) exist in Iteration 3, the owner flo
 
 #### Layered Structure
 
-```mermaid
-flowchart TB
-    subgraph UI["UI layer — ui/"]
-        SC["Compose screens<br/>(customer, auth; owner in developer build)"]
-        VM["ViewModels<br/>(StateFlow of UI state)"]
-        KM["Kakao Maps SDK<br/>(map views)"]
-    end
-    subgraph DATA["Data layer — data/"]
-        REP["Customer, nearby, map-bar,<br/>place search repositories"]
-        AUTH["AuthRepository<br/>(Supabase session)"]
-        DEV["Location (Fused), Geocoder"]
-        OWN["OwnerRepository, photo preparation<br/>(developer build)"]
-    end
-    subgraph NET["Network layer — network/"]
-        API["BottleMapApi, OwnerApi<br/>(Retrofit)"]
-        CL["ApiClient<br/>(OkHttp, Moshi, error mapping)"]
-    end
-    SC --> VM
-    SC --> KM
-    VM --> REP
-    VM --> AUTH
-    VM --> DEV
-    VM --> OWN
-    REP --> API
-    AUTH --> API
-    OWN --> API
-    API --> CL --> BE["Backend API"]
-    AUTH --> SB["Supabase Auth"]
-```
+![Android layers](docs/images/design/android-layers.drawio.svg)
 
 | Layer | Responsibility | Main classes |
 |---|---|---|
@@ -338,7 +311,7 @@ Service logic is written as Python modules of functions, and the database tables
 classDiagram
     direction LR
     class MenuExtractor {
-        <<interface>>
+        << interface >>
         +approach
         +provider
         +model_name
@@ -356,7 +329,7 @@ classDiagram
         CLOVA OCR, then Gemini
     }
     class ImageStorage {
-        <<interface>>
+        << interface >>
         +save(key, data, content_type)
         +read(key) bytes
         +delete(key)
@@ -370,7 +343,7 @@ classDiagram
         +url_ttl: timedelta
     }
     class CatalogLookup {
-        <<interface>>
+        << interface >>
         +find_product_ids_by_alias(normalized_alias) list~UUID~
         +get_product(product_id) ProductInfo
         +get_normalized_aliases(product_id) list~str~
@@ -386,7 +359,7 @@ classDiagram
         +from_seed(path)$ InMemoryCatalog
     }
     class SigningKeyProvider {
-        <<interface>>
+        << interface >>
         +get_signing_key(kid) PyJWK
     }
     class JwksSigningKeyProvider {
@@ -465,7 +438,7 @@ classDiagram
         +reviewVersion: int
     }
     class ItemDecision {
-        <<union by action>>
+        << union by action >>
         +extractedItemId: UUID
         +finalLineType
     }
@@ -1406,19 +1379,7 @@ Entity resolution links each extracted product line to an existing catalog produ
 
 **Matching rules on the server** (`backend/app/matching/resolve.py`, `staged.py`). Each step runs only when the steps before it found nothing, and `normalize` and the alias tables are the same at every step.
 
-```mermaid
-flowchart TD
-    START(["Extracted product line"]) --> N["Normalize the name"]
-    N --> EX{"Exact alias match?"}
-    EX -->|"yes"| R0["exact_match<br/>(ambiguous on an age / edition conflict)"]
-    EX -->|"no"| S1{"S1: name variants<br/>match an alias?"}
-    S1 -->|"yes"| R1["exact_match or ambiguous"]
-    S1 -->|"no"| S2{"S2 / S2b: brand at the start<br/>+ age and edition words"}
-    S2 -->|"found"| R2["exact_match only if one product fits;<br/>otherwise ambiguous"]
-    S2 -->|"nothing"| S3{"S3: alias within<br/>edit distance 1–2, same digits?"}
-    S3 -->|"yes"| R3["ambiguous (confirm recommended);<br/>exact only for one candidate at distance ≤ 1<br/>in a name with digits"]
-    S3 -->|"no"| UN["unmatched<br/>(owner picks or registers)"]
-```
+![Matching rules on the server](docs/images/design/matching-rules.drawio.svg)
 
 | Step | What it does | Example |
 |---|---|---|
