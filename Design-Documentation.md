@@ -33,6 +33,7 @@
 | 1.5 | 2026-10-20 | Updated the AI parts for Iteration 2: hybrid extraction (CLOVA OCR + Gemini) adopted over the vision LLM alone, the matching rules S1–S3 now used in menu import, the LLM matching layer and Naver Search results (evaluated, not on the server), and the AI tests in CI (1.2–1.5, 2.3, 2.5, 2.6). |
 | 1.6 | 2026-10-21 | Revised Section 1 for Iteration 2: new architecture diagram (Supabase Auth, Kakao Maps, Caddy, CLOVA OCR, GitHub Actions, customer features), sign-in, public customer APIs, and hosting in 1.1; component table with links to Section 2 in 1.2; sign-in, map, and nearby-bar flows and the corrected search order in 1.3; sign-in, maps, and CI/CD rows in 1.4; four new decisions (alias-only search, Supabase sign-in, public customer features, CI-gated deployment) and a list layout in 1.5. |
 | 1.7 | 2026-10-21 | Revised Section 2 for Iteration 2: rewrote the Android app design for the customer and developer builds, sign-in, the map, and the nearby carousel (2.1); updated the backend layers with a new diagram, the package layout, the class diagrams (split in three), and request handling for Supabase sign-in, public routes, `500` errors, and the access log (2.2); bar coordinate checks, user creation, and UUIDv5 seed ids (2.3); the new public search endpoints, examples, and errors (2.4); hybrid extraction and the matching rules in the pipeline (2.5); the corrected search order (2.6); and Supabase authentication, the temporary login still used by the developer build, location privacy, and CLOVA OCR in the security notes (2.7). |
+| 1.8 | 2026-10-23 | Added `evidence.rule` (`alias`, `S1`, `S2`, `S2b`, `S3`), recorded since I2-A22, to the `resolution_candidates` table and its menu import example (2.3), the review API example (2.4), and the matching rules in menu import (2.6). |
 
 ---
 
@@ -852,7 +853,7 @@ erDiagram
 | `extraction_runs` | The AI extraction of one image | Exactly one run per image. Retries happen inside one extraction call (up to `EXTRACTION_MAX_ATTEMPTS`, 6 by default); a run that still fails stays `failed`, and so does its import. `raw_output` keeps the full model response. |
 | `extracted_items` | One block recognized on the menu | Stores products **and** non-product blocks (section headers, descriptions, unknown). `extracted_line_type` and `initial_resolution_status` preserve the system's first decision and are never overwritten; the reviewer's decision is stored separately (`corrected_line_type`, `selected_product_id`, `review_status`). |
 | `extracted_options` | One price/size option of an extracted item | Extracted values and the reviewer's corrections are stored side by side. |
-| `resolution_candidates` | A candidate product for an extracted item | At most one row per product per item. Candidates come from the matching rules (exact alias, name variants, brand + age/edition, edit distance) and `method` is `alias`; each rule records what it found in `evidence`. |
+| `resolution_candidates` | A candidate product for an extracted item | At most one row per product per item. Candidates come from the matching rules (exact alias, name variants, brand + age/edition, edit distance) and `method` is `alias`; each rule records what it found in `evidence`, and `evidence.rule` names the rule that found the candidate (`alias`, `S1`, `S2`, `S2b`, `S3`). |
 | `menu_import_changes` | One proposed add/update/remove against the current menu | Only the latest draft is kept. Regenerating the draft replaces all rows and increments `menu_imports.review_version`. |
 
 **Enum types**
@@ -967,7 +968,7 @@ The rows are shown in the full common item format, as the mock extractor returns
 
 | Table | Row |
 |---|---|
-| `resolution_candidates` | `item-007` → Deanston 12: `candidate_rank = 1`, `score = 1.0`, `method = alias`, `evidence = {aliasExact: true}` |
+| `resolution_candidates` | `item-007` → Deanston 12: `candidate_rank = 1`, `score = 1.0`, `method = alias`, `evidence = {aliasExact: true, rule: alias}` |
 | `extracted_items` | `item-007`: `initial_resolution_status = exact_match` |
 
 **5. Draft diff** — The current menu has no Deanston 12, so the draft adds it. Nothing customer-visible changes yet.
@@ -1070,7 +1071,7 @@ At `ready_for_review`, the same request returns the review data: every extracted
       "candidates": [{
         "productId": "137a3098-…", "candidateRank": 1, "displayName": "Glenfiddich 12",
         "matchMethod": "alias", "score": 1.0,
-        "evidence": { "aliasExact": true, "matchedAlias": "글렌피딕12", "ageExact": true }
+        "evidence": { "aliasExact": true, "matchedAlias": "글렌피딕12", "ageExact": true, "rule": "alias" }
       }]
     }]
   }],
@@ -1414,7 +1415,7 @@ flowchart TD
 | S2b default product | With an age and no edition word, picks the brand's one product of that age without an edition. | `<brand> 12` → that brand's 12-year product without an edition |
 | S3 edit distance | Allows 1 different character (2 for longer names) when the digits are identical and in the same order. | `글렌피닥 15년` → Glenfiddich 15 |
 
-The first outcome is stored in `extracted_items.initial_resolution_status` (`exact_match`, `ambiguous`, `unmatched`) and is never overwritten, so matching can be measured against the owner's final choice. Candidates keep `method = alias`, and each step records what it found in `evidence` (`parenExpanded`, `brandMatch`, `ageMatch`, `editionUnmatched`, `fuzzyAlias`, `editDistance`, `multiProduct`, `confirmRecommended`).
+The first outcome is stored in `extracted_items.initial_resolution_status` (`exact_match`, `ambiguous`, `unmatched`) and is never overwritten, so matching can be measured against the owner's final choice. Candidates keep `method = alias`, and each step records what it found in `evidence` (`parenExpanded`, `brandMatch`, `ageMatch`, `editionUnmatched`, `fuzzyAlias`, `editDistance`, `multiProduct`, `confirmRecommended`). `evidence.rule` names the rule that found each candidate (`alias`, `S1`, `S2`, `S2b`, `S3`), so an `exact_match` decided by S1–S3 can be told apart from an exact alias match and false merges can be counted per rule.
 
 **LLM matching layer (evaluated, not on the server).** The design in Iteration 1 was to rerank candidates with an LLM. What was built and tested in Iteration 2 (`ai/match_llm/m3.py`, M3a) works on the lines the rules did not confirm:
 
