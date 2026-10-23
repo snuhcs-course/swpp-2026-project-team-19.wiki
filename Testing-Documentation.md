@@ -42,6 +42,7 @@
 | 1.1 | 2026-10-18 | Updated Android CI policy, unit-test plan/results, and Android test-case traceability |
 | 1.2 | 2026-10-21 | Added the AI component: AI CI schedule and merge check (1.1, 1.3, 1.4), and the AI unit-test plan and results (2.1, 2.2). |
 | 1.3 | 2026-10-21 | Added the backend unit-test plan and results, including deliberate-failure runs for a failing test and for coverage under 98% (2.1, 2.2); grouped Section 2 by component, with one shared Frameworks list; mapped every test case to the requirements updated for Iteration 2 (FR 4.1–4.8, NFR 5–9) and rebuilt the requirements-to-test matrix around them (3.2); added backend cases for search, bar detail and location, and sign-in, planned device cases, and owner-flow cases with the screen cases deferred to Iteration 3 (3.3–3.6); small updates to 1.1, 1.2, and 1.4. |
+| 1.4 | 2026-10-23 | Recorded the Iteration 2 Galaxy S23 manual device check, added Android customer, nearby/map and login device cases, and updated the requirements-to-test matrix. |
 
 ---
 
@@ -86,7 +87,7 @@ Test locations and naming:
 ### 1.4 Required Checks Before Merge
 
 - Backend: for PRs that change the backend paths in 1.3, the `backend-tests` job must pass, including a total coverage of at least 98% for `backend/app`, with line and branch coverage combined into one number (`branch = true`, `fail_under = 98`). A failing run blocks deployment of `main`.
-- Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass. Checks appear in PR #38.
+- Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass.
 - AI: for AI-relevant PRs, `AI / changes` and `AI / unit tests` must pass. `AI / unit tests` fails when a test fails, when fewer tests run than `min_tests` in `ai/ci/test_policy.json`, or when a test is skipped or xfailed without being listed there. Coverage is reported against the targets in 2.1 but does not fail the run.
 - These checks are not enforced by GitHub: the professor-owned repository does not let the team configure Branch Protection. The team rule is **do not merge on a failed CI check**: a PR is merged only after its checks pass, and reviewers check this.
 
@@ -226,6 +227,24 @@ All evidence below is GitHub-hosted Actions execution, not local-only YAML revie
 | 2026-10-18 | `4467a71` / isolated PR #40 | `:app:testDebugUnitTest` | Expected failure: 54 tests executed, 1 intentional `AssertionError`; lint and APK build passed | [Deliberate failure #39052068445](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052068445) |
 | 2026-10-18 | `a0053aa` / PR #40 after removal | `:app:lintDebug`, `:app:testDebugUnitTest`, `:app:assembleDebug` | All three passed; test-only PR #40 closed without merge | [Restored run #39052354880](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052354880) |
 
+##### Iteration 2 Manual Device Verification
+
+The following results were **reported by Hojin Nam** from manual execution on a real Galaxy S23. They are not automated CI results; no screenshots, recording, or device log is attached to this record.
+
+| Date | Device / OS | Build / revision | Environment | Reported result | Evidence |
+|---|---|---|---|---|---|
+| 2026-10-21 | Samsung Galaxy S23 / Android 16 | `developer` flavor, commit `15cae69` | Wi-Fi; production backend (`https://bottlemap.o-r.kr`) | **20 of 20 checked behaviors passed; no issue reported** | Manual checklist and execution details supplied by Hojin Nam (self-reported); external artifact not yet attached |
+
+| Tested area | Checks | Result |
+|---|---:|---|
+| Customer Search — guest access, Korean/English query, result fields, distinct empty states, network-error Retry | 5 | 5/5 passed (reported) |
+| Bar Detail & Maps — result-to-detail, complete menu/options, map and Back, address copy feedback, missing coordinates / load recovery | 5 | 5/5 passed (reported) |
+| Nearby Discovery — location granted, card swipe and detail, marker and map, map search, location-denied fallback | 5 | 5/5 passed (reported) |
+| Optional Google Login — guest access, successful Google sign-in, cancel, session restoration, logout | 5 | 5/5 passed (reported) |
+| **Total** | **20** | **20/20 passed (reported)** |
+
+**Scope and limitations:** Only the S23 was used; the Galaxy S22 was **not tested**. The checked APK was the **developer flavor**, not the separate customer flavor. Network was Wi-Fi and the target was the deployed production backend. This verifies the reported Android user journeys on one device/build only; it does not establish Galaxy S22 compatibility, customer-flavor device behavior, Android test coverage, or CI success for commit `15cae69`. The precise fault-injection method for network errors, missing coordinates, load failures, and denied-location paths was not recorded; these checks are documented as reported manual observations, not independent fault-injection evidence. There were no reported additional issues.
+
 ##### Coverage by Component
 
 Required coverage collection is not yet configured. The following values are not coverage achievements.
@@ -240,7 +259,7 @@ No coverage screenshots or numerical pass-against-threshold judgments can be sup
 
 ##### Test Counts & Known Failures
 
-At the passing PR baseline, 53 local JVM tests across 8 `*Test.kt` files passed. No failing test was retained. The isolated deliberate-failure run had 54 tests, 1 expected failed assertion; after removing that file the green baseline was restored. Tests that require actual Kakao map rendering, Google account selection, Supabase integration, and Galaxy S22/S23 end-to-end execution are **not covered by this CI** and must be tracked as device/manual work.
+At the passing PR baseline, 53 local JVM tests across 8 `*Test.kt` files passed. No failing test was retained. The isolated deliberate-failure run had 54 tests, 1 expected failed assertion; after removing that file the green baseline was restored. Tests that require actual Kakao map rendering, Google account selection, Supabase integration, and Galaxy S22/S23 end-to-end execution are **not covered by this CI**. Separate reported Galaxy S23 manual checks are recorded above; Galaxy S22 and the customer-flavor APK remain unverified.
 
 | Android test area | Test files | Tests in baseline | CI result |
 |---|---:|---:|---|
@@ -404,33 +423,33 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 
 | Requirement | Android cases | Backend cases | Gap |
 |---|---|---|---|
-| FR4.1-AC1 Submitting a search | CS-11 | CS-23 |  |
-| FR4.1-AC2 Displaying matching bars | CS-11, CS-13 | CS-01, CS-17 |  |
-| FR4.1-AC3 Alias-aware search | CS-14 | CS-02, CS-03, CS-04 |  |
+| FR4.1-AC1 Submitting a search | CS-11, CS-25 | CS-23 |  |
+| FR4.1-AC2 Displaying matching bars | CS-11, CS-13, CS-25 | CS-01, CS-17 |  |
+| FR4.1-AC3 Alias-aware search | CS-14, CS-25 | CS-02, CS-03, CS-04 |  |
 | FR4.1-AC4 Invalid search input | CS-15 | CS-05 |  |
-| FR4.1-AC5 Search failure | CS-12 | CS-06 |  |
-| FR4.1-AC6 No canonical product match | CS-09 | CS-16 |  |
-| FR4.1-AC7 No bars serving a matched product | CS-08 | CS-07 |  |
-| FR4.2-AC1 Result information | CS-10 | CS-18, CS-19, CS-22 |  |
+| FR4.1-AC5 Search failure | CS-12, CS-27 | CS-06 |  |
+| FR4.1-AC6 No canonical product match | CS-09, CS-26 | CS-16 |  |
+| FR4.1-AC7 No bars serving a matched product | CS-08, CS-26 | CS-07 |  |
+| FR4.2-AC1 Result information | CS-10, CS-25 | CS-18, CS-19, CS-22 |  |
 | FR4.2-AC2 Distance information | — | CS-20, CS-21 | No Android case for the screen |
-| FR4.2-AC3 Selecting a result | CS-24 (Planned) | — | Manual device case not run yet |
-| FR4.3-AC1 Opening bar details | BD-01, BD-03, BD-05, BD-06 | BD-09, BD-18 |  |
-| FR4.3-AC2 Menu freshness | — | BD-11, BD-12, BD-13, BD-14 | No Android case for the screen |
-| FR4.3-AC3 Viewing the bar location | BD-07 | BD-09 |  |
-| FR4.3-AC4 Copying the address | — | — | **No case** |
-| FR4.3-AC5 Missing menu and recovery | BD-02, BD-04, BD-08 | BD-10, BD-11, BD-15, BD-16, BD-17 |  |
-| FR4.7-AC1 Nearby bar cards | — | BD-19 | No Android case for the screen |
-| FR4.7-AC2 Map discovery | — | BD-20 | No Android case for the screen |
-| FR4.7-AC3 Searching within the map | — | BD-21 | No Android case for the screen |
-| FR4.7-AC4 Unavailable location or map data | — | — | **No case** |
-| FR4.8-AC1 Guest access | LG-01 | CS-23 |  |
-| FR4.8-AC2 Optional Google sign-in | LG-03, LG-08 | LG-09, LG-10, LG-11, LG-12, LG-13, LG-14 |  |
-| FR4.8-AC3 Cancelled or failed sign-in | LG-04, LG-05 | — |  |
-| FR4.8-AC4 Session restoration and sign-out | LG-01, LG-02, LG-06, LG-07 | — |  |
-| NFR-6 Recoverable failures | CS-12, BD-04, LG-06, OW-17 (Deferred I3) | CS-06, BD-17, OW-05 |  |
-| NFR-7 Menu update date in results | CS-10 | CS-18, CS-22, BD-12, BD-14 |  |
-| NFR-8 Explicit empty states | CS-08, CS-09, BD-02 | CS-07, CS-16, BD-10, BD-11 |  |
-| NFR-9 Galaxy S22 and S23 | BD-22 (Planned) | — | Manual device case not run yet (I2-22A) |
+| FR4.2-AC3 Selecting a result | CS-24 (Manual, S23) | — | S22 and customer-flavor device check remain open |
+| FR4.3-AC1 Opening bar details | BD-01, BD-03, BD-05, BD-06, BD-23 | BD-09, BD-18 |  |
+| FR4.3-AC2 Menu freshness | BD-23 | BD-11, BD-12, BD-13, BD-14 | S23 developer flavor only |
+| FR4.3-AC3 Viewing the bar location | BD-07, BD-25, BD-27 | BD-09 |  |
+| FR4.3-AC4 Copying the address | BD-24 | — | S23 manual device check |
+| FR4.3-AC5 Missing menu and recovery | BD-02, BD-04, BD-08, BD-25 | BD-10, BD-11, BD-15, BD-16, BD-17 |  |
+| FR4.7-AC1 Nearby bar cards | BD-26 | BD-19 | S23 developer flavor only |
+| FR4.7-AC2 Map discovery | BD-27 | BD-20 | S23 developer flavor only |
+| FR4.7-AC3 Searching within the map | BD-28 | BD-21 | S23 developer flavor only |
+| FR4.7-AC4 Unavailable location or map data | BD-25, BD-29 | — | S23 manual device check |
+| FR4.8-AC1 Guest access | LG-01, LG-18 | CS-23 |  |
+| FR4.8-AC2 Optional Google sign-in | LG-03, LG-08, LG-18 | LG-09, LG-10, LG-11, LG-12, LG-13, LG-14 |  |
+| FR4.8-AC3 Cancelled or failed sign-in | LG-04, LG-05, LG-18 (cancel only) | — |  |
+| FR4.8-AC4 Session restoration and sign-out | LG-01, LG-02, LG-06, LG-07, LG-18 | — |  |
+| NFR-6 Recoverable failures | CS-12, CS-27, BD-04, BD-25, LG-06, OW-17 (Deferred I3) | CS-06, BD-17, OW-05 |  |
+| NFR-7 Menu update date in results | CS-10, CS-25, BD-23 | CS-18, CS-22, BD-12, BD-14 |  |
+| NFR-8 Explicit empty states | CS-08, CS-09, CS-26, BD-02 | CS-07, CS-16, BD-10, BD-11 |  |
+| NFR-9 Galaxy S22 and S23 | BD-22 (Planned; S23 developer flavor checked separately) | — | S22 not tested; customer-flavor cross-device requirement remains unverified |
 
 **Permissions (no FR; API spec and task I2-05B)**
 
@@ -487,8 +506,11 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `CS-21` | Nearest bar comes first when the location is sent | `FR4.2-AC2`, `API 3.10.2` | `Integration` | Two bars at different distances | `GET /api/search/bars` with `lat` and `lng` | Rows ordered by distance | Haeul Yang | `backend/tests/test_search_api.py::test_with_location_nearest_bar_comes_first` | `Automated` |
 | `CS-22` | Menu update date follows the latest publish | `FR4.2-AC1`, `NFR-7`, `API 3.10.3` | `Integration` | The menu is published again | `GET /api/search/bars` before and after | `menuUpdatedAt` moves to the new publish time, in UTC | Haeul Yang | `backend/tests/test_search_api.py::test_menu_updated_at_follows_the_latest_publish` | `Automated` |
 | `CS-23` | Guest search ignores any token | `FR4.1-AC1`, `FR4.8-AC1`, `API 3.1.5`, `I2-05B` | `Integration` | Expired, invalid, and valid tokens; Supabase keys out of reach | `GET /api/search/bars` with and without `Authorization` | The same `200` result as a guest; signing keys are not looked up | Haeul Yang | `backend/tests/test_search_api.py::test_guest_search_ignores_any_token` | `Automated` |
-| `CS-24` | Selecting a result opens that bar's detail | `FR4.2-AC3` | `Device` | Search results are shown | Tap a result card | The bar detail of the same bar opens; back returns to the results | Hojin Nam | Manual | `Planned` |
+| `CS-24` | Selecting a result opens that bar's detail | `FR4.2-AC3` | `Device` | Search results are shown | Tap a result card | The bar detail of the same bar opens; back returns to the results | Hojin Nam | Manual | `Manual` |
 
+| `CS-25` | Guest search, Korean/English names and result fields on device | `FR4.1-AC1`, `FR4.1-AC2`, `FR4.1-AC3`, `FR4.2-AC1`, `NFR-7` | `Device` | S23 developer build connected to deployed backend, Guest mode | Search in Korean and English; inspect bar, whisky, price, pour size and menu date | Both queries work without login, and results display the corresponding fields | Hojin Nam | Manual | `Manual` |
+| `CS-26` | Distinct canonical-no-match and no-serving-bars screens | `FR4.1-AC6`, `FR4.1-AC7`, `NFR-8` | `Device` | S23 developer build; test queries for both response states | Submit each query and inspect the empty state | Two distinct explanations rather than the same generic empty result | Hojin Nam | Manual | `Manual` |
+| `CS-27` | Search network failure provides Retry | `FR4.1-AC5`, `NFR-6` | `Device` | S23 developer build; a recoverable search failure can be reproduced | Trigger/observe failure and tap Retry | Error appears and the search can be retried | Hojin Nam | Manual | `Manual` |
 
 ### 3.4 Bar Detail and Location Cases (FR 4.3, 4.7)
 
@@ -517,6 +539,13 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `BD-21` | Bar-name search returns the bar with its coordinates | `FR4.7-AC3`, `API 3.11.11`, `I2-A20` | `Integration` | A bar whose name contains the query | `GET /api/search/bar-names?query=…` | The bar with `latitude` and `longitude` | Haeul Yang | `backend/tests/test_bar_names_api.py::test_finds_a_bar_by_part_of_its_name_with_every_field` | `Automated` |
 | `BD-22` | Customer search and bar detail work end to end on Galaxy S22 and S23 | `NFR-9`, `I2-22A` | `Device` | The customer build installed on each device | Search a whisky, open a bar, open its map, go back | Each step works on both devices | Hojin Nam | Manual | `Planned` |
 
+| `BD-23` | Bar detail presents whole menu, prices, options and update date | `FR4.3-AC1`, `FR4.3-AC2`, `NFR-7` | `Device` | S23 developer build and a bar with a published menu | Open bar detail and inspect the full menu, options and date | Entries, prices, pour sizes and update date are displayed as supplied | Hojin Nam | Manual | `Manual` |
+| `BD-24` | Copy bar address with feedback | `FR4.3-AC4` | `Device` | S23 developer build; bar location screen has an address | Tap the address card | Address is copied to clipboard and a confirmation is displayed | Hojin Nam | Manual | `Manual` |
+| `BD-25` | Missing coordinates and recoverable bar-detail failure | `FR4.3-AC3`, `FR4.3-AC5`, `FR4.7-AC4`, `NFR-6` | `Device` | S23 developer build; missing-coordinate and failing-load scenarios available | Open these states; use the recovery action | No fabricated map location; recoverable failure offers working recovery | Hojin Nam | Manual | `Manual` |
+| `BD-26` | Nearby cards and swipe open the selected bar | `FR4.7-AC1` | `Device` | S23 developer build; location permission allowed | View nearby cards, swipe, open a card | Carousel advances and selected bar detail opens | Hojin Nam | Manual | `Manual` |
+| `BD-27` | Nearby map markers open bar detail and support Back | `FR4.7-AC2`, `FR4.3-AC3` | `Device` | S23 developer build; map data available | Open nearby map, select marker, view detail, go Back | Map and marker work; Back returns to the prior screen | Hojin Nam | Manual | `Manual` |
+| `BD-28` | Map search finds bars and places | `FR4.7-AC3` | `Device` | S23 developer build; map open | Search for a bar name and a place | Map responds to each supported search | Hojin Nam | Manual | `Manual` |
+| `BD-29` | Location denial provides an alternative path | `FR4.7-AC4` | `Device` | S23 developer build; location permission denied | Open nearby/map discovery | App provides a usable state instead of blocking guest use | Hojin Nam | Manual | `Manual` |
 
 ### 3.5 Login Cases (FR 4.8)
 
@@ -540,6 +569,7 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `LG-16` | A customer cannot call operator APIs | `API 2.2`, `I2-05B` | `Integration` | A signed-in customer | Call an operator API | `403 FORBIDDEN` | Haeul Yang | `backend/tests/test_auth_permissions.py::test_customer_cannot_call_operator_api` | `Automated` |
 | `LG-17` | Protected routes reject a guest | `API 2.2`, `I2-05B` | `Integration` | No token | Call every protected route | `401 UNAUTHENTICATED` for each | Haeul Yang | `backend/tests/test_route_permissions.py::test_guest_is_unauthenticated` | `Automated` |
 
+| `LG-18` | Guest use, Google sign-in, cancellation, session restore and logout on device | `FR4.8-AC1`, `FR4.8-AC2`, `FR4.8-AC3`, `FR4.8-AC4` | `Device` | S23 developer build; Wi-Fi; configured Google/Supabase sign-in | Search as guest; sign in; cancel a separate attempt; reopen app; log out | Guest search works; success shows member state; cancellation stays guest; session restores; logout returns to guest | Hojin Nam | Manual | `Manual` |
 
 ### 3.6 Owner Flow Cases
 
