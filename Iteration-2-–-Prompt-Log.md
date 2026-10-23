@@ -7,12 +7,11 @@ Prompts are quoted exactly as sent, in the language they were sent (mostly Korea
   - **Claude Code:** every message Jinwoo typed, exported with the course Session Exporter (16 sessions started in the BottleMap workspace). Tool results, agent replies and background-task notices are not included.
   - **Claude chat (claude.ai):** used for planning, experiment design, result interpretation and drafting the Claude Code work orders. Only chats whose output went into the project are included; course tutorials and slide-only reviews are not. Acknowledgements ("됐어", "완료"), success logs, scheduling remarks, computer-use navigation, empty or attachment-only messages and Claude Code output pasted into the chat are left out. Error messages and failure logs are kept.
   - Many long Claude Code prompts are work orders drafted in a Claude chat and then edited and sent; both sides are listed.
-
 - **Hojin:** prompts for BottleMap Iteration 2 work from 2026-10-10 to 2026-10-21, collected from five ChatGPT conversations (PM planning, Android UI/UX, Android implementation, Android CI/testing, and implementation review):
   - **ChatGPT:** original user inputs are retained verbatim in Korean or English, with their original timestamps. AI responses and tool outputs are excluded.
   - Prompts are grouped by conversation and work topic for readability, rather than listed in global chronological order. Each prompt keeps its stable H1–H74 identifier for citations in the AI Collaboration Report.
-- **Haeul:** added by each member below.
-- The report cites entries as J = Jinwoo, Y = Haeul, H = Hojin plus the number, e.g. J12.
+- **Haeul:** all prompts written in Claude Code from 2026-10-10 through 2026-10-21 are included below, grouped by task.
+- The report cites entries as J# for Jinwoo, the prompt number alone for Haeul, and H# for Hojin, e.g. J12.
 
 ---
 
@@ -3015,7 +3014,1384 @@ Started 7 minutes ago — This check has started... 이게 89%쯤에서 멈추�
 
 ## Haeul
 
-[Prompts, verbatim, with date]
+Times are KST. 
+
+### P3 API contract documentation — PR #22
+
+**[1] 10-12 23:47**
+
+````text
+P3: Confirm Google authentication, product-search, and bar-detail API requests, responses, missing fields, and error cases. [I2-02A]
+
+이 작업에 대한 문서를 작성할거야. 우선 계획 먼저 세워줘.
+특히 supabase auth를 사용하기로 정했었는데, 그 방향으로 진행하면 어떨지 분석해줘
+````
+
+**[2] 10-12 23:59**
+
+````text
+P3 중 Google 인증 API 문서를 frontend_backend_api_spec.md에 확정해 줘.
+인증만 다루고, 코드는 수정하지 않는다.
+
+결정 사항: Supabase Auth의 Google provider를 쓴다.
+- Android: Credential Manager로 Google ID token → Supabase SDK 로그인 → Supabase access token을 Bearer로 전송
+- Backend: Supabase JWKS로 검증 → sub를 users.auth_subject로 매핑 → GET /api/me에서 최초 사용자 생성
+- 토큰 갱신·로그아웃은 Supabase SDK 담당. temp-login은 로컬 개발용으로 유지
+- Supabase 세부 값(JWKS 경로, 알고리즘, issuer, audience)은 공식 문서로 확인하고, 못 하면 "확인 필요"로 표시
+- Android SDK 추가는 "FE 확인 필요"로 남긴다
+
+먼저 현재 스펙(3.1~3.3)과 백엔드 인증 코드를 비교해서 차이와 빠진 부분을 보고하고,
+내가 확인한 뒤에 문서를 수정해 줘.
+
+문서에 담을 것:
+- 로그인부터 첫 API 호출까지의 흐름
+- /api/me 요청·응답, nullable 필드, Google 계정 claim이 없을 때의 처리
+- 기본 userType과 operator 승격 방법
+- 401(토큰 없음·만료·서명 오류), 403, 503 오류와 프론트엔드 처리, 토큰 만료 시 재시도 흐름
+- 백엔드 설정 항목 (비밀값 제외)
+
+
+````
+
+**[3] 10-13 00:16**
+
+````text
+현재 임시 로그인 api만 존재하기 때문에, 따로 user와 연결되는 로그인 api는 존재하지 않는 상태야. 임시 로그인은 남겨둔 상태로 가자. 그리고, 최초 가입은 일반 사용자로 되고, 운영자 계정 전환 및 바 사장 등록은 나중에 따로 로직을 만들 예정이야.
+익명 사용자는 로그인을 하지 않은 사용자를 뜻해.
+나머지는 추천안대로 진행해줘
+````
+
+**[4] 10-13 00:32**
+
+````text
+displayname은 20글자로 제한해줘.
+google login token의 실제 이름 키는 name.
+나머지 확인이 필요한 부분은 더 설명해줘
+````
+
+**[5] 10-13 00:36**
+
+````text
+아직 supabase 프로젝트를 만들지 않아서 권장 설정을 명시해도 돼. 프론트엔드 sdk 설정이 api 설계에 큰 영향을 미치는 부분이야?
+지운 부분은 코드로 쉽게 확인할 수 있는 부분이라 지웠어.
+````
+
+**[6] 10-13 00:38**
+
+````text
+supabase sdk 관련 내용도 지웠어. 다시 로그인 api 명세를 검토하고, docs의 나머지 설계 문서도 수정할 필요가 있는지 검토해줘
+````
+
+**[7] 10-13 01:28**
+
+````text
+A: 임시 로그인 app에서 구글로그인이 가능하다면 서버에서 끄는 것으로
+B: 새 오류 코드 만들어서 해결
+C: 그렇게 수정해줘
+D: 둘 다 updated_at 넣는 것으로 하자
+````
+
+**[8] 10-13 01:31**
+
+````text
+인증 제공자는 supabase로 확정하고 문서 수정. 
+앱에서 Google 로그인이 가능해지면 으로 바꾸자
+````
+
+**[9] 10-13 02:08**
+
+````text
+P3 중 고객 상품 검색 API(GET /api/search/bars, 스펙 3.10) 문서를
+docs/frontend_backend_api_spec.md에 확정해 줘. 상품 검색만 다루고, 코드는 수정하지 않는다.
+
+먼저 현재 스펙과 백엔드 검색 코드를 비교해서 차이와 빠진 부분을 보고하고,
+내가 확인한 뒤에 문서를 수정해 줘.
+
+문서에 담을 것:
+- query 파라미터의 필수 여부, 길이 제한, 기본값
+- 응답 JSON 예시, nullable 필드, 정렬 기준, 개수 제한
+- 결과에서 빠지는 대상 (게시 안 된 메뉴, 비활성 업장, 비상품 항목)
+- 결과 0건일 때의 응답
+- 검색어 없음·빈 문자열·너무 긴 검색어 등의 오류와 프론트엔드 처리
+
+````
+
+**[10] 10-13 02:58**
+
+````text
+Q1. 굳이 문서에 적지 않아도 괜찮다고 생각해
+Q2, Q3은 추천안으로 해줘
+````
+
+**[11] 10-13 03:04**
+
+````text
+P3 중 업장 상세 API 문서를 docs/frontend_backend_api_spec.md에 확정해 줘.
+업장 상세만 다루고, 코드는 수정하지 않는다.
+
+업장 상세 API는 GET /api/bars/{barId}(3.6)와  GET /api/bars/{barId}/menu(3.9)
+두 개가 있다. 두 API를 확정하기 위해 제안을 해줘.
+
+그다음 현재 스펙과 백엔드 코드를 비교해서 차이와 빠진 부분을 보고하고,
+내가 확인한 뒤에 문서를 수정해 줘.
+
+문서에 담을 것:
+- 응답 JSON 예시, nullable 필드(주소, 좌표, 연락처, 가격 등), 메뉴 정렬 기준
+- 게시된 메뉴가 없을 때와 메뉴 등록이 진행 중일 때의 응답
+- 업장 없음, 비활성 업장, 잘못된 barId 형식, 권한 없음 오류와 프론트엔드 처리
+````
+
+**[12] 10-13 03:49**
+
+````text
+Q1. 3.6 3.9로 분리하는 방향이 적절해보여
+나머지는 추천안으로 하면 될 것 같아
+````
+
+**[13] 10-13 03:52**
+
+````text
+좋아. 그러면 operator/customer 기준으로 나눴을 때의 조회 api까지 완성된거 맞아?
+````
+
+**[14] 10-13 04:04**
+
+````text
+지금은 user의 role이 고객/운영자로만 나눠져있지?
+````
+
+**[15] 10-13 04:14**
+
+````text
+이제 바 사장을 추가할거야. user_type에 넣지 않고, 사용자와 업장을 잇는 별도 관계로 표현할거야. 관련해서 DB 설계, 업주 등록 및 운영자 승인 과정을 문서에 작성해줘
+````
+
+**[16] 10-13 04:36**
+
+````text
+agents.md도 그것에 따라 바꿔줘.
+결국 규모가 커지면 운영자가 하나하나 등록하는 것이 아니라, 바 사장이 직접 등록하는 과정을 거치게 될거야
+````
+
+**[17] 10-13 16:45**
+
+````text
+API 문서를 중심으로 판단해줘. 현재 서버에서 API를 전부 구현하면 안드로이드 앱 내부에서 기능을 빠짐없이 구현하기에 적합한지 검토해줘
+````
+
+**[18] 10-13 16:51**
+
+````text
+A,B는 명세에 추가가 필요하고, C,D는 아직 결정하지 않아도 돼
+E~K에 대해서는 문서를 보완해줘
+````
+
+**[19] 10-13 16:58**
+
+````text
+다시 안드로이드 앱 내부에서 기능을 구현하기에 적합한지 검토해줘
+````
+
+**[20] 10-13 17:00**
+
+````text
+PR 한번에 올릴거야. PR 제목과 본문 작성해줘
+````
+
+### P4 test-document review
+
+**[21] 10-13 20:49**
+
+````text
+Establish a shared test-case format, prioritizing customer search while tracking owner flows for I3. [I2-02B]
+위 작업 하고있어.
+github wiki의 Testing Documentation의 1번 부분에 테스트 계획과 규칙 등등을 적어놓았어. 보완할 부분이 있는지 검토해줘
+````
+
+**[22] 10-13 20:56**
+
+````text
+그렇게 다듬어줘.
+1번 하면 이제 3.1만 하면 지금 다 한거야?
+````
+
+**[23] 10-13 20:58**
+
+````text
+1.3의 경로 수정, 1.4의 coverage 수치 조건을 수정해줘.
+3번의 1, 2, 4, 6, 8번을 반영해서 보완하자.
+그리고 로컬에서 test DB로 테스트하는건 원래 그렇게 하고 있었으니까 그대로 두자.
+````
+
+**[24] 10-13 21:05**
+
+````text
+추가적으로 수정했는데 간단히 확인해줘
+````
+
+**[25] 10-13 22:31**
+
+````text
+위키에서 eval/ 제외해줘.
+1.5는 로컬에서의 지침같은 부분인데 2.1로 옮기는게 나을까?
+````
+
+**[26] 10-13 22:32**
+
+````text
+옮겨줘.
+````
+
+**[27] 10-14 04:34**
+
+````text
+3.1도 작성했는데 리뷰해줘
+````
+
+**[28] 10-14 04:37**
+
+````text
+priority가 꼭 필요하지 않은 것 같아.
+````
+
+**[29] 10-14 04:39**
+
+````text
+Deferred to Iteration 3라는 말도 굳이 안써도 괜찮지 않을까
+````
+
+**[30] 10-14 04:44**
+
+````text
+나중에 docs와 api 명세와 wiki의 api 명세 번호를 맞추면 될까?
+````
+
+**[31] 10-14 04:45**
+
+````text
+그래
+````
+
+**[32] 10-14 04:49**
+
+````text
+3.2 매트릭스는 Basis 칸으로 만든다
+
+Section 3.2 is built from the Basis column of every case.
+
+매트릭스를 따로 관리하지 않고 케이스의 Basis에서 뽑아요. 같은 정보를 두 곳에 적으면 서로 어긋나기 쉬워서요.
+케이스를 추가하거나 Basis를 고치면 3.2도 맞춰 갱신해요(P34).
+
+
+이거 더 자세히 설명
+````
+
+**[33] 10-14 04:52**
+
+````text
+test documentation의 지금까지 작성한 부분 보완할 부분이 있는지 검토해줘
+````
+
+**[34] 10-14 12:12**
+
+````text
+Document Revision History
+작성해줘.
+````
+
+**[35] 10-14 12:12**
+
+````text
+지금꺼를 1.0으로
+````
+
+### Review of another author’s Android search PR
+
+**[36] 10-14 17:46**
+
+````text
+원격의 feature/i2-p13-p14-search-polish 브랜치 설명해줘(PR 23번)
+````
+
+**[37] 10-14 17:50**
+
+````text
+내가 짜놓은 API 명세와 일치하는지 검토해줘
+````
+
+### P9 Google token verification planning and implementation — PR #25
+
+**[38] 10-14 22:09**
+
+````text
+지금 main에 리뷰했던것들 반영되어있어.
+이제 내 작업을 해야해
+우선 P9: Implement server verification of Google login tokens; handle invalid and expired credentials.
+이것을 하기 위한 계획을 짜보자
+
+우선 프론트 작업 상황 간단하게 분석해줘
+````
+
+**[39] 10-14 22:13**
+
+````text
+위 task에 대해 계획만 세워 줘. 내가 확인해보고 실행할 예정.
+
+spec 문서의 3.1(로그인과 토큰 검증), 3.2(GET /api/me) 위주로, 필요한 것을 구현해야 해. 범위가 애매한 부분은 근거와 함께 제안해 줘.
+
+추가로, Supabase 프로젝트는 아직 없기 때문에 그것도 계획에 넣어줘
+````
+
+**[40] 10-14 22:26**
+
+````text
+D1~D7은 추천안대로 진행해 줘. 단, D5는 처음부터 In production으로 한다.
+
+그리고 아래도 반영해 줘.
+Android Google 로그인은 P19 task
+권한 출처를 DB로 바꾸는 것까지만 P9에서 하고, API별 권한 규칙은 바꾸지 마. 그건 P10 범위
+테스트 케이스 목록은 위키 Testing Documentation 3.1 양식으로 정리해서 마지막에 보여 줘. 위키에는 내가 올릴게.
+
+작업은 커밋 단위로 진행하고 직접 확인할 예정이라, 어떤 순서로 할지 설명해줘
+````
+
+**[41] 10-14 22:30**
+
+````text
+좋아. 그 전체 AGENTS.md의 브랜치 네이밍 규칙을 iteration 번호를 포함하게 해줘(현재 브랜치명 참고)
+````
+
+**[42] 10-14 22:31**
+
+````text
+PR 제목도 규칙을 바꿔줘
+````
+
+**[43] 10-14 22:31**
+
+````text
+이제 P9의 첫 커밋 작업을 진행해줘. 커밋은 내가 직접 할게
+````
+
+**[44] 10-14 22:37**
+
+````text
+supabase 프로젝트를 만드는 지침을 설명해줘
+````
+
+**[45] 10-14 23:00**
+
+````text
+이렇게 설정하면 될까
+````
+
+**[46] 10-14 23:03**
+
+````text
+Access token 만료 시간은 기본값 1시간(3600초)을 유지합니다. 스펙 3.1.2와 같습니다.
+URL Configuration의 Site URL은 기본값 http://localhost:3000 그대로 둡니다. Android 네이티브 로그인(ID token 방식)은 redirect를 쓰지 않습니다. 이 값은 §7의 브라우저 확인에만 쓰입니다.
+
+이건 어디서 찾는거야?
+````
+
+**[47] 10-14 23:11**
+
+````text
+google cloud client가 2개 생성되어야하는거 맞아?
+````
+
+**[48] 10-14 23:37**
+
+````text
+일단 프로젝트를 만들어서 설정은 전부 했어. 다음 커밋 작업으로 넘어가자
+````
+
+**[49] 10-14 23:41**
+
+````text
+다음 작업으로 넘어가자
+````
+
+**[50] 10-15 00:06**
+
+````text
+배포 서버에 하는 설정 가이드라인
+````
+
+**[51] 10-15 00:12**
+
+````text
+ec2 서버의 .env파일 업데이트했어
+````
+
+**[52] 10-15 00:19**
+
+````text
+커밋했어. 다음 작업 진행하자
+````
+
+**[53] 10-15 00:31**
+
+````text
+다음 작업 진행해줘
+````
+
+**[54] 10-15 00:34**
+
+````text
+이번 브랜치에서 생긴 변화에 대해서 분석하고 다시 리뷰해줘.
+````
+
+**[55] 10-15 00:50**
+
+````text
+이제 docs, README 등 관련 문서 업데이트해줘.
+먼저 바뀐 부분을 다시 짚어주고, 어떻게 업데이트할지 보여줘
+````
+
+**[56] 10-15 00:53**
+
+````text
+좋아 이대로 반영해줘. 로컬 테스트용 SQL은 넣지 않아도 돼. testing documentation은 나중에 작성할 예정
+````
+
+**[57] 10-15 00:58**
+
+````text
+PR하기 전, 우리 task의 요구사항을 빠짐없이 구현했는지 다시 확인해줘
+````
+
+**[58] 10-15 01:10**
+
+````text
+operator 전용 API의 OpenAPI 문서에 503을 추가해줘.
+````
+
+**[59] 10-15 01:55**
+
+````text
+:"Unsupported provider: provider is not enabled"} 오류 해결법
+````
+
+**[60] 10-15 02:02**
+
+````text
+그리고 PR 작성해줘.
+실제로 구글 로그인 후 토큰을 받아서 토큰으로로그인 성공했어
+````
+
+### P10 guest search and permission checks — PR #26
+
+**[61] 10-15 02:07**
+
+
+**[62] 10-15 04:31**
+
+````text
+P10: Enable guest product search and enforce permissions on protected owner endpoints. [I2-05B]
+
+위 작업을 진행하거야. 우선 계획 먼저 작성해줘
+````
+
+**[63] 10-15 04:37**
+
+````text
+상황:
+- 게스트 검색은 이미 동작한다(GET /api/search/bars, GET /api/bars/{barId}/menu는 공개 API).
+- 업주 관계(bar_owners)와 업주 신청은 Iteration 3이다. 지금 보호할 API는 operator 전용 API들이다.
+
+docs/frontend_backend_api_spec.md 2.2(권한 표), 3.1.5(인증 오류와 공개 API 처리), 3.9, 3.10를 중심으로 판단해줘
+
+점검하고 계획에 넣을 것:
+1. 지금 구현된 모든 API가 2.2 표와 같은 권한으로 동작하는지. 다른 곳은 목록으로.
+2. 보호된 API마다 게스트 401, customer 403, operator 성공을 확인하는 테스트가 빠짐없이 있는지.
+   없는 것은 추가 계획에 넣는다. Supabase token과 임시 token 모두 확인한다.
+3. 게스트 검색이 Google 로그인 도입 뒤에도 막히지 않는지. 만료되거나 잘못된 token을 보낸 경우 포함.
+4. 배포 서버의 temp-login으로 누구나 operator token을 받을 수 있는 문제를 어떻게 다룰지 제안.
+   서버 설정 변경은 내가 직접 하니, 코드나 문서에서 할 일만 제안해 줘.
+
+Iteration 3 범위(업주 권한, 업주 신청)는 제외한다. 범위가 애매한 것은 근거와 함께 제안해 줘.
+````
+
+**[64] 10-15 04:50**
+
+````text
+D1~D4 모두 추천안으로 하는게 좋아보여.
+````
+
+**[65] 10-15 04:54**
+
+````text
+확인했어. C2 시작하자
+````
+
+**[66] 10-15 04:58**
+
+````text
+다음 작업 진행하자
+````
+
+**[67] 10-15 05:08**
+
+````text
+다음 작업 진행해줘
+````
+
+**[68] 10-15 05:13**
+
+````text
+이제 문서 작업으로 넘어가자. 수정할 부분을 먼저 보여주고, 내가 확인하면 수정해
+````
+
+**[69] 10-15 05:17**
+
+````text
+AGENTS.md에 추가하는 것은 좋아보여
+operator 지정하는 SQL은 굳이 추가하지 않아도 될 것 같아. 일단 현재로서는 수동 DB 조작으로만 operator 역할이 부여된다는 정도로 짧게 설명하는게 어떨까
+````
+
+
+### Review of another author’s catalog PR and bar data
+
+**[70] 10-15 14:00**
+
+````text
+pr 24 분석해줘.
+````
+
+**[71] 10-15 14:53**
+
+````text
+db의 base 정보로 사용하기 위한 값들이 들어있는거 맞아? v1과v2를 함께 사용하는거야?
+````
+
+**[72] 10-15 14:54**
+
+````text
+테스트를 전부 v2로 바꾸면 문제가 생길까?
+````
+
+**[73] 10-15 15:06**
+
+````text
+카카오맵에서 찾았어. 넣고나서 추가로 수정해야 할 부분 있을까?
+````
+
+**[74] 10-15 15:08**
+
+````text
+팀원이 곧 바꿀 예정이라 내가 4번 해서 커밋 쌓고, 머지해서 5번 하면 되는걸까
+````
+
+**[75] 10-15 15:09**
+
+````text
+진우님 먼저 푸시하고 내가 마지막으로 테스트 커밋 푸시해서 보면 되는거 아니야?
+````
+
+**[76] 10-15 15:11**
+
+````text
+그 테스트를 통과해야 ec2에서 seed 성공한다는 보장을 할 수 있는거지?
+````
+
+### Review of another author’s hybrid-extraction PR
+
+**[77] 10-15 15:21**
+
+````text
+pr28도 분석
+````
+
+### A4 catalog-seeding workflow in GitHub Actions — PR #30
+
+**[78] 10-15 18:00**
+
+````text
+env 파일의 특정 값만 서버에 접속하지 않고도 바꾸는 방법이 있을까? 예를 들어 extraction_mode 같은거
+````
+
+**[79] 10-15 18:01**
+
+````text
+커밋 없이도 하는 방법이 궁금해
+````
+
+**[80] 10-15 18:04**
+
+````text
+혹시 env파일 변경 말고..
+db 적재하는걸 팀원이 하려면 어떻게 해야할까
+````
+
+**[81] 10-15 18:07**
+
+````text
+"Seed catalog" 수동 실행 워크플로
+하는법 자세히 알려줘
+````
+
+**[82] 10-15 18:09**
+
+````text
+이건 자동으로 실행되게 하는건 아니고 반드시 수동으로만 되는거야?
+````
+
+**[83] 10-15 18:10**
+
+````text
+현재 seed_catalog의 흐름을 설명해줘. 어떤 파일을 대상으로 뭘 하는지
+````
+
+**[84] 10-15 18:18**
+
+````text
+그러면 1번 방향으로 진행하는게 좋겠다.
+````
+
+**[85] 10-15 18:26**
+
+````text
+one time setup은 지웠어. 직접 할일 자세히 설명해줘
+````
+
+**[86] 10-15 18:27**
+
+````text
+DEPLOY.md 195줄과 197줄에 "(below)"로 seed 키를 가리키는 문장이 남아 있는데, 이제 아래에 그 설명이 없어요. 문장을 고치거나 "(below)"를 빼 주세요
+
+이건 직접 해줘
+````
+
+**[87] 10-15 18:30**
+
+````text
+ssh -i ~/bottlemap-seed [REDACTED:email] ls
+[REDACTED:email]: Permission denied (publickey).
+````
+
+**[88] 10-15 18:34**
+
+````text
+PR 작성해줘
+````
+
+### P15 product-search response-field verification — PR #33
+
+**[89] 10-17 20:01**
+
+````text
+P15: Check backend product search fields for bar identity, prices, pour sizes, and menu update dates. [I2-08A]
+
+이거할거야. 작업 계획 작성해줘 검토해볼게
+````
+
+**[90] 10-17 20:06**
+
+````text
+위 작업을 진행할거야. GET /api/search/bars가 결과 카드에 필요한 값을 스펙 3.10.3대로 돌려주는지 점검해 줘.
+
+1. app/services/search.py와 tests/test_search_api.py가 바 정보, 가격, 용량, 메뉴 갱신일 등 필요한 항목을 모두 검증하는지 확인하고, 빠진 경우는 테스트를 추가한다.
+2. 코드와 스펙이 다르면 고치기 전에 알려 줘.
+3. alias, empty 응답, 오류 처리는 P16 범위라 제외할게.
+
+브랜치는 내가 새로 만들었어. 여기에서 진행하면 되고, 커밋은 내가 확인 후에 할게
+````
+
+**[91] 10-17 20:14**
+
+````text
+여기까지 하면 다른 할 작업이 있을까?
+````
+
+**[92] 10-17 20:19**
+
+````text
+거기서 말한 라이브 데모는 이미 끝나서 해당 내용 readme에 지워줘
+````
+
+**[93] 10-17 20:20**
+
+````text
+위스키복춘에는 seed 메뉴가 없다는 무슨 뜻이야?
+````
+
+**[94] 10-17 20:21**
+
+````text
+응
+````
+
+**[95] 10-17 20:22**
+
+````text
+pr 작성
+````
+
+### P16 Korean and English aliases, empty results, and search failures — PR #37
+
+**[96] 10-17 20:24**
+
+````text
+P16: Test Korean/English product aliases, empty responses, and network/server search failures. [I2-08B]
+이것도 P15와 비슷한데 계획 작성해줘. 내가 봤을땐 한국어/영어 별칭에 대해서는 같은 상품에 대해서 한국어/영문으로 검색했을 때 같은 응답이 나오는지 테스트를 추가해야 할 것 같아.
+````
+
+**[97] 10-17 20:25**
+
+````text
+너가 미리 확인했을 때 고칠 부분이 있어?
+````
+
+**[98] 10-17 20:26**
+
+````text
+응
+````
+
+**[99] 10-17 20:31**
+
+````text
+그럼 그거랑 이외에 작업 범위에 맞는 테스트를 검토해줘
+````
+
+**[100] 10-17 21:43**
+
+````text
+브랜드 이름으로만 될 별칭이 어떻게 추가된거야? 우리 로직에 문제가 있나
+````
+
+**[101] 10-17 21:46**
+
+````text
+b 안으로 하는게 좋은게 어차피 매칭에는 18을 의도했는데, 12만 나오면 어차피 age가 달라서 걸러지고 브랜드 검색으로 가서 18이 매칭되니까 괜챃은거지?
+````
+
+**[102] 10-17 21:49**
+
+````text
+1. 브랜드 이름으로 검색할 때 별칭에 따라 결과가 달라지는 이슈는 다음으로 해결하자
+-> 검색어가 브랜드 별칭과 정확히 같으면 상품 별칭과도 일치하더라도 브랜드 결과(브랜드 상품 전체)를 보여 주기
+````
+
+**[103] 10-17 21:51**
+
+````text
+1. 브랜드 이름으로 검색할 때 별칭에 따라 결과가 달라지는 이슈는 다음으로 해결하자
+-> 검색어가 브랜드 별칭과 정확히 같으면 상품 별칭과도 일치하더라도 브랜드 결과(브랜드 상품 전체)를 보여 주기
+
+2. 하이픈, 공백 + 5개 브랜드 관련해서는 나중에 PR로 작성할게.
+
+3. 실제 카탈로그 전수 검사에 대해서도 진행하자
+````
+
+**[104] 10-17 22:44**
+
+````text
+현재 변경 사항을 docs/의 md파일들에도 반영해줘
+````
+
+**[105] 10-17 22:46**
+
+````text
+브랜드를 먼저 시도하는 것으로 변경했을 때의 단점이, 상품 별칭이 정확하게 일치하는게 먼저 뜨지 않을 수 있을 것 같은데 이것을 보완해야 할 것 같아.
+````
+
+**[106] 10-17 22:50**
+
+````text
+B안으로 진행하자. 또한 다른 브랜드의 상품 별칭과도 일치 하는 경우에, 그 상품을 포함하도록 해줘
+````
+
+**[107] 10-17 22:58**
+
+````text
+2. `brand_aliases.normalized_alias` 정확 일치(해당 브랜드의 활성 상품 전체), `product_aliases.normalized_alias` 정확 일치, 상품 별칭 부분 일치 순서로 상품을 찾고 활성 상품이 나온 첫 단계에서 멈춘다. 브랜드 별칭과 정확히 같은 검색어는 상품 별칭과도 같더라도 브랜드 결과가 된다. 그래서 브랜드 이름은 어떤 표기로 검색해도 같은 상품 집합을 낸다. 이때 검색어와 같은 별칭을 가진 상품(다른 브랜드 상품 포함)을 결과 앞에 둔다. 검색 시점에는 임베딩과 LLM을 사용하지 않는다.
+
+이 내용을 설명해줘
+````
+
+**[108] 10-17 23:04**
+
+````text
+검색어와 이름이 정확히 같은 상품을 맨 앞에 둔다는게,,,
+여기에서 이름은 alias를 말하는거지?
+````
+
+**[109] 10-17 23:05**
+
+````text
+결론은 검색 결과 자체는 최대한 많이 보여주되 일치하는 것을 위쪽에 올려서 보여주는 것으로 되었다
+
+이게 맞는거지?
+````
+
+**[110] 10-17 23:10**
+
+````text
+이제 다음 작업 진행하자
+````
+
+**[111] 10-17 23:12**
+
+````text
+계속 진행
+````
+
+**[112] 10-17 23:14**
+
+````text
+이제 실제 카탈로그를 통해 검사해줘.
+모든 활성 상품의 검색용 별칭이 같은 상품 집합을 찾는지,
+모든 브랜드 별칭이 같은 브랜드 결과를 내는지(상품 집합 기준)
+등
+````
+
+**[113] 10-17 23:21**
+
+````text
+지금 상태는 P16의 한국어 영어 별칭 관련된거 끝난거야?
+````
+
+**[114] 10-17 23:25**
+
+````text
+이제 빈 응답에 대한 테스트 확인해줘. 내가 확인한 것으로는 이미 다 작성된 것 같은데 검토해줘
+````
+
+**[115] 10-17 23:26**
+
+````text
+세가지 모두 간단한거라 바로 진행해도 될 것 같아. 진행해줘
+````
+
+**[116] 10-17 23:30**
+
+````text
+네트웤, 서버 오류 처리 관련해서 진행하자. 내가 봤을때는 공통 형식이 없어서 지금  제각각으로 있는 것 같은데 그 점 포함해서 검토 먼저 해줘
+````
+
+**[117] 10-18 00:31**
+
+````text
+예상하지 못한 오류는 500 INTERNAL_ERROR로 통일하자. 프록시 오류 형식도 추천안으로 진행해줘
+````
+
+**[118] 10-18 00:54**
+
+````text
+계속 진행해줘
+````
+
+**[119] 10-18 01:24**
+
+````text
+p15는 이미 머지됨.p16에 대한 pr 작성
+````
+
+### P21 bar-menu and bar-detail API contract — PR #39
+
+**[120] 10-18 01:38**
+
+````text
+P21 Finalize bar menu/detail API and map-coordinate contract, including missing-data behavior. [I2-11]
+이제 이거 할차례인데, 이미 되어있는 부분도 있어서 이미 된 부분과 안된 부분 나눠서 분석해줘
+````
+
+**[121] 10-18 01:43**
+
+````text
+그거는 지금 작업해야겠다. 뭔가 추가할만한 부분은 없을까?
+````
+
+**[122] 10-18 01:47**
+
+````text
+진행해보자
+````
+
+**[123] 10-18 01:52**
+
+````text
+pr내용 써줘
+````
+
+### A9 public nearby-bars API — PR #43
+
+**[124] 10-18 22:15**
+
+````text
+주변바 검색을 위해서 backend에서 bar 위치 api가 필요하다고 하네요
+https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/feature/i2-a7-a8-nearby-bars/docs/android_a7_a8_nearby_testing.md?utm_source=chatgpt.com
+https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/42?utm_source=chatgpt.com
+
+이거 보고 내가 뭘 해야하는지 알려줘
+````
+
+**[125] 10-18 22:19**
+
+````text
+메뉴가 없는 바도 넣을지. Issue에는 "활성 업장 전부"라고 되어 있어요. 저는 포함하고, menuUpdatedAt 필드를 추가해 메뉴가 없으면 null로 보내는 걸 추천해요. 그러면 카드에서 메뉴가 없다고 표시할 수 있어요.
+이것을 해보자.
+우선 계획먼저 해줘
+````
+
+**[126] 10-18 22:24**
+
+````text
+I2-A9: 비로그인 손님도 쓸 수 있는 내 주변 바 API를 만든다. Issue #42, Draft PR #41를 참조.
+
+계약 (스펙에 새 섹션으로 추가하고, 2.2 권한 표와 3장 API 요약 표에도 넣는다):
+GET /api/search/nearby-bars?lat=&lng=&radiusMeters=500
+- 권한: 공개 API다. 비로그인 사용자, customer, operator 모두 쓸 수 있다.
+  토큰 처리(잘못된 토큰이면 401, 확인할 수 없는 토큰이면 비로그인 처리)는 GET /api/bars/{barId}/menu와 같다.
+- lat, lng는 필수다. 범위는 2.1의 좌표 규칙을 따른다.
+  radiusMeters는 정수이고 기본값 500, 1~3000이다.
+- 반경 안의 활성 업장을 페이지 없이 전부 돌려준다. 비활성 업장은 넣지 않는다.
+  메뉴가 없는 업장도 넣는다.
+- 거리는 서버가 app/services/search.py의 distance_meters(하버사인 공식)로 계산한다.
+  거리가 radiusMeters와 같은 업장도 포함한다.
+  스펙에 "서버가 반경으로 거르므로 앱은 다시 거르지 않는다"고 적는다.
+- 응답: {"items": [{barId, name, address, latitude, longitude, distanceMeters, menuUpdatedAt}]}
+  - 거리 오름차순으로 정렬하고, 거리가 같으면 barId 순으로 정렬한다.
+  - menuUpdatedAt은 menu_boards.published_at이다. 메뉴판이 없으면 null이다.
+    메뉴판은 있는데 항목이 0개면 값이 있다(3.9.1과 같은 규칙).
+  - 좌표는 Latitude/Longitude 타입을 쓴다(app/schemas/common.py).
+- 근처에 업장이 없으면 200과 함께 items: []를 돌려준다.
+- 오류: 422 VALIDATION_FAILED(lat/lng가 없음, 범위를 벗어남, radiusMeters가 범위를 벗어남), 500 공통 형식.
+  요청 수 제한(429)은 없다.
+- 위치 정보: 서버는 lat/lng를 DB에 저장하지 않는다.
+  다만 URL에 들어가므로 접근 로그에는 남는다. 기존 검색 API와 같다고 스펙에 적는다.
+
+구현:
+- route는 얇게 두고, 로직은 app/services/에 둔다. 쿼리 수가 업장 수에 비례해 늘지 않게 한다.
+- 업장 수가 적으니 우선 위도·경도 범위(bounding box)로 DB에서 먼저 거른 뒤 하버사인으로 정확히 거르는 정도로 충분하다. PostGIS는 쓰지 않는다.
+- test_route_permissions.py에 새 route를 등록하고, OpenAPI 설명과 오류 응답을 기존 route처럼 적는다.
+
+이렇게 해보자.
+````
+
+**[127] 10-18 22:31**
+
+````text
+반경 경계 관련해서는 추천하는 방식으로 구현해줘.
+그리고 토큰을 검증하지 않는 방식이 나을 것 같아
+스펙의 3.12로 추가해줘
+우선 위 내용 바탕으로 스펙 먼저 작성해줘
+````
+
+**[128] 10-18 22:38**
+
+````text
+이제 구현과 테스트 진행해줘
+````
+
+**[129] 10-18 22:49**
+
+````text
+나머지 문서 작업도 진행해줘
+````
+
+**[130] 10-18 22:50**
+
+````text
+지금까지 커밋된거 안드쪽에서 원하는 내용 다 만족했는지 검토
+````
+
+**[131] 10-18 22:53**
+
+````text
+이슈에 답변 달기보다 pr을 이슈에 연결하는거 어때?
+````
+
+**[132] 10-18 22:54**
+
+````text
+응 pr 작성
+````
+
+### A16 remove location data from access logs, initial change — PR #45
+
+**[133] 10-19 01:23**
+
+````text
+Android A7/A8 integration review (frontend owner): API spec 3.12 resolves the original complete-catalog/access contract blocker in #42. The public, unpaginated active-bar list, barId/name/address/latitude/longitude/distanceMeters/menuUpdatedAt, items: [] empty semantics and no Authorization header are sufficient. I wired GET /api/search/nearby-bars?lat=&lng=&radiusMeters=500 into Android PR #41, with DTO contract/JUnit tests. Android preserves server rounded integer meters (including 500.4m→500m) and does not re-filter or re-sort; null menuUpdatedAt displays a no-menu label.
+
+Remaining cross-team verification: (1) PR #43 must merge/deploy before the release Android base URL can use it; please confirm deployed endpoint responds to guest requests. (2) Spec 3.12.3 states raw lat/lng remain in server URL access logs. Android now bypasses debug OkHttp logging for this route, but please review server access-log retention/redaction policy because this is precise foreground user location. No request to change the API field names or underlying DB is implied. (3) We will still verify completeness, 500m rounded boundary, and live Kakao map on Samsung once deployed. Thanks!
+
+
+이런 코멘트가 왔어. 로그를 전체로 지우는 것보다 쿼리스트링에 있는 것만 저장하지 않는게 나을 것 같은데 어떻게 진행하는게 좋을지 추천해줘
+````
+
+**[134] 10-19 01:38**
+
+````text
+A로 진행하자
+````
+
+**[135] 10-19 01:43**
+
+````text
+아직 실사용자가 쓴건 아니라서 테스트할때 쓴 로그는 둘게
+````
+
+**[136] 10-19 01:44**
+
+````text
+이제 pr 올리자
+````
+
+### A16 revise access-log location handling and scope — PR #46
+
+**[137] 10-19 01:45**
+
+````text
+이건 그 api에 대해서만 쿼리스트링을 저장하지 않는거지?
+````
+
+**[138] 10-19 01:46**
+
+````text
+그럼 유저분석같은게 나중에 필요할 일이 있을건데 그러면 어려워지지 않을까?
+````
+
+**[139] 10-19 01:47**
+
+````text
+그럼 다시 구현해줘. 위치 정보만 안나오도록
+````
+
+### System diagram
+
+**[140] 10-19 01:53**
+
+````text
+우리 위키에 구조도 그림같은게 있을건데, 그거 다시 최신화해서 그려줄 수 있어?
+````
+
+**[141] 10-19 01:58**
+
+````text
+혹시 사진같은것도 넣을 수 있을까? 예를들어 EC2, GEMINI등 로고 같은거..
+````
+
+**[142] 10-19 02:00**
+
+````text
+로고도 직접 그린거야?
+````
+
+**[143] 10-19 02:01**
+
+````text
+지금 MENU IMPORT에 어떤 과정을 쓰고있어?
+````
+
+**[144] 10-19 02:02**
+
+````text
+이제 hybrid 방식으로 쓰는 것으로 알고있어
+````
+
+**[145] 10-19 02:04**
+
+````text
+1, 2 위치 바꾸는게 낫지 않을까
+````
+
+**[146] 10-19 02:05**
+
+````text
+png도 바꾼거 맞아?
+````
+
+### Making a seeded menu into a published menu
+
+**[147] 10-19 15:36**
+
+````text
+시드메뉴 가지고 github actions로 카탈로그 DB에 적재하는건 했는데, 그걸 실제로 메뉴판으로 저장하는 것도 만들 수 있을까?
+````
+
+### P27 bar-menu API regression tests — PR #50
+
+**[148] 10-20 17:04**
+
+````text
+P27: Test bar-detail menu API, update times, missing fields, and recoverable errors
+위 작업을 진행할거야.
+
+
+이미 대부분의 테스트가 있는 것 같아. 반드시 추가해야할 테스트는 다음과 같다고 생각했어
+추가할 테스트:
+1. 스펙 3.9.2에서 메뉴 등록 작업이 ready_for_review이거나 failed여도 메뉴 API는 기존 게시 메뉴를 그대로 돌려준다.
+   tests/review_support.py의 upload_sample_review를 활용한다.
+2. 같은 업장의 세 값이 같다: 검색 menuUpdatedAt(3.10), 주변 바 menuUpdatedAt(3.12), 메뉴 API publishedAt(3.9).
+3. 메뉴 API에서 DB 오류가 나면 500 INTERNAL_ERROR를 공통 형식으로 돌려주고, 응답에 내부 정보가 없다.
+   tests/test_errors.py의 database_down 패턴을 따른다.
+
+우선 또다른 테스트할 항목이 있는지 검토해줘
+````
+
+**[149] 10-20 17:08**
+
+````text
+추가로 테스트할 것 추천한것은 확인했어. F에 대해서는 지금 동작을 유지하는 방향으로 하자.
+````
+
+**[150] 10-20 17:28**
+
+````text
+그건 테스트에 포함하지 않기로 결정함.
+pr 작성해줘
+````
+
+
+### A20 bar-name search and map-area API — PR #54
+
+**[151] 10-21 01:40**
+
+````text
+최신 API 명세에는 업장명 검색용 GET /api/search/bar-names가 정의되어 있지만, 현재 Backend 라우트에는 구현되어 있지 않습니다. 따라서 이번에는 Backend를 수정하지 않고 현재 지도 영역에서 조회한 BottleMap 업장을 이름·주소로 검색하는 기능을 추가하겠습니다. 이렇게 하면 Geocoder가 모르는 등록 업장도 조회된 지도 영역 안에서는 찾을 수 있습니다.
+라고 하는데 
+````
+
+**[152] 10-21 01:43**
+
+````text
+그러면 api를 따로 정의하는게 나을까?
+````
+
+**[153] 10-21 01:44**
+
+````text
+pr #53 참고해봐.
+````
+
+**[154] 10-21 01:46**
+
+````text
+1, 2한번에 하고싶어. bar-names를 확장하는것으로 가능할까?
+그리고 3번은 뭔지 다시 설명해줘
+````
+
+**[155] 10-21 01:54**
+
+````text
+그러면 우선 명세 먼저 작성하도록 계획 작성해줘. (일단 1, 2만 할거야)
+````
+
+**[156] 10-21 02:06**
+
+````text
+3번에 대해서는 이번 범위는 아니지만 android 내 기능이 있어서 겸사겸사 포함해서 구현했다고 하는데, 지금 할 때 포함해서 구현하는게 좋을까?
+````
+
+**[157] 10-21 02:13**
+
+````text
+지도 화면(#53)용 백엔드 API 두 개의 명세를 작성한다. 이번에는 docs만 고치고 코드는 건드리지 않는다.
+
+#53의 지도 검색은 이미 불러온 업장(최대 반경 3 km) 안에서만 이름으로 찾고, 3 km보다 넓은 화면은 일부만 보여 준다.
+
+1. GET /api/search/bar-names (스펙 3.11.11) 확장: 기존 규칙은 그대로 두고, items[]에 latitude, longitude를 추가. 3.9.4 좌표 규칙을 따르고 null이 아니다. 용도는 고객 지도 검색.
+
+2. GET /api/search/map-bars 신설 (3.13)
+   - 입력: south, west, north, east (WGS84). 지도에 보이는 영역이다.
+   - 결과: 영역 안의 활성 업장 전부. 페이지가 없고 자르지 않는다. 경계 위의 업장도 포함한다.
+   - 항목은 3.12에서 distanceMeters만 뺀 형식이다: barId, name, address, latitude, longitude, menuUpdatedAt.
+   - 정렬: barId 순 (지도 마커용이라 결정적이기만 하면 된다).
+   - 메뉴가 없는 업장도 포함한다 (3.12와 같다).
+   - 영역 상한은 값을 제안하고 근거를 적는다
+   - 공개 API이고 Authorization 헤더를 읽지 않는다 (3.12와 같다).
+   - 위치 정보: 영역 좌표도 사용자 위치를 드러내므로 DB에 저장하지 않고, 접근 로그에서도 지운다고 적는다(3.12.3처럼).
+
+끝나면 커밋하지 말고, docs에서 바뀐 부분, 정한 규칙의 근거를 알려줘.
+````
+
+**[158] 10-21 02:20**
+
+````text
+지금 docs 수정했는데 확인해줘
+````
+
+**[159] 10-21 02:22**
+
+````text
+AGENTS.md의 공개 API 목록에도 추가해줘
+````
+
+**[160] 10-21 02:24**
+
+````text
+GET /api/search/bar-names 를 명세에 따라 구현해줘
+````
+
+**[161] 10-21 02:32**
+
+````text
+hasOwner는 현재 false가 되는게 맞고, 스펙에도 그렇게 적어줘.
+I3에서 업주 관련 기능이 만들어지면 수정될거야
+````
+
+**[162] 10-21 02:37**
+
+````text
+GET /api/search/map-bars도 명세에 따라 구현해줘.
+````
+
+**[163] 10-21 02:44**
+
+````text
+이제 더 할부분은 없는거지?
+````
+
+**[164] 10-21 02:45**
+
+````text
+pr 작성해줘
+````
+
+### Rename a catalog bar — PR #55
+
+**[165] 10-21 02:48**
+
+````text
+지금 바 데이터에서 "수이바"를 "수이" 로 명칭을 변경하고 싶어 어느 부분을 고쳐야하는지 검토해줘. 이미 DB에 등록된 사항은 내가 수동으로 수정할 수 있어
+````
+
+**[166] 10-21 02:55**
+
+````text
+계속 진행해줘
+````
+
+**[167] 10-21 03:01**
+
+````text
+간단 pr 작성
+````
+
+### Improve architecture-diagram readability
+
+**[168] 10-21 04:45**
+
+````text
+여기 그림이 github wiki에서 그렇게 가독성이 좋지 않은 것 같은데, 더 가독성 좋게 표현하는 툴이나 방법 있을까?
+````
+
+**[169] 10-21 04:46**
+
+````text
+d2는 어때?
+````
+
+**[170] 10-21 04:48**
+
+````text
+draw.io는 설치 필요해?
+````
+
+**[171] 10-21 04:49**
+
+````text
+응 해봐
+````
+
+**[172] 10-21 04:55**
+
+````text
+확실히 좋아졌네. 예전에 high level architecture도 이렇게 만든거야?
+````
+
+**[173] 10-21 04:56**
+
+````text
+위키의 그림 바꿔줘
+````
+
+### P39 failure-check PR — PR #56
+
+**[174] 10-21 13:12**
+
+````text
+Verify existing backend pytest/coverage workflow and pull-request success/failure behavior. [I2-20A]
+이거 할건데, 우선
+실패 확인용 브랜치 만들어서 커밋해줘
+````
+
+**[175] 10-21 13:15**
+
+````text
+이제 커버리지 98퍼센트 아래 체크하도록 작성해줘
+````
+
+**[176] 10-21 13:19**
+
+````text
+테스트가 tests/test_search_api.py까지 하고 멈춰있어
+````
+
+**[177] 10-21 13:28**
+
+````text
+FAIL Required test coverage of 98.0% not reached. Total coverage: 97.60%
+이렇게 뜨지만 ci 자체는 성공 초록 체크표시 떠
+````
+
+**[178] 10-21 13:30**
+
+````text
+TOTAL	3682	61	742	25	98%	summary는 이렇게 뜨네 보니까? 반올림되나?
+````
+
+**[179] 10-21 13:32**
+
+````text
+확인해줘
+````
+
+### P39 coverage-threshold fix — PR #57
+
+**[180] 10-21 15:08**
+
+````text
+우선 지금 실패 확인용 브랜치니까 먼저 여기서 테스트해보고, 실제 반영될 사항을 따로 브랜치 만들어서 ㅎ ㅐ보자
+````
+
+**[181] 10-21 15:11**
+
+````text
+정상적으로 실패하는 것 확인. main용 브랜치 만들어서, 수정사항만 반영
+````
+
+**[182] 10-21 15:13**
+
+````text
+PR 간단 작성
+````
+
+### P40 regression-test scenario instructions — PR #60
+
+**[183] 10-22 00:43**
+
+````text
+Extend backend automated regression coverage for guest search, login, and bar-detail APIs. [I2-20B]
+위 task를 진행하자. 현재 테스트가 어디까지 커버하고있는지 분석하고, 부족한 부분을 찾아줘
+````
+
+**[184] 10-22 00:47**
+
+````text
+G1 G2 G3 L1진행하면 좋을 것 같아.
+operator 입장에서 비활성 업장을 보는 경우는 사실상 거의 없어서 테스트가 필요없을 것 같아.
+````
+
+**[185] 10-22 00:49**
+
+````text
+pr 작성하자
+````
 
 ---
 
