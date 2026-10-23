@@ -34,6 +34,7 @@
 | 1.6 | 2026-10-21 | Revised Section 1 for Iteration 2: new architecture diagram (Supabase Auth, Kakao Maps, Caddy, CLOVA OCR, GitHub Actions, customer features), sign-in, public customer APIs, and hosting in 1.1; component table with links to Section 2 in 1.2; sign-in, map, and nearby-bar flows and the corrected search order in 1.3; sign-in, maps, and CI/CD rows in 1.4; four new decisions (alias-only search, Supabase sign-in, public customer features, CI-gated deployment) and a list layout in 1.5. |
 | 1.7 | 2026-10-21 | Revised Section 2 for Iteration 2: rewrote the Android app design for the customer and developer builds, sign-in, the map, and the nearby carousel (2.1); updated the backend layers with a new diagram, the package layout, the class diagrams (split in three), and request handling for Supabase sign-in, public routes, `500` errors, and the access log (2.2); bar coordinate checks, user creation, and UUIDv5 seed ids (2.3); the new public search endpoints, examples, and errors (2.4); hybrid extraction and the matching rules in the pipeline (2.5); the corrected search order (2.6); and Supabase authentication, the temporary login still used by the developer build, location privacy, and CLOVA OCR in the security notes (2.7). |
 | 1.8 | 2026-10-23 | Added `evidence.rule` (`alias`, `S1`, `S2`, `S2b`, `S3`), recorded since I2-A22, to the `resolution_candidates` table and its menu import example (2.3), the review API example (2.4), and the matching rules in menu import (2.6). |
+| 1.9 | 2026-10-23 | Verified Android implementation details against the repository: added rationale for build variants, MVVM and location access (1.5), and clarified SDK settings, navigation state handling, location behavior, and request logging (1.4, 2.1). |
 
 ---
 
@@ -101,7 +102,7 @@ This section summarizes the main flows. The full sequence for menu import is in 
 
 | Area | Technologies |
 |---|---|
-| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Kotlin coroutines <br>Retrofit 2.11, OkHttp, Moshi <br>minSdk 26, targetSdk 36; product flavors `customer` and `developer` |
+| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Kotlin coroutines <br>Retrofit 2.11, OkHttp, Moshi <br>compileSdk 37, minSdk 26, targetSdk 36; product flavors `customer` and `developer` |
 | Backend | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, psycopg 3, PyJWT, boto3, Pillow, httpx (CLOVA OCR calls), uv (package manager) |
 | Database | PostgreSQL 18 (local development, CI, and AWS RDS) |
 | AI | Naver CLOVA OCR (General, V2) and Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK <br>Experiments only: `gemini-3.1-flash-lite` for the LLM matching layer |
@@ -156,6 +157,18 @@ A review is applied completely or not at all, concurrent requests cannot publish
 **11. The backend reaches Gemini and photo storage only through two small interfaces of its own, `MenuExtractor` and `ImageStorage`. A setting picks the implementation.**
 
 The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. (See [2.2](#22-backend-design).)
+
+**12. The customer and developer builds share customer screens but compile owner features only into the developer flavor.**
+
+The `src/developer` source set contains the owner flow and temporary operator access path; the customer APK excludes that source set. Each flavor supplies its start destination through `VariantNavigation.kt`. This keeps developer-only UI out of the customer distribution, at the cost of maintaining and testing two variants. (See [2.1](#21-android-app-design).)
+
+**13. The Android app uses MVVM, StateFlow, and repositories with manually wired dependencies.**
+
+Compose screens observe ViewModel state, while repositories isolate backend calls and device services. This separation supports ViewModel testing with fakes without introducing a dependency-injection framework for the Iteration 2 app. Manual wiring is simpler now but requires explicit dependency maintenance as features grow. (See [2.1](#21-android-app-design).)
+
+**14. Nearby discovery requests one current device location, while map discovery fetches bars by viewport.**
+
+The nearby location source requests a fix only when location permission has been granted; it neither subscribes to background updates nor stores location history. The map obtains bars for its visible area, and guest whisky search works without location access. This limits unnecessary collection while keeping discovery usable. (See [2.1](#21-android-app-design).)
 
 ---
 
@@ -227,7 +240,7 @@ flowchart LR
     CS --> AC["customer/account"] --> LG["customer/login"]
 ```
 
-Customer screens form one nested graph that both flavors share; each flavor adds its own start screen (`VariantNavigation`). The developer build adds the mode selection and the owner graph.
+Customer screens form one nested graph that both flavors share; each flavor adds its own start screen (`VariantNavigation`). The developer build adds the mode selection and the owner graph. `BottleMapNavHost` uses back-stack entries and `SavedStateHandle` to return server-side search validation feedback to the search screen and request refreshed results when a selected bar is missing. The single-bar map reuses the Bar Detail ViewModel from the matching detail back-stack entry when available, avoiding an unnecessary reload on a normal map visit.
 
 #### Key Behaviors
 
@@ -235,7 +248,7 @@ Customer screens form one nested graph that both flavors share; each flavor adds
 1. `SearchScreen` takes a whisky name, rejects a blank or too long query on the device, and opens the results screen. It also shows the bars within 1 km of the user as a carousel (`GET /api/search/nearby-bars`) when location permission is granted.
 2. `SearchResultsViewModel` calls `GET /api/search/bars` (public, no token) and shows results, empty, or error. Empty results tell apart an unknown name from a known whisky that no bar sells now. A late response for an older query cannot replace the latest one.
 3. `BarDetailViewModel` loads the bar and its whole published menu with one call to `GET /api/bars/{barId}/menu`. It tells apart a bar with no published menu from a menu with no items, and on `BAR_NOT_FOUND` it goes back and refreshes the results. The location opens a single-bar Kakao map after its coordinates are checked.
-4. The map screen (`NearbyBarsScreen`) loads the bars in the visible area with `GET /api/search/map-bars` after the camera stops moving. It skips the request and asks the user to zoom in when the area is wider than the API allows. Its search looks up bar names and addresses with `GET /api/search/bar-names`, and falls back to the device geocoder for other places. Returning from a bar detail restores the last camera position.
+4. The map screen (`NearbyBarsScreen`) loads the bars in the visible area with `GET /api/search/map-bars` after the camera stops moving. It skips the request and asks the user to zoom in when the area is wider than the API allows. Its search looks up bar names and addresses with `GET /api/search/bar-names`, and falls back to the device geocoder for other places. Returning from a bar detail restores the last camera position. `AndroidNearbyLocationSource` obtains a single current fix with fine or approximate permission, rejects unavailable or insufficiently accurate locations, and does not store location history.
 
 **Sign-in (optional)**
 - `AuthViewModel` signs in with Google through Android Credential Manager and the Supabase SDK, then calls `GET /api/me`. The Supabase SDK stores and refreshes the session, so a restarted app is still signed in.
@@ -254,7 +267,7 @@ Customer screens form one nested graph that both flavors share; each flavor adds
 
 - The backend address is a build setting (`-PBOTTLEMAP_API_BASE_URL=...`), not a constant in the source. Debug builds default to the emulator's host address, and release builds default to an invalid placeholder so a production address is never hard-coded by accident.
 - The Kakao native app key, the Supabase URL and publishable key, and the Google web client ID are also build settings, kept in each developer's local Gradle properties and never committed.
-- `ApiClient` turns HTTP errors into `BottleMapApiException` with the backend's error code and message, and connection failures into `NETWORK_ERROR`. Screens show these messages and offer a retry where it can help. Its debug log skips the requests that carry the user's location (`nearby-bars`, `map-bars`).
+- `ApiClient` turns HTTP errors into `BottleMapApiException` with the backend's error code and message, and connection failures into `NETWORK_ERROR`. Screens show these messages and offer a retry where it can help. The OkHttp debug logging interceptor skips `nearby-bars` and `map-bars` URL paths so request query strings containing location data are not printed by the Android client; backend access-log filtering is separate.
 
 ### 2.2 Backend Design
 
