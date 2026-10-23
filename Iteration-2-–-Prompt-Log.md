@@ -2853,7 +2853,7 @@ The server runs 'a7b6288', main is 5b5302a. Wait until the deployment of main ha
 보통 얼마나 걸릴까
 ````
 
-### AI CI (PR #51), matching rules in menu import (PR #52), Design and Testing Documentation — Claude chat `9ecc04b8` (10-20 ~ 10-21)
+### AI CI (PR #51), matching rules in menu import (PR #52), Design and Testing Documentation, matching rule in candidate evidence (PR #58), backend CI stall at 89% (PR #59) — Claude chat `9ecc04b8` (10-20 ~ 10-21)
 
 **[318] 10-20 11:16**
 
@@ -2967,6 +2967,48 @@ Testing Doucmentation도 TA 미팅 전에 변경해야 한다고 하네. 어떻�
 
 ````text
 결과가 이상하게 나온 것 같은데?
+````
+
+**[337] 10-21 17:02**
+
+````text
+문서 불일치 3가지 발견. 제가 과제 제출하느라 리뷰를 못했었는데 문서 불일치가 있는 것 같습니다 
+
+1. staged.py:6의 모듈 설명 (Jinwoo 님 파일)
+
+With no stages this is exactly `resolve_product`, which menu import still uses.
+메뉴 등록은 이제 S1~S3을 쓰니까 "which menu import still uses"가 틀렸어요.
+
+2. resolve.py:4-6의 모듈 설명 (Jinwoo 님 파일)
+
+Iteration 1 covers normalization and exact alias matching only. Brand lookup,
+similarity scoring and LLM reranking are not implemented yet, so a name with
+no exact alias match is returned as unmatched.
+이 함수 자체는 여전히 정확 일치만 해요. 하지만 "브랜드 조회는 아직 구현되지 않음"은 이제 S2에 있으니 틀린 말이에요. "이 함수는 정확 일치만 하고, 확장은 staged.py가 한다" 정도로 고치면 돼요.
+
+3. schema_draft.dbml:428의 initial_resolution_status 설명 (팀 공용 스펙)
+
+exact_match for one conflict-free exact alias match, ambiguous when non-exact candidates remain ...
+이제 exact_match는 별칭 정확 일치뿐 아니라 S1(이름 변형), S2b(기본 상품), S3(오타 1자)에서도 나와요. 그런데 스펙에는 "정확 별칭 일치일 때만"이라고 적혀 있어서, 앞서 말한 "규칙으로 판단한 exact가 정확 일치와 구분되지 않는다" 문제와 직결돼요.
+````
+
+**[338] 10-21 17:04**
+
+````text
+해울이 찾은 문제점이야. 바로 고치자.
+````
+
+**[339] 10-21 18:58**
+
+````text
+[Backend CI/CD / backend-tests (pull_request)](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39580084105/job/119155251865?pr=58)
+Started 7 minutes ago — This check has started... 이게 89%쯤에서 멈추는 현상이 2회 보고되었어.
+````
+
+**[340] 10-21 19:03**
+
+````text
+좋아. 패치랑 formal 보고서 식으로 한 번 만들어봐.
 ````
 
 ---
