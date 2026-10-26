@@ -1,6 +1,6 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
-## 2026-10-27 — Design Process Discussion (online)
+## 2026-10-26 — Design Process Discussion (online)
 
 **Attendees:** Hojin, Haeul, Jinwoo
 
