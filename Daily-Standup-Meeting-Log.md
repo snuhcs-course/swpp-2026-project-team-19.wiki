@@ -1,5 +1,47 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-10-27 — Design Process Discussion (online)
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Updates:**
+- Early in the kick-off we generated UI drafts with several DESIGN.md files as references and compared them. A DESIGN.md worked well for basic elements (colors, fonts, button shapes) and forbidden patterns, but not for layout: layouts needed screen-level reference screenshots, or several AI options to choose from and refine.
+- Jinwoo shared a dark draft in the style of Toss and Spotify with a light map. The team liked keeping the map area light and the search bar and bottom modules dark.
+
+**Decisions:**
+- DESIGN.md starts from a plain, widely used base (e.g. Toss or Daangn) and is customized. Hojin applies DESIGN.md and Tokens.kt to the current app first, and the team reviews fonts, colors, and button sizes on it, not screen layout.
+- Each member then designs the screens of their area with AI, using DESIGN.md, Tokens.kt, reference screenshots, and the intended behavior. Design areas are split by flow, not by role, so related screens stay with one person.
+- Reviews are asynchronous: when a feature's design is ready, its owner opens a thread with the Figma link, and everyone comments within a set period until it is settled. Designs go into a new Figma file, since we no longer follow the old wireframe.
+- The app no longer asks users to pick customer or owner at launch. It opens as a customer with the search bar. Owners start from a small "Are you a bar owner?" button on My Page, and after registration My Page shows a "Manage my bar" button, where more bars can be added.
+- Design areas:
+  - **Jinwoo:** the customer flow (home, search results, finding bars on the map) except the customer bar detail page, owner menu registration from photos, and icons (they depend on the catalog ground truth).
+  - **Hojin:** bar detail pages, starting from My Page and bar management for owners; the customer bar detail page is derived from the owner version.
+  - **Haeul:** My Page and the owner registration entry, and the web dashboard where operators approve or reject applications (no Android dependency).
+- Proposals not yet decided: restructuring search results into a list of bottles that opens a map with a bar list at the bottom (straight to the map for a single bottle), and an owner feed for events and notices on the bar detail page.
+
+**Action items:**
+- **Hojin:** Create DESIGN.md and Tokens.kt by 10/27 and apply them to the app; create a new Figma file; design bar management and bar detail pages.
+- **Haeul:** Design My Page, the owner registration entry, and the operator dashboard.
+- **Jinwoo:** Design the customer flow, owner menu registration, and icons.
+- **All:** Post each finished feature design in a thread with its Figma link and review the others' designs.
+
+## 2026-10-26 — Iteration 3 Kick-off
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Updates:**
+- Presented the Iteration 3 plan.
+- Shared our experience with Naver Map CLOVA AI: searches for bottles we had recently drunk at real bars often returned no result or an inaccurate location, because it draws on blog posts that can differ from a bar's actual address and business details.
+
+**Decisions:**
+- Owner registration: the applicant enters the business registration number, representative name, and opening date, which are first checked through a public data API. An operator reviews every application on a web dashboard and approves it after confirming that the bar actually exists. Identity verification (PASS) to confirm the account holder is the business owner is not used because of its cost.
+- Our differentiator against Naver Map CLOVA AI is telling users **accurately** which nearby bars serve a specific bottle. Rare-bottle searches will be written as a UAT scenario and used in the comparison with other services.
+- Users with little interest in alcohol find it hard to think of a search term, so we will build recommended and popular search term UI.
+- Besides registering a menu from a photo, owners need to add items such as food or other menu items by hand. Automatic registration stays as a convenience, and manual entry must also be easy to use; a tag feature was suggested.
+
+**Action items:**
+- **All:** Look for design references (apps and screens to learn from) for the redesign.
+
 ## 2026-10-18 — Midterm Preparation & AI Progress Review
 
 **Attendees:** Jinwoo, Hojin, Haeul
