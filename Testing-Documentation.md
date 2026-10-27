@@ -8,6 +8,7 @@
   - [1.2 Policy for New Code](#12-policy-for-new-code)
   - [1.3 When Tests Run](#13-when-tests-run)
   - [1.4 Required Checks Before Merge](#14-required-checks-before-merge)
+  - [1.5 Code Review (from Iteration 3)](#15-code-review-from-iteration-3)
 - [2. Unit & Integration Testing (from Iteration 2)](#2-unit--integration-testing-from-iteration-2)
   - [2.1 Plan](#21-plan)
     - [2.1.1 Android](#211-android)
@@ -44,6 +45,7 @@
 | 1.3 | 2026-10-21 | Added the backend unit-test plan and results, including deliberate-failure runs for a failing test and for coverage under 98% (2.1, 2.2); grouped Section 2 by component, with one shared Frameworks list; mapped every test case to the requirements updated for Iteration 2 (FR 4.1–4.8, NFR 5–9) and rebuilt the requirements-to-test matrix around them (3.2); added backend cases for search, bar detail and location, and sign-in, planned device cases, and owner-flow cases with the screen cases deferred to Iteration 3 (3.3–3.6); small updates to 1.1, 1.2, and 1.4. |
 | 1.4 | 2026-10-23 | Recorded the Iteration 2 Galaxy S23 manual device check, added Android customer, nearby/map and login device cases, and updated the requirements-to-test matrix. |
 | 1.5 | 2026-10-23 | Added the backend regression checks of I2-P40 as cases BD-30, CS-28, CS-29 and LG-19, and widened BD-13, BD-14 and OW-09 to the map-area and bar-name APIs (3.3–3.6, 3.2); updated the backend results to 918 tests and kept only the representative CI runs (2.2.2); updated the Android commands to the two app flavors and the Android results to 110 tests in 14 files (1.3, 2.1.1, 2.2.1); joined the cases added in 1.4 to their tables so they render. |
+| 1.6 | 2026-10-27 | Added the code review process: the PR template, the Codex first-pass review on every push, and the human review rules (1.5); linked it from 1.4. |
 
 ---
 
@@ -91,6 +93,49 @@ Test locations and naming:
 - Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass.
 - AI: for AI-relevant PRs, `AI / changes` and `AI / unit tests` must pass. `AI / unit tests` fails when a test fails, when fewer tests run than `min_tests` in `ai/ci/test_policy.json`, or when a test is skipped or xfailed without being listed there. Coverage is reported against the targets in 2.1 but does not fail the run.
 - These checks are not enforced by GitHub: the professor-owned repository does not let the team configure Branch Protection. The team rule is **do not merge on a failed CI check**: a PR is merged only after its checks pass, and reviewers check this.
+- Passing CI is not enough to merge: every PR also goes through the code review in 1.5.
+
+### 1.5 Code Review
+
+Every PR goes through the same steps before it is merged. Because a merge to `main` deploys the backend to production, review is the last check before a change reaches users.
+
+1. The author branches from `main` and opens a PR filled in from the PR template.
+2. CI runs the checks in 1.4.
+3. Codex reviews the PR automatically on every push and leaves comments.
+4. A team member other than the author reviews the PR and approves it.
+5. The PR is squash-merged.
+
+#### PR Template
+
+The template (`.github/pull_request_template.md`) makes every PR answer the same questions, so the reviewer does not have to work them out from the diff.
+
+| Section | What the author writes | Why |
+|---|---|---|
+| Task and why | The task ID, related PRs or issues, and why the change is needed | Ties the PR to the iteration plan |
+| What changed | The main changes, by file or module | Gives the reviewer a map of the diff |
+| Contract and scope | Exactly one of two blocks: **No contract change**, with what was not changed, or **Contract change**, with the spec sections updated, what the other side must change, and who confirmed it | Keeps FE, BE, and AI in sync: a change to an API path, field, error code, schema, or behavior the other side relies on must come with a spec update in `docs/` |
+| Verification | The commands run and their results; for UI changes, the device check and screenshots; what could not be verified | Shows the change was tested, not only written |
+| Notes for reviewers (optional) | What to look at closely, what was left out on purpose, follow-ups | Points the reviewer at the risky part |
+| After merge | Manual steps after merging (secrets, server env, migrations, workflows), or "None" | Prevents a merged change from failing in production for a missing step |
+
+A separate reviewer checklist was left out: what a reviewer checks is written once, in the AGENTS.md review guidelines below, for both the AI and human reviewers.
+
+#### AI First-Pass Review (Codex)
+
+Codex reviews every PR automatically whenever commits are pushed to it. Its instructions are the "Review guidelines" section of [`AGENTS.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/AGENTS.md#review-guidelines), the same file that holds the rules for AI coding agents, so the review checks code against the rules it was written under.
+
+- **What it checks:** the PR description against the diff (the template is filled in, the "Contract and scope" block matches what the diff changes, and "After merge" lists any manual step); correctness and behavior that differs from the specs in `docs/`; the AGENTS.md rules (API conventions, Android and backend notes, files that must never be committed); and tests that are deleted, skipped, or weakened without a reason.
+- **What it does not check:** formatting or naming that matches the surrounding code. Lint and CI cover these.
+- **Output:** one comment per finding on `file:line`, most severe first, with a concrete failure case. Findings it could not confirm are marked uncertain.
+- **Risk areas:** when a PR touches auth and permissions, the database schema, deployment and CI, data deletion or bulk writes, matching, privacy, the FE/BE contract, or the agent and review rules, Codex also reports a P1 finding `Needs human review: <areas>`, even if the change looks correct. The paths for each area are listed in AGENTS.md.
+- Codex only comments. It does not push commits, approve, or merge.
+
+#### Human Review
+
+- Every PR is approved by at least one team member other than the author before it is merged.
+- A PR marked `Needs human review` is reviewed by the owner of each area it touches (see the owners in 1.1) before it is merged.
+- The reviewer reads the Codex comments and resolves each one: fixed, or answered with why it does not apply.
+- Like the CI checks in 1.4, these rules are not enforced by GitHub, because the team cannot configure Branch Protection on the professor-owned repository. They are team rules.
 
 ## 2. Unit & Integration Testing (from Iteration 2)
 
