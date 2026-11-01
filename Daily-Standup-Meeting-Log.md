@@ -1,5 +1,17 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-11-01 — Daily Standup
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Updates:**
+- **Haeul, Hojin:** Implementing the owner flow on the backend and in Android, respectively.
+- **Jinwoo:** Running embedding experiments.
+
+**Decisions:**
+- Remove the carousel of bars within 1 km, since it adds little value. Its area will be filled by the map view.
+- Once the database is stable, adding a "drink discovery" feature was proposed as a better use of that place.
+
 ## 2026-10-26 — Design Process Discussion (online)
 
 **Attendees:** Hojin, Haeul, Jinwoo
