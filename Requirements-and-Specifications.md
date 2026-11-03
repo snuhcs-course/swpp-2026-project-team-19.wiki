@@ -20,6 +20,7 @@
 - [5. Non-Functional Requirements](#5-non-functional-requirements)
   - [5.1 AI Output Quality](#51-ai-output-quality)
   - [5.2 Reliability and Usability](#52-reliability-and-usability)
+  - [5.3 Performance](#53-performance)
 - [6. User Interface Requirements](#6-user-interface-requirements)
   - [6.1 Figma](#61-figma)
   - [6.2 Wireframe Overview](#62-wireframe-overview)
@@ -38,6 +39,7 @@
 | 1.0 | 2026-09-30 | Initial version. |
 | 1.1 | 2026-10-09 | Refined accuracy expectations. |
 | 1.2 | 2026-10-21 | Updated customer requirements and UI wireflows for Iteration 2; clarified deferred owner features. |
+| 1.3 | 2026-11-03 | Added a customer search response-time target with its first measurement on the deployed server (NFR-10, 5.3). |
 
 ---
 
@@ -326,6 +328,18 @@ The existing AI accuracy targets are baseline goals. In subsequent iterations, a
 | NFR-7 | Search results must show the menu update date so that users can judge the freshness of the displayed menu information. |
 | NFR-8 | Empty search results must be shown as an explicit empty state rather than as a blank list. |
 | NFR-9 | The Android application must support Samsung Galaxy S22 and Galaxy S23 test devices. |
+
+### 5.3 Performance
+
+| ID | Requirement | Target |
+|---|---|---|
+| NFR-10 | Customer search response time on the deployed server (`GET /api/search/bars`), as seen by a client in Seoul | p95 < 500 ms |
+
+**Measured on 2026-11-03** (01:44 KST, deployed commit `0efb4df`, AWS EC2 t3.micro): p95 26–61 ms over three query types (brand name, exact product name, and a query with no result), p50 22–36 ms. The map-area and bar-name searches measured in the same session had p95 59 ms and 56 ms. The first (cold) request took about 200 ms.
+
+**Method.** A desktop browser on a home connection in Seoul called the public API with `fetch` and `cache: no-store`: one warm-up pass, then 30 sequential requests per query type, timed end to end (network + server, without the app's rendering). The server then held 5 bars with published menus, so the measurement is repeated after more bars are loaded. Details: [`docs/search_latency_i3.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/docs/search_latency_i3.md).
+
+The 500 ms target leaves room for mobile networks and a larger catalog.
 
 ---
 
