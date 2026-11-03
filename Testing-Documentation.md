@@ -46,6 +46,7 @@
 | 1.4 | 2026-10-23 | Recorded the Iteration 2 Galaxy S23 manual device check, added Android customer, nearby/map and login device cases, and updated the requirements-to-test matrix. |
 | 1.5 | 2026-10-23 | Added the backend regression checks of I2-P40 as cases BD-30, CS-28, CS-29 and LG-19, and widened BD-13, BD-14 and OW-09 to the map-area and bar-name APIs (3.3–3.6, 3.2); updated the backend results to 918 tests and kept only the representative CI runs (2.2.2); updated the Android commands to the two app flavors and the Android results to 110 tests in 14 files (1.3, 2.1.1, 2.2.1); joined the cases added in 1.4 to their tables so they render. |
 | 1.6 | 2026-10-27 | Added the code review process: the PR template, the Codex first-pass review on every push, and the human review rules (1.5); linked it from 1.4. |
+| 1.7 | 2026-11-03 | Filled Section 4 with the I3-P30 matching evaluation on the eight unseen bars (label input): test set, gold, catalogs, models, prompts, commands and run log (4.1); results of rules, M3a and tool calling on both catalogs over r1–r3, the NFR-3/NFR-4 verdicts, the E10 adoption decision, and a failure analysis by cause (4.2). The extraction half (NFR-1/NFR-2) is marked as pending until after the Heuristic Evaluation. |
 
 ---
 
@@ -655,23 +656,199 @@ The server side of the owner flow (upload, processing, review, publishing, and m
 
 ## 4. AI Module Testing (from Iteration 3)
 
+Task I3-P30 tests the two AI steps of menu import on bars the pipeline has never seen: **extraction** (menu photo → menu lines) and **matching** (menu line → catalog product). Everything below was fixed in [`ai/docs/i3_eval_freeze.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/i3_eval_freeze.md) before the first run on these bars (section 3 for extraction, 2026-10-28; sections 4.1–4.10 for matching, 2026-10-29), and the results were not used to pick runs or change code.
+
+> **Status (2026-11-03).** The matching half (P10, label input) is complete and reported here. The extraction half (hybrid extraction r1–r3, NFR-1/NFR-2) **has not been run yet**: it uses the same free Gemini quota as the Heuristic Evaluation on 2026-11-04, so it runs after the HE with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md). The end-to-end matching runs (extraction output as input) need those results and come after them.
+
 ### 4.1 Plan
 
 #### Evaluation Set
 
+Eight bars that joined in Iteration 3, **33 photos**. No prompt, alias, rule or catalog entry was made from these bars before the run (freeze section 1).
+
+| Bar | Photos | Matching lines |
+|---|---:|---:|
+| 테일오브테일즈 (014) | 11 | 235 |
+| 연림 서울대입구역점 (015) | 4 | 83 |
+| 연림 봉천역점 (016) | 3 (screenshots) | 60 |
+| 리틀 갤러리 (017) | 3 (screenshots) | 57 |
+| 청춘위스키 봉천 (018) | 2 | 66 |
+| 쏘댓page2 (019) | 6 | 84 |
+| 네스트 (020) | 2 | 50 |
+| 무용의 유용 (021) | 2 | 40 |
+| **Total** | **33** | **675** |
+
+- The owners gave explicit permission to use the photos in the project, not to publish them, so the photos are not in the repository. Their SHA-256 hashes are committed in `ai/eval/i3_photo_sha256.json` and checked before every extraction run.
+- 015 and 016 are two branches of the same bar and share menu items, so their per-bar numbers are not independent.
+
 #### Ground Truth & Evaluation Design
+
+| Layer | File (SHA-256) | Content |
+|---|---|---|
+| 1. Extraction labels | `eval/labels_i3_v1.json` (`486b47c0…`) | 978 menu items with the printed name, price, pour size and unit |
+| 2. Matching gold | `eval/match_gold_i3_v1.json` (`85e32759…`) | For each item: catalog product key, `new:<key>` (product not in the catalog), `both:` (two or three products on one line), `unknown` (the menu does not say which product; the owner has to be asked) or `non_whisky` |
+
+- Both layers were made the same way: two labelers (A and B, both Claude) worked independently from the photos only, a third (C) judged the disagreements, and Jinwoo Park reviewed the result against the photos. Matching A/B agreement was 954 of 978 items (97.5%).
+- **Label input (this report):** for each photo, the gold printed names in menu order, with the glass and bottle items of a product joined into one line: 978 items → **675 lines** = 646 product lines (553 catalog, 79 `new:`, 14 `both:`) + 25 `unknown` + 4 `non_whisky`. Feeding the true names isolates matching from extraction errors.
+- **Two catalogs per bar**, built by the harness and pinned by digest:
+  - `asis`: the service catalog v2.3 as deployed (`ai/catalog/catalog_v2_service.json`). 564 of the 646 product lines have their product in it (coverage 0.873). This is what a bar owner meets.
+  - `full`: `asis` plus the 61 `new:` products of the gold, each with one English alias (coverage 1.000). NFR-3 is judged here.
+- **Configurations:** C0 = Iteration 2 rules and catalog v2 (`952db5c`); C1 = C0 rules with catalog v2.3 (P17 generated Korean aliases); **C2** = current rules (`1d8172d`, A4 safety rule E1 + Korean term vocabulary E2) with catalog v2.3. C2 runs with three matchers: rules only; rules + **M3a** (the server LLM layer from #68: the LLM translates each line, code searches the catalog); rules + **tools** (E10: the LLM searches the catalog itself with function calls). The LLM layers only add candidates to lines the rules did not confirm; they never auto-confirm a line.
 
 #### Assertion Method per Case
 
+Each line is one case. `judge` and `burden_kind` in `ai/eval/match_eval.py` compare the result with the gold:
+
+- **Confirmed** (`exact_match` or `multi`): correct if the product is the gold product (`both:` lines only if every gold product is confirmed; confirming only some of them is `partial`). Confirming a wrong product, a product missing from the catalog or a `non_whisky` line is a **false merge**; confirming an `unknown` line is **overconfident**. Both count as FM.
+- **Not confirmed**: the line goes to the owner and is sorted into (a) *confirm*: one candidate and it is correct, or the rank-1 candidate carries a confirmation mark (`confirmRecommended`) and is correct; (b) *choose*: several candidates, no mark, gold among them (`unknown` lines with candidates also land here); (c) *register*: no candidate (correct handling when the product is not in the catalog); (d) *wrong*: gold not among the candidates, or the marked rank-1 candidate is wrong. **Hard lines = (b) + (c) + (d).**
+- A **wrong confirmation mark (wrong CR)** is a marked rank-1 candidate that is not the gold product.
+
 #### Thresholds
 
+| Metric | Definition | Threshold | Judged on |
+|---|---|---|---|
+| NFR-3 Top-1 | Lines whose gold products are all in the catalog: auto-confirmed correctly ÷ those lines (a correct candidate with a mark does not count) | ≥ 0.90 | C2 rules+LLM, `full` |
+| NFR-4 False merge | (false merges + overconfident) ÷ all lines | ≤ 0.02 | C2 rules+LLM, `full` and `asis` |
+| Acceptance error (action rule) | (FM lines + wrong CR lines) ÷ all lines: the error rate if the owner accepted every marked candidate | If the maximum over r1–r3 on `asis` exceeds 0.02, LLM candidates lose the confirmation mark | C2 rules+LLM, `asis` |
+| Hard lines per photo | (b) + (c) + (d) per photo | Reference only: < 5 | all |
+| E10 adoption (freeze 4.10) | tools vs. M3a, `asis`, mean of r1–r3: (1) known products sent to register (`known_register`) ≤ M3a, (2) absent products with a wrong candidate (`absent_wrong`) ≤ M3a, (3) wrong CR ≤ M3a, (4) FM equal to rules, (5) latency p95 per photo ≤ 60 s over the three runs pooled | all five | C2 rules+tools vs. C2 rules+M3a |
+| NFR-1 Name extraction (pending) | Line-level whisky-name F1, strict | ≥ 0.90 | Hybrid extraction, mean of r1–r3 |
+| NFR-2 Price extraction (pending) | Price accuracy of paired items | ≥ 0.95 | Same |
+
+Values are the mean of r1–r3 with [min–max]; comparisons use unrounded values. Top-1 on `asis` has a smaller, easier denominator (only products in the catalog) and is reported, not judged.
+
 #### Test Settings & Command
+
+| Setting | Matching (done) | Extraction (pending) |
+|---|---|---|
+| Model | `gemini-3.1-flash-lite`, thinking `low`, for both M3a and tools. Tools switch to `gemini-3.5-flash-lite` on a quota error (restarting that photo); this happened only in `full` tools r3 | `gemini-3.5-flash-lite`, thinking `medium`, with CLOVA OCR (cached once per photo) |
+| Prompt | M3a `translate_prompt_v3.md` (`e8b77c3a…`) and `pick_prompt_v1.md` (`e914bbe1…`); tools `tool_prompt_v1.md` (`86552f34…`) | `hybrid_prompt_v1.md` (`hybrid-v1`, `b73f15d2…`) |
+| Code | Rules, M3a and harness from `main` `cac26c4` (frozen files byte-identical to freeze 4.5); C0/C1 rules from `952db5c`; tool layer files from `feature/i3-e10-tool-matching` `cefd988` (freeze 4.10 hashes) | `backend/app/extraction/hybrid.py` as frozen in freeze section 3 |
+| Repeats | Rules once (deterministic). M3a and tools r1–r3, each run with its own empty response cache | r1–r3 |
+| Limits | One call per photo (M3a) or up to 6 turns per photo (tools); 60 s per request, 75 s overall (M3a); 4.5 s between calls; 3 harness retries after an API error, then the photo keeps its rules result (same as the server); 250 calls per command | Server retry policy, 45 calls per command |
+
+The runs were driven by `p30_match_driver.py` on the AI owner's PC. It checks out the code, compares the SHA-256 of every frozen file with freeze 4.5/4.10, reruns the dev-set check (Gemini cache only) that must reproduce the E8 numbers, checks the catalog digests, and then runs the harness in the frozen order. It stops on a quota error and resumes later from the same caches. The Gemini key is passed only in the child process environment and is never printed or written.
+
+```
+# C2 rules (C0/C1: add --rules-repo <952db5c tree>; C1 also --catalog-file <main>/ai/catalog/catalog_v2_service.json)
+python ai/eval/i3_match_eval.py --set i3 --catalog {asis|full} --json 2026-10-29_p10/c2_{cat}_rules.json
+# C2 rules + M3a, r = 1..3, a new empty cache per (catalog, run)
+python ai/eval/i3_match_eval.py --set i3 --catalog {asis|full} --llm --cache 2026-10-29_p10/cache_c2_{cat}_llm_r{r} \
+    --max-calls 250 --json 2026-10-29_p10/c2_{cat}_llm_r{r}.json
+# C2 rules + tools (E10), in a tree = main + the three E10 files
+python ai/eval/i3_match_eval.py --set i3 --catalog {asis|full} --llm --llm-mode tools --cache 2026-10-29_p10/cache_c2_{cat}_tools_r{r} \
+    --max-calls 250 --json 2026-10-29_p10/c2_{cat}_tools_r{r}.json
+```
+
+Run log (KST):
+
+| When | What |
+|---|---|
+| 2026-10-29 23:12 | First start stopped at the freeze check: every frozen file hash differed because the Windows checkout had CRLF line ends. No I3 run. The driver was fixed to check out with LF |
+| 2026-10-29 23:24 | Freeze check and dev pre-run check passed (dev `eval` 0.643 (516/802), `eval_dropprod` + M3a wrong CR 14 / acceptance error 0.0167, `service` 0.771 (618/802), all equal to E8). Rules C0/C1/C2 × `asis`/`full` |
+| 2026-10-29 23:24 – 10-30 00:46 | C2 rules+M3a r1, r2, r3 (`asis`, `full`), all complete |
+| 2026-10-30 00:46 | Tools `asis` r1 started; the process ended without output after 87 answered turns, which stayed in its cache |
+| 2026-11-03 01:37 – 02:56 | Freeze and pre-run checks passed again; tools `asis` r1 resumed from its cache, then tools r1–r3. `full` r3 stopped on the daily quota (see 4.2) |
+
+The result JSONs (`c*_{asis,full}_{rules,llm_r*,tools_r*}.json`) record the catalog, gold, prompt and layer hashes, every line's outcome and every photo's model, latency and errors. They are in the run folder `2026-10-29_p10` on the AI owner's PC and are not in the repository yet.
 
 ### 4.2 Results
 
 #### Metrics Against Thresholds
 
+**Verdicts (freeze 4.4, C2 rules+LLM, label input).**
+
+| Check | Value | Threshold | Result |
+|---|---|---|---|
+| NFR-3 Top-1, `full` | **0.771** (498/646), identical in all LLM runs | ≥ 0.90 | **Not met** |
+| NFR-4 FM, `full` | **0.0015** (1/675), all runs | ≤ 0.02 | **Met** |
+| NFR-4 FM, `asis` | **0.0015** (1/675), all runs | ≤ 0.02 | **Met** |
+| LLM layer leaves Top-1 and FM unchanged | Equal to rules in all 3 M3a and all 3 tools runs, both catalogs | must hold | Holds (no implementation error) |
+| Acceptance error action rule, `asis` M3a | max **0.0119** (r1 0.0119, r2 0.0104, r3 0.0104) | > 0.02 triggers | Not triggered: LLM candidates keep the confirmation mark |
+| Top-1, `asis` (reported only) | 0.833 (470/564), coverage 0.873 | — | — |
+| NFR-1 / NFR-2 extraction | not run yet | ≥ 0.90 / ≥ 0.95 | Pending (after the HE) |
+
+The NFR-3 miss was expected before the run (freeze 4.8: dev C2 best was 0.771). Even if every correct marked candidate (one tap for the owner) counted as correct, `full` Top-1 would be (498 + 69) / 646 = 0.878, still under 0.90. The causes are in the failure analysis below.
+
+**All conditions (label input; LLM rows are the mean of r1–r3 [min–max]).**
+
+| Condition | Catalog | Top-1 | FM | Acceptance error | Wrong CR | Hard lines / photo | Photos with < 5 hard lines | Latency p50 / p95 per photo (s, 3 runs pooled) | Gemini requests (answered) | Photos without an LLM answer |
+|---|---|---|---:|---|---|---|---|---|---|---|
+| C2 rules | `asis` | 0.833 (470/564) | 1 | 0.0089 | 5 | 4.70 | 60.6% | — | 0 | — |
+| C2 rules | `full` | 0.771 (498/646) | 1 | 0.0059 | 3 | 3.00 | 84.8% | — | 0 | — |
+| C2 rules+M3a | `asis` | 0.833, all runs | 1 | 0.0109 [0.0104–0.0119] | 6.33 [6–7] | 4.17 [4.15–4.18] | 66.7% [66.7–66.7] | 8.1 / 75.4 | 95 (93) | 0 / 93 |
+| C2 rules+M3a | `full` | 0.771, all runs | 1 | 0.0069 [0.0059–0.0089] | 3.67 [3–5] | 1.98 [1.97–2.00] | 93.9% [93.9–93.9] | 6.3 / 90.6 | 98 (93) | 0 / 93 |
+| **C2 rules+tools** | **`asis`** | 0.833, all runs | 1 | **0.0094** [0.0089–0.0104] | **5.33** [5–6] | **3.83** [3.76–3.88] | 68.7% [66.7–69.7] | 14.4 / **58.4** | ≥ 337 (253) | 10 / 93 |
+| C2 rules+tools | `full` (r1 / r2 / r3*) | 0.771, all runs | 1 | 0.0059 / 0.0059 / 0.0044* | 3 / 3 / 2* | 2.91 / 1.48 / 2.61* | 84.8% / 93.9% / 87.9%* | 12.9 / 36.7 (45 photos) | 263 (117) | 28/31, 2/31, 0/10* |
+
+\* `full` tools r3 is incomplete; see the notes below.
+
+- The 31 photos with lines left for the LLM give 93 photo conversations per catalog (2 photos had every line confirmed by the rules).
+- M3a requests that failed (2 on `asis`, 5 on `full`: timeouts and HTTP 503) all succeeded on a harness retry, so no M3a photo lost its answer. The M3a p95 is above 60 s because a timed-out request (60 s per request, 75 s overall) is retried once by the adapter within the same photo.
+- Tools used 2.7–2.9 turns per photo on average (max 6). The `asis` r1 request count is a lower bound: its first 87 answered turns came from the interrupted 2026-10-30 session, whose failed requests were not logged.
+- Confirmation marks from the LLM were right 88/92 times for M3a and 114/115 for tools on `asis` (`full`: 164/166 and 86/86).
+
+**E10 adoption (freeze 4.10, `asis`, mean of r1–r3).**
+
+| Criterion | M3a | Tools | Met |
+|---|---|---|---|
+| 1. `known_register` (product in the catalog, no candidate) | 13.67 [13–14] | **7.00** [6–8] | Yes |
+| 2. `absent_wrong` (product not in the catalog, wrong candidate) | 5.33 [5–6] | **4.00** [4–4] | Yes |
+| 3. Wrong CR | 6.33 [6–7] | **5.33** [5–6] | Yes |
+| 4. FM equal to rules | 1 = 1 | 1 = 1 | Yes |
+| 5. Latency p95 per photo, 3 runs pooled | (75.4 s) | **58.4 s** (89 photos) | Yes (≤ 60 s) |
+| Reported: hard lines per photo | 4.17 | 3.83 | — |
+
+**Decision: all five criteria are met, so the server LLM matching layer switches from M3a to tool calling (P32).** PR #111 (`4734d0c`) wired the tool layer into menu import as `MATCHING_LLM_MODE=tools`, byte-identical to the frozen files, together with the P40 TF-IDF embedding candidate step; the server now runs with both.
+
+- **Tool API errors do not weaken the decision.** In 10 of 93 tool conversations on `asis` (r1 2, r2 5, r3 3) Gemini returned HTTP 503 UNAVAILABLE ("high demand") or 504 DEADLINE_EXCEEDED four times in a row, and the photo kept its rules result, exactly as on the server. That can only add lines to `known_register` and hard lines, never wrong candidates, so tools met the criteria despite it. The p95 covers the 89 answered conversations; r3 alone was 63.5 s, but criterion 5 pools the three runs as registered.
+- **`full` tools r3 is incomplete, which does not change any verdict.** On 2026-11-03 02:52 the daily free quota of `gemini-3.1-flash-lite` ran out after 4 photos; the harness switched to `gemini-3.5-flash-lite` as registered, which ran out after 7 more photos, and the run stopped with 21 photos not run. The 4.10 decision is made on `asis` only (all three `asis` runs are complete), and NFR-3/NFR-4 come from the rules, which are identical in every run. `full` tools r1 is also weak evidence: during a 503 burst (01:38–01:54) 28 of 31 photos got no answer. `full` tools numbers are reported, not used.
+
+**Rules by configuration (label input).**
+
+| Config | `asis` Top-1 | `asis` FM | `asis` wrong CR | `asis` hard / photo | `full` Top-1 | `full` FM | `full` wrong CR | `full` hard / photo |
+|---|---|---:|---:|---:|---|---:|---:|---:|
+| C0 (I2 rules, catalog v2) | 0.840 (474/564) | 3 | 3 | 4.70 | 0.785 (507/646) | 3 | 1 | 3.21 |
+| C1 (+ P17 aliases) | 0.842 (475/564) | 3 | 3 | 4.67 | 0.786 (508/646) | 3 | 1 | 3.18 |
+| C2 (+ E1/E2) | 0.833 (470/564) | 1 | 5 | 4.70 | 0.771 (498/646) | 1 | 3 | 3.00 |
+
+C0 → C1 (P17 generated aliases) adds one correct line. C1 → C2 (E1 safety rule, E2 vocabulary) removes 2 of the 3 false merges at the cost of 5 (`asis`) / 10 (`full`) auto-confirmations: the two removed FMs ("기원 Peated", "잭다니엘 싱글배럴", both `unknown`) became marked candidates instead, which is why wrong CR rises by 2.
+
+**Per bar (C2, `asis`).**
+
+| Bar | Lines | Top-1 `asis` | Top-1 `full` | Hard lines / photo: rules / M3a / tools |
+|---|---:|---|---|---|
+| 테일오브테일즈 (014) | 235 | 0.796 | 0.724 | 7.00 / 6.85 / 6.42 |
+| 연림 서울대입구역점 (015) | 83 | 0.849 | 0.787 | 4.00 / 3.25 / 3.08 |
+| 연림 봉천역점 (016) | 60 | 0.808 | 0.724 | 4.67 / 3.67 / 3.44 |
+| 리틀 갤러리 (017) | 57 | 0.780 | 0.702 | 5.00 / 4.00 / 3.89 |
+| 청춘위스키 봉천 (018) | 66 | 0.902 | 0.859 | 3.50 / 3.50 / 3.50 |
+| 쏘댓page2 (019) | 84 | 0.734 | 0.716 | 3.00 / 1.89 / 1.06 |
+| 네스트 (020) | 50 | 0.979 | 0.960 | 1.00 / 1.00 / 1.00 |
+| 무용의 유용 (021) | 40 | 1.000 | 0.897 | 3.00 / 3.00 / 3.00 |
+
 #### Failure Analysis
+
+Of the 675 lines on `asis`, the C2 rules auto-confirm 470 correctly. The other 205 lines are grouped below by cause, with what the two LLM layers did to them (mean of r1–r3). Line counts come from the C2 `asis` rules result; menu names are quoted as printed (they are in the public gold file).
+
+| Cause | Lines (rules result) | After M3a | After tools | Examples |
+|---|---|---|---|---|
+| **1. Correct product found but not auto-confirmed** | 41: one candidate or a marked rank-1, all correct | unchanged | unchanged | "버팔로 트레이스" (5 lines) → Buffalo Trace; "러셀 싱글배럴" (4) → Russell's Reserve Single Barrel. Only S1 exact matches confirm; S2/S2b/S3 matches stay one tap for the owner. These are Top-1 misses but not hard lines |
+| **2. Spelling with no matching alias** (product in the catalog) | 19 → no candidate (register) | 13.7 still register | **7.0** still register; 6 lines in every run | Age only: "글랜모랜지 14년 / Glenmorangie 14yr" (gold Quinta Ruban), "15년" (Lasanta), "16년" (Nectar d'Or): these three products have no age in the catalog (`age_years` empty) and every alias carries the edition name (e.g. "글렌모렌지 14년 퀸타루반"), so neither the rules nor either LLM layer linked a bare age in any of the 6 LLM runs. Other subtypes: Korean or short forms (7: "납크릭 9", "우포리 더블오크", "브룩라디 포트샬롯", "기원 Tiger" …), NAS or abbreviations (4: "요이치 NAS", "글랜드로낙 OTD" …, found by tools, not by M3a), English names with an extra or missing word (4: "Maker's Mark Bourbon" ×2, "Jameson Standard", "1776 Rye"), edition year (1: "츠누키 25년 에디션" = The Edition 2025) |
+| **3. Edition ambiguity** (brand and age match several catalog editions) | 19 → several candidates (choose) | 6.3 still choose (12.7 marked) | **2.7** still choose (16.3 marked) | "멕켈란12Y (더블)" → The Macallan 12 Double Cask vs. Sherry Oak; "와일드터키 101" (4 lines) → Wild Turkey 101 8 Year vs. 101 Rye; "발베니 12 더블오크" → four Balvenie 12 editions |
+| **4. Sibling product ranked first by the rules** (product in the catalog) | 4 → wrong candidate (1 marked) | 3 wrong, 1 choose | same | "글렌모렌지 12" → marked Glenmorangie 12 Calvados Cask Finish (gold The Original, 12 years since 2024, but the catalog lists it as 10 years, so the age stage S2b marked the only 12-year Glenmorangie); "니카 싱글몰트 요이치" → Nikka Taketsuru Pure Malt |
+| **5. Product not in the catalog** | 79 (+3 inside `both:` lines): 75 register (correct handling), 4 sibling candidate | +1.3 wrong marked LLM candidates | +0 (all 75 stayed register in every run) | Rules siblings, in every run: "조니워커 블랙루비" → Johnnie Walker Black Label; "일라이저 크레이그" (2 lines) → marked Elijah Craig Barrel Proof (gold Small Batch, not in the catalog). M3a only: "Lady of the Glen — Aultmore 12y" → marked official Aultmore 12 in 3/3 runs (an independent bottler outside the `IB_BOTTLERS` list, the risk named in freeze 4.8); "닛카 프론티어" → Nikka From The Barrel (1 run) |
+| **6. Several products on one line** (`both:`) | 14: 6 one product confirmed (`partial`), 6 choose, 2 marked | unchanged (confirmed lines are not sent to the LLM) | 1 choose → marked once | "Wild Turkey 81 / 101" → only Wild Turkey 81 confirmed; "Laphroaig 10y / Quarter Cask" → only Laphroaig 10. A `partial` line is a Top-1 miss, not an FM |
+| **7. Menu does not identify the product** (`unknown`) | 25: 16 register, 8 choose (2 marked), **1 auto-confirmed (the only FM)** | unchanged | +1 wrong LLM mark in 1 run | FM: "Ardbeg Anthology" confirmed as Ardbeg Anthology 14, but the series has 13, 14 and 15 editions. Marked by rules: "기원 Peated" → Ki One Batch 4 Peated, "잭다니엘 싱글배럴" → Single Barrel 100 Proof (Select and Barrel Proof both possible). Tools once: "기원 Smoked CS" → Ki One Batch 4 Smoke |
+| **8. Non-whisky lines** | 4 → register | unchanged | unchanged | Correct handling |
+| **9. API errors** (LLM gave no answer; the photo keeps its rules result) | — | 0 photos (7 failed requests recovered by retry) | 10 of 93 conversations on `asis` (014: 5, 021: 3, 015: 1, 020: 1); on `full`, 28 of 31 in r1 and 2 in r2, plus 21 photos not run in r3 (quota) | HTTP 503 UNAVAILABLE "high demand" and 504 DEADLINE_EXCEEDED on the free tier; the worst burst was 01:38–01:54 on 2026-11-03 (`full` r1) |
+
+What this means:
+
+- **NFR-3 is limited by the catalog and the rules, not by the LLM layer** (which never confirms). On `full`, the 148 misses are 69 one-tap lines (cause 1), 26 choose (cause 3 and `both:`), 41 register, 8 `partial` and 4 wrong. 22 of the 41 register lines are `new:` products that have only one English alias in `full`, and 15 of those are printed in Korean (the known limit in freeze 4.8).
+- **The only FM and the 5 wrong marks made by the rules are identical in every run**; two of those marks (on `unknown` lines) are what E1 made of two former FMs. On top of them, tools added one wrong LLM mark in three runs, M3a four.
+- **Tools mainly help causes 2 and 3**: it searches the catalog with its own queries, so NAS and abbreviated names and edition words are found, while M3a only translates and leaves the search to code. Bare-age spellings (cause 2) and edition ambiguity that the menu itself does not resolve stay with the owner.
+- **Limits of the test.** All labelers are Claude, so the FM verdict depends on the gold quality, reduced but not removed by the human review. The per-line out-of-list bottler analysis listed in freeze 4.4 is not part of this page. Fixes that come from these lines (age aliases such as "글렌모렌지 14년", the Glenmorangie Original 12-year alias) would be made after seeing the test set, so they cannot be measured on it again; they belong to a new test set in Iteration 4.
 
 ## 5. Acceptance Testing (from Iteration 3)
 
