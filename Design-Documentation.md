@@ -36,6 +36,7 @@
 | 1.8 | 2026-10-23 | Added `evidence.rule` (`alias`, `S1`, `S2`, `S2b`, `S3`), recorded since I2-A22, to the `resolution_candidates` table and its menu import example (2.3), the review API example (2.4), and the matching rules in menu import (2.6). |
 | 1.9 | 2026-10-23 | Verified Android implementation details against the repository: added rationale for build variants, MVVM and location access (1.5), and clarified SDK settings, navigation state handling, location behavior, and request logging (1.4, 2.1). |
 | 1.10 | 2026-10-23 | Redrew the Android layer diagram (2.1) and the matching-rules flowchart (2.6) in draw.io, in the style of the backend layer diagram; spaced the class-diagram annotations (`<< interface >>`) so the page also converts to PDF (2.2). |
+| 1.11 | 2026-11-03 | Recorded the Iteration 3 matching decision (I3-P32): the LLM matching layer is on the server in tool-calling mode, with M3a as the alternative mode, followed by the embedding candidate step; its settings and the Iteration 3 test evidence (2.6). Updated the matching statements that said the LLM layer was not on the server (1.2, 1.4, 1.5, 2.2, 2.5). |
 
 ---
 
@@ -62,8 +63,8 @@ BottleMap is a client-server system made of an Android app, a FastAPI backend, a
 |---|---|---|
 | [Android app](#21-android-app-design) | Customer: search, a map with bar and place search, bar detail, nearby bars, with Google sign-in or guest use <br>Owner (developer build only): menu upload, review, and publish <br>API calls | Hojin Nam |
 | [Backend API](#22-backend-design) ([endpoints](#24-api-specification)) | Auth: token verification and permissions <br>Customer: search and bar APIs <br>Owner and operator: menu upload/review/publish, catalog and operator APIs | Haeul Yang |
-| [Menu import pipeline](#25-menu-import-pipeline) | Background processing after upload: extraction → matching (rules S1–S3) → draft menu diff | Haeul Yang <br>(extraction and matching modules: Jinwoo Park) |
-| [AI modules](#26-ai-components) | Menu extraction (CLOVA OCR + Gemini), name normalization, matching rules, LLM matching experiments, evaluation set | Jinwoo Park |
+| [Menu import pipeline](#25-menu-import-pipeline) | Background processing after upload: extraction → matching (rules S1–S3, LLM matching layer, embedding candidates) → draft menu diff | Haeul Yang <br>(extraction and matching modules: Jinwoo Park) |
+| [AI modules](#26-ai-components) | Menu extraction (CLOVA OCR + Gemini), name normalization, matching rules, LLM matching layer and embedding candidates, evaluation set | Jinwoo Park |
 | [Data storage](#23-data-model) | PostgreSQL: users, bars, catalog (brands, products, aliases), published menus, upload and extraction records <br>S3: uploaded menu photos | Haeul Yang <br>(catalog content: Jinwoo Park) |
 | Deployment & CI | EC2 with Caddy (HTTPS) <br>GitHub Actions: backend tests and deployment, the catalog seed, Android checks, and AI unit tests | Haeul Yang (backend) <br>Hojin Nam (Android) <br>Jinwoo Park (AI) |
 
@@ -106,7 +107,7 @@ This section summarizes the main flows. The full sequence for menu import is in 
 | Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Kotlin coroutines <br>Retrofit 2.11, OkHttp, Moshi <br>compileSdk 37, minSdk 26, targetSdk 36; product flavors `customer` and `developer` |
 | Backend | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, psycopg 3, PyJWT, boto3, Pillow, httpx (CLOVA OCR calls), uv (package manager) |
 | Database | PostgreSQL 18 (local development, CI, and AWS RDS) |
-| AI | Naver CLOVA OCR (General, V2) and Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK <br>Experiments only: `gemini-3.1-flash-lite` for the LLM matching layer |
+| AI | Naver CLOVA OCR (General, V2) and Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK <br>`gemini-3.1-flash-lite` (thinking level low) for the LLM matching layer (on the server since Iteration 3) |
 | Sign-in | Supabase Auth with the Google provider <br>Android: Credential Manager and Google ID for the Google token, Supabase Kotlin SDK 3.8 (`auth-kt`) for the session <br>Server: PyJWT verifies ES256 tokens with the project's public keys |
 | Maps and location | Kakao Maps SDK 2.15.2 for in-app maps; Google Play Services Location for the user's location; the Android platform Geocoder for place search on the map |
 | Infrastructure | AWS EC2 (Ubuntu 24.04), RDS, S3, Caddy (HTTPS), domain `bottlemap.o-r.kr` |
@@ -131,9 +132,9 @@ At demo scale this avoids running queue infrastructure. The cost is a single Uvi
 
 In Iteration 1 the vision LLM alone was adopted (0.996 item accuracy on the Iteration 1 set). On the larger Iteration 2 test set it reached 0.842, while the hybrid reached 0.995: OCR gives exact spellings and line positions, and the photo gives the layout. It is about 11 s slower per photo. The OCR line boxes also let the review screen show the part of the photo a line came from. (See [2.6](#26-ai-components).)
 
-**5. Menu import matches with deterministic rules (S1–S3). The LLM matching layer is evaluated but not on the server.**
+**5. Only deterministic rules (S1–S3) confirm a match. The LLM matching layer and the embedding step only propose candidates.**
 
-A wrong match (false merge) affects search for every bar, so the server only uses rules that can be tested and reproduced. In the final evaluation the LLM layer did not confirm more lines; it turned lines the owner would register by hand into lines to confirm. It is planned for Iteration 3 together with its checks. (See [2.6](#26-ai-components).)
+A wrong match (false merge) affects search for every bar, so only rules that can be tested and reproduced may confirm a line. In Iteration 2 the LLM layer did not confirm more lines; it turned lines the owner would register by hand into lines to confirm. In Iteration 3 it went on the server in tool-calling mode, followed by embedding candidates; neither can confirm a line, so Top-1 accuracy and false merges stay those of the rules. (See [2.6](#26-ai-components).)
 
 **6. Customer search resolves the query with alias lookups only (brand alias → product alias → partial), with no LLM or embeddings.**
 
@@ -377,7 +378,7 @@ classDiagram
 
 The brand and alias-list methods of `CatalogLookup` serve the matching rules S1–S3 (brand + age, edit distance).
 
-**Extraction and matching data.** An extractor returns an `ExtractionResult`, stored as `extracted_items` and `extracted_options`. Each product line is converted to an `ExtractedProduct` and resolved against the catalog with the matching rules; the `ResolutionResult` and its candidates are stored as `resolution_candidates`. A line naming two products of different brands comes back as `multi`, with one result per product in `parts`, and is stored as `ambiguous` with both products as candidates. `Candidate.method` also allows `embedding` and `llm` for later stages; the server stores `alias` today.
+**Extraction and matching data.** An extractor returns an `ExtractionResult`, stored as `extracted_items` and `extracted_options`. Each product line is converted to an `ExtractedProduct` and resolved against the catalog with the matching rules; the `ResolutionResult` and its candidates are stored as `resolution_candidates`. A line naming two products of different brands comes back as `multi`, with one result per product in `parts`, and is stored as `ambiguous` with both products as candidates. `Candidate.method` is `alias` for the rules, `llm` for the LLM matching layer, and `embedding` for the embedding candidate step (2.6).
 
 ```mermaid
 classDiagram
@@ -1246,7 +1247,7 @@ Each image has exactly one run. Retries happen inside one extraction call: conne
 
 **4. Extraction.** The background task processes images in order. For each one it reads the photo, calls the extractor, validates the response format, stores the full response in `raw_output`, and saves one `extracted_items` row per recognized block with its `extracted_options`. Non-product blocks (section headers, descriptions) are stored too. No database transaction is held open during the model call. The first image that fails stops the import: the remaining runs stay `queued` and the import becomes `failed`. See [2.6 AI Components](#26-ai-components).
 
-**5. Matching and draft diff.** When every image has been extracted, the backend runs entity resolution on product items (exact alias, then the matching rules S1–S3; a line naming two products is stored as `ambiguous` with both as candidates, so the reviewer decides), takes each item's rank-1 candidate as its provisional product, and compares the result with the bar's current menu:
+**5. Matching and draft diff.** When every image has been extracted, the backend runs entity resolution on product items (exact alias, then the matching rules S1–S3, then the LLM matching layer and the embedding candidate step when they are on; a line naming two products is stored as `ambiguous` with both as candidates, so the reviewer decides), takes each item's rank-1 candidate as its provisional product, and compares the result with the bar's current menu:
 
 | Change | Meaning | `full_replace` | `partial_update` |
 |---|---|---|---|
@@ -1282,7 +1283,7 @@ Sending the same submission again after it was applied returns the same result w
 BottleMap uses AI in two places, and both only **propose** data for a person to confirm:
 
 1. **Menu extraction**: reading product names, prices, and pour sizes from a menu photo. On the server.
-2. **LLM matching layer**: reading the menu lines the matching rules could not confirm and proposing a catalog product. Evaluated in Iteration 2, not on the server.
+2. **Matching beyond the rules**: for the menu lines the matching rules could not confirm, an LLM matching layer and then an embedding candidate step propose catalog products. On the server since Iteration 3.
 
 AI components never read or write the database directly. The backend sends them only the input they need, validates every response, and stores the results. Everything deterministic (normalization, the matching rules, attribute checks, the menu diff, and the final apply) is ordinary backend code.
 
@@ -1294,22 +1295,23 @@ flowchart LR
     EXT --> VAL["Format validation<br/>(rules)"]
     VAL --> NORM["Normalization<br/>(rules)"]
     NORM --> RULES["Matching rules S1–S3<br/>(rules)"]
-    RULES --> REV["Review<br/>(human)"]
-    RULES -.->|"Iteration 3 plan"| LLM["LLM matching layer"]
-    LLM -.-> REV
+    RULES --> LLM["LLM matching layer<br/>(Gemini, tools mode)"]
+    LLM --> EMB["Embedding candidates<br/>(TF-IDF, no model call)"]
+    EMB --> REV["Review<br/>(human)"]
     REV --> PUB["Published menu"]
 ```
 
-> **Iteration 2 status**
+> **Iteration 3 status (2026-11-03)**
 >
 > | Part | Status |
 > |---|---|
 > | Hybrid extraction (CLOVA OCR + Gemini) | On the server (`EXTRACTION_MODE=hybrid`). Falls back to Gemini alone when OCR fails. |
 > | Normalization and exact alias lookup | On the server since Iteration 1. |
 > | Matching rules S1–S3 | On the server: menu import uses them (I2-A18). Customer search still uses its own lookup (see below). |
-> | LLM matching layer (M3a) | Evaluated offline (`ai/match_llm`). Not on the server. |
+> | LLM matching layer | On the server since Iteration 3 in tool-calling mode: `MATCHING_LLM_ENABLED=true`, `MATCHING_LLM_MODE=tools`, `MATCHING_LLM_MAX_CALLS=90`. M3a (`MATCHING_LLM_MODE=m3a`) is the alternative mode. |
+> | Embedding candidates | On the server since Iteration 3 (`EMBEDDING_ENABLED=true`): character n-gram TF-IDF, after the LLM layer. |
 > | Naver Search for candidate details | Tested and dropped (see below). |
-> | Embeddings and scoring weights | Not implemented and on hold; the matching rules and the LLM layer took their place. |
+> | Scoring weights | Not implemented; the matching rules, the LLM layer, and the embedding step took their place. |
 
 #### Menu Extraction
 
@@ -1391,13 +1393,18 @@ Entity resolution links each extracted product line to an existing catalog produ
 
 The first outcome is stored in `extracted_items.initial_resolution_status` (`exact_match`, `ambiguous`, `unmatched`) and is never overwritten, so matching can be measured against the owner's final choice. Candidates keep `method = alias`, and each step records what it found in `evidence` (`parenExpanded`, `brandMatch`, `ageMatch`, `editionUnmatched`, `fuzzyAlias`, `editDistance`, `multiProduct`, `confirmRecommended`). `evidence.rule` names the rule that found each candidate (`alias`, `S1`, `S2`, `S2b`, `S3`), so an `exact_match` decided by S1–S3 can be told apart from an exact alias match and false merges can be counted per rule.
 
-**LLM matching layer (evaluated, not on the server).** The design in Iteration 1 was to rerank candidates with an LLM. What was built and tested in Iteration 2 (`ai/match_llm/m3.py`, M3a) works on the lines the rules did not confirm:
+**LLM matching layer (on the server since Iteration 3).** The design in Iteration 1 was to rerank candidates with an LLM. What runs instead works on the lines the rules did not confirm, with `gemini-3.1-flash-lite` (thinking level low) and only the photo's menu line text (no photo). `MATCHING_LLM_MODE` picks one of two modes:
 
-- One call per photo (`gemini-3.1-flash-lite`). The photo's lines go to the LLM in order, with the unconfirmed lines marked, and for each one it returns the bottler, distillery or brand, age, and edition words.
-- An English name is built from that and the rules run again on it; a product also counts when all core words of its English name and its age match.
-- The LLM never confirms a line on its own. Every candidate passes checks or is dropped, with the reason recorded: an independent bottling without its bottler, an age mismatch, a name that is an alias of another product, an edition word the product does not have.
+- **`tools` (on the server, I3-E10, `backend/app/matching/tool_layer.py`).** One conversation per photo in which the model searches the catalog through function calls (`search_catalog`, `get_product`) and submits one product, or none, per line (`submit_answers`). It may pick only products the tools showed it, and a conversation has at most 6 turns. Each turn is one request and counts toward `MATCHING_LLM_MAX_CALLS` (90 on the server: 15 photos × 6 turns). A turn without an answer after 75 s is dropped, and one photo's conversation gets 180 s in all.
+- **`m3a` (the alternative mode, built and tested in Iteration 2, `backend/app/matching/llm_layer.py`).** One call per photo: for each unconfirmed line the LLM returns the bottler, distillery or brand, age, and edition words; an English name is built from that and the rules run again on it, and a product also counts when all core words of its English name and its age match. At most 30 calls per import.
 
-**Results of the final evaluation (P47, two held-out bars, end to end from the photo)**
+In both modes the LLM never confirms a line. Every candidate passes checks or is dropped, with the reason recorded: an independent bottling without its bottler, an age mismatch, a name that is an alias of another product (in `tools` mode an edition word the product does not have only blocks the confirm recommendation; in `m3a` it drops the candidate). The remaining candidates come before the rule candidates with `method = llm` and `evidence.rule` `TOOLS` or `M3a`, and the line stays `ambiguous`. The top candidate is marked as a confirm recommendation only when exactly one candidate passes the checks (in `tools` mode, also only when the model says it is sure). A failed, timed-out, or over-the-cap call leaves the photo's lines with their rule results, and the import does not fail; the server does not switch to the other mode on its own.
+
+**Embedding candidates (on the server since Iteration 3, I3-P40, `backend/app/matching/embedding.py`).** The last matching step. Lines still `unmatched` after the LLM layer get up to 5 products whose character 1–3-gram TF-IDF similarity to the line is at least 0.38, as `ambiguous` candidates with `method = embedding`; `ambiguous` lines without a confirm recommendation are only reordered by similarity. It never confirms a line or marks a confirm recommendation, and a failure keeps the earlier results. It sits after the LLM layer so that the confirm recommendations stay the LLM layer's. Offline on the five development bars (P24, `ai/docs/p24_embedding_decision.md`), it raised the share of known lines (in the catalog but not confirmed by the rules) whose right product is among the visible top 5 candidates from 0.71 to 0.95, and cut the lines the owner must search for and register from 71 to 0.
+
+**Why tool-calling mode (Iteration 3 test, P10, `ai/docs/i3_eval_freeze.md` 4.4 and 4.10).** On the eight Iteration 3 bars, held out until the test (33 photos, 675 lines, labeled input, the catalog as owners see it, three runs), neither mode changed Top-1 accuracy (0.833) or false merges (1, made by a rule). M3a passed its pre-registered rule (highest acceptance error rate 0.012 ≤ 0.02). Tool-calling mode passed every adoption criterion set against M3a before the test (three-run means): known products the owner must register by hand 7 vs 13.7, wrong confirm recommendations 5.3 vs 6.3, wrong candidates for bottles missing from the catalog no more than M3a, false merges equal to the rules, and photo latency p95 58.4 s ≤ 60 s; lines per photo the owner must pick or register fell to 3.83 (M3a 4.17, rules 4.70). The cost is about three times the model calls, and in the test 10 of 93 photo conversations failed on Gemini 503/504 errors and kept their rule results. M3a stays as the alternative mode, switched by configuration alone. Details: [`ai/docs/p32_llm_layer_decision.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p32_llm_layer_decision.md).
+
+**Iteration 2 results of M3a (P47, two held-out bars, end to end from the photo)**
 
 | | Rules only (on the server) | Rules + LLM layer |
 |---|---|---|
@@ -1410,7 +1417,7 @@ The LLM layer does not raise Top-1; it turns lines the owner would register by h
 
 **Naver Search (dropped).** Naver Search was tested as live evidence for the LLM layer (M4, not adopted) and as a source of new aliases (P28, P36). Most raw results were text fragments or other products. An LLM judge filtered them (precision 0.922 on a blind human review of 68 rows) but still failed on names without their edition, so the results could not be registered automatically. Korean spellings generated directly per product covered half of the aliases people approved from Naver, with no wrong ones and far less review, so Iteration 3 generates aliases instead.
 
-**Planned for Iteration 3.** Put the LLM layer on the server with its checks, and let it compare prices of the same bottle at other bars to decide the bottling when a menu leaves out the bottler or the age.
+**Still planned.** Let the LLM layer compare prices of the same bottle at other bars to decide the bottling when a menu leaves out the bottler or the age (not done in Iteration 3).
 
 **Owner decision.** On the review screen the owner can accept the top candidate, choose another candidate, search the catalog, or create a new product (choosing an existing brand or defining a new one). Accepting the top candidate keeps its `method`; any other choice is recorded as `manual`. Right before creating a new brand or product, the backend checks again for an existing duplicate, because another review may have created it in the meantime.
 
