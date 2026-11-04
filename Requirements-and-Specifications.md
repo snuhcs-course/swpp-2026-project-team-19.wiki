@@ -40,6 +40,7 @@
 | 1.1 | 2026-10-09 | Refined accuracy expectations. |
 | 1.2 | 2026-10-21 | Updated customer requirements and UI wireflows for Iteration 2; clarified deferred owner features. |
 | 1.3 | 2026-11-03 | Added a customer search response-time target with its first measurement on the deployed server (NFR-10, 5.3). |
+| 1.4 | 2026-11-04 | Added the Naver Map AI place agent to the competitive landscape with a measured comparison against BottleMap search (I3-P16, I3-P37) (3). |
 
 ---
 
@@ -67,16 +68,36 @@ People who visit bars and want to check what they can drink before deciding wher
 
 ## 3. Competitive Landscape
 
-BottleMap differs from existing alternatives by supporting drink-first bar discovery. Map services help users find bars first, blogs and social media require users to inspect scattered posts manually, and Dailyshot focuses on retail bottle purchase. BottleMap instead turns bar-menu photos into structured product-level data so that users can search by the bottle they want to drink.
+BottleMap differs from existing alternatives by supporting drink-first bar discovery. Map services help users find bars first, blogs and social media require users to inspect scattered posts manually, and Dailyshot focuses on retail bottle purchase. The AI place agent in the Naver Map app can answer "bars near here that serve <whisky>", but from visitor reviews and blog posts, not from menus. BottleMap instead turns bar-menu photos into structured product-level data so that users can search by the bottle they want to drink.
 
-| Capability | Naver Map / Google Maps | Blogs / Instagram | Dailyshot | BottleMap |
-|---|:---:|:---:|:---:|:---:|
-| Find nearby bars | O | X | X | O |
-| Search bars by a specific bottle | X | X | X | O |
-| Searchable structured bar-menu data | X | X | X | O |
-| Structured price and pour-size information | X | X | X | O |
-| Bottle search for retail purchase | X | X | O | X |
-| Register a bar menu from a photo | X | X | X | O |
+| Capability | Naver Map / Google Maps (search) | Naver Map AI place agent | Blogs / Instagram | Dailyshot | BottleMap |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Find nearby bars | O | O | X | X | O |
+| Search bars by a specific bottle | X | △ (from reviews) | X | X | O |
+| Searchable structured bar-menu data | X | X | X | X | O |
+| Structured price and pour-size information | X | X | X | X | O |
+| Bottle search for retail purchase | X | X | X | O | X |
+| Register a bar menu from a photo | X | X | X | X | O |
+
+### Measured Comparison with the Naver Map AI Place Agent (2026-11-03)
+
+**Method.** Near Seoul National University Station, on the same evening: 13 questions to the AI place agent in the Naver Map app (Android, 19:40–20:03 KST, 58 screenshots), and 40 queries to BottleMap search on the deployed server (19:26 KST, commit `3b34239`): 10 whiskies, each written 4 ways (English, Korean, Korean without spaces or with a common misspelling). Plain Naver Map search (the search box) was not measured.
+
+| Question | Naver Map AI place agent | BottleMap |
+|---|---|---|
+| Bars that serve a given whisky | Answered 10 of 11 with a list of 2–6 bars | Found the bottle for 39 of 40 queries |
+| Price at each bar | No bar price in any answer; "how much is a glass of Lagavulin 16?" was declined, and the same question for Oban 14 got retail bottle prices | 461 of 465 result rows show that bar's price |
+| One-letter misspelling ("아드백 10") | Declined | Ardbeg 10, 13 bars |
+| Same whisky in Korean and in English | Ardbeg 10: 4 bars in Korean, 6 in English (4 shared) | 9 of 10 whiskies return the same bars for all 4 spellings |
+| What the answer is based on | Visitor reviews, blogs and web documents | The bar's own menu, reviewed before publishing, with its update date |
+| Bars covered | Every place registered on Naver | The 13 bars whose menus BottleMap has |
+
+- **Where both could be checked, Naver was right.** Of the 34 bar recommendations, 14 were bars in BottleMap, and all 14 do serve the whisky on their menu. The other 20 could not be checked.
+- **Limits of review-based answers.** For Woodford Reserve it cited a review of a different edition (Double Oaked); for Lagavulin 16 it recommended a hookah bar; a review does not show whether the bar still serves the bottle. For Ardbeg 10, which 13 BottleMap bars serve, it named 2–3.
+- **Rare bottles.** Asked for Saburomaru, it answered that a seller was hard to confirm and listed 13 bars, one of them a beer and Korean-liquor bottle shop. BottleMap returns 오드비, 535 m away, with five Saburomaru editions at 40,000–57,000 KRW a glass. Bottles sold in one or two bars rarely appear in reviews, which is where a menu-based index matters most.
+- **BottleMap's one miss** was "글렌모렌지 12 라산타": the catalog lists Lasanta without its age, so the age in the query matched nothing.
+- **Conclusion.** The two are complementary: the place agent covers far more bars and their mood, while BottleMap answers which bar serves this bottle and at what price.
+- **Limits.** One person, one evening, 13 questions; the agent's answers can change from one ask to the next. Menus are as of their update dates. Raw data: BottleMap query results in `p37_queries.csv` and the Naver screenshots, kept by the AI owner.
 
 ---
 
