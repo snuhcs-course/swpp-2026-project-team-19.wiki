@@ -37,6 +37,7 @@
 | 1.9 | 2026-10-23 | Verified Android implementation details against the repository: added rationale for build variants, MVVM and location access (1.5), and clarified SDK settings, navigation state handling, location behavior, and request logging (1.4, 2.1). |
 | 1.10 | 2026-10-23 | Redrew the Android layer diagram (2.1) and the matching-rules flowchart (2.6) in draw.io, in the style of the backend layer diagram; spaced the class-diagram annotations (`<< interface >>`) so the page also converts to PDF (2.2). |
 | 1.11 | 2026-11-03 | Recorded the Iteration 3 matching decision (I3-P32): the LLM matching layer is on the server in tool-calling mode, with M3a as the alternative mode, followed by the embedding candidate step; its settings and the Iteration 3 test evidence (2.6). Updated the matching statements that said the LLM layer was not on the server (1.2, 1.4, 1.5, 2.2, 2.5). |
+| 1.12 | 2026-11-04 | Added the business registration certificate reading for owner applications (I3-A3) and the similar-products stage of customer search (I3-P40 follow-up, built and switched off) to 2.6, with their rows in the Iteration 3 status table; recorded the catalog on the server (v2.3 with generated Korean spellings, plus the 61 products of the eight Iteration 3 bars). |
 
 ---
 
@@ -1285,6 +1286,8 @@ BottleMap uses AI in two places, and both only **propose** data for a person to 
 1. **Menu extraction**: reading product names, prices, and pour sizes from a menu photo. On the server.
 2. **Matching beyond the rules**: for the menu lines the matching rules could not confirm, an LLM matching layer and then an embedding candidate step propose catalog products. On the server since Iteration 3.
 
+A third component reuses the OCR service without a model: **certificate reading** fills an owner application from a photo of the business registration certificate (see [Business Registration Certificate Reading](#business-registration-certificate-reading)). The applicant checks and can correct every value before applying.
+
 AI components never read or write the database directly. The backend sends them only the input they need, validates every response, and stores the results. Everything deterministic (normalization, the matching rules, attribute checks, the menu diff, and the final apply) is ordinary backend code.
 
 ```mermaid
@@ -1311,6 +1314,8 @@ flowchart LR
 > | LLM matching layer | On the server since Iteration 3 in tool-calling mode: `MATCHING_LLM_ENABLED=true`, `MATCHING_LLM_MODE=tools`, `MATCHING_LLM_MAX_CALLS=90`. M3a (`MATCHING_LLM_MODE=m3a`) is the alternative mode. |
 > | Embedding candidates | On the server since Iteration 3 (`EMBEDDING_ENABLED=true`): character n-gram TF-IDF, after the LLM layer. |
 > | Naver Search for candidate details | Tested and dropped (see below). |
+> | Business registration certificate reading | On the server since 2026-10-28 (I3-A3): CLOVA OCR and fixed label rules, no LLM. |
+> | Similar products in customer search | Built (I3-P40 follow-up, #112) and switched off on the server (`SEARCH_SIMILAR_ENABLED=false`); see Search-Time Resolution. |
 > | Scoring weights | Not implemented; the matching rules, the LLM layer, and the embedding step took their place. |
 
 #### Menu Extraction
@@ -1421,9 +1426,24 @@ The LLM layer does not raise Top-1; it turns lines the owner would register by h
 
 **Owner decision.** On the review screen the owner can accept the top candidate, choose another candidate, search the catalog, or create a new product (choosing an existing brand or defining a new one). Accepting the top candidate keeps its `method`; any other choice is recorded as `manual`. Right before creating a new brand or product, the backend checks again for an existing duplicate, because another review may have created it in the meantime.
 
+#### Business Registration Certificate Reading
+
+An owner applying to manage a bar may upload a photo of the business registration certificate to fill in the registration number, representative name, and opening date (spec 3.11.12, `backend/app/services/business_certificate.py`). The applicant sees the values in the form, can correct them, and the application is checked against the National Tax Service afterwards as before.
+
+1. The photo is checked like a menu photo (one JPEG or PNG, at most 10 MB) and counted against the applicant's daily limit for external API calls (5 reads a day, spec 3.11.14) before anything is decoded or sent.
+2. CLOVA General OCR returns the words with their boxes, joined into lines (`backend/app/adapters/clova_certificate_ocr.py`).
+3. Fixed rules that follow the National Tax Service form find each value after its label (`등록번호`, `상호`/`법인명`, `대표자`/`성명`, `개업연월일`, `사업장소재지`), on the same line, on the line to its right, or just below when OCR breaks a row; letter-spaced labels (`성   명`) also match. Labels that are not wanted (`생년월일`, `주민등록번호`, `업태`, ...) stop a value so it never runs into the next field.
+4. A registration number is kept only if its last digit is the National Tax Service check digit (`backend/app/core/business_number.py`); a date only if it is a real date not after today; a value longer than the application allows is treated as a misread and left empty.
+
+**Why no LLM.** The certificate has one fixed layout, the three values sit after printed labels, and the check digit catches most misreadings, so rules are enough, cost nothing per call, and give the same answer every time. Nothing is stored, and neither the photo nor any value read from it is logged, because the values are the applicant's personal data. An OCR failure returns `503 OCR_UNAVAILABLE` and the applicant types the values in.
+
 #### Search-Time Resolution
 
-Customer search reuses the same normalization and alias tables but **does not call embeddings or an LLM**. A query is resolved by an exact brand-alias match (all products of that brand, with exact product-alias matches first), then an exact product-alias match, then a partial alias match, stopping at the first step that returns products. The brand step comes first so that Korean and English spellings of a brand return the same products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. The service catalog (v2.1) carries Korean and English aliases for its products, including generated Korean spellings and names without their parenthesized part, and reviews add new spellings. Search does not use the matching rules S1–S3.
+Customer search reuses the same normalization and alias tables but **does not call an LLM**. A query is resolved by an exact brand-alias match (all products of that brand, with exact product-alias matches first), then an exact product-alias match, then a partial alias match, stopping at the first step that returns products. The brand step comes first so that Korean and English spellings of a brand return the same products. Search runs on every query, so it must be fast, free, and deterministic, and it must not mix in similar but different products. Search does not use the matching rules S1–S3.
+
+**Catalog on the server.** The service catalog v2.3 carries Korean and English aliases for its products, including generated Korean spellings (I3-P17) and names without their parenthesized part, and reviews add new spellings. The 61 products of the eight Iteration 3 bars (`catalog_v2_service_i3_additions.json`, I3-D4) were added with their standard English name only, so for now customers find them by that name.
+
+**Similar products (built, switched off).** When every alias step finds nothing, a fifth step can return up to 5 products whose names are most similar to the query, with the character 1–3-gram TF-IDF index of the embedding candidate step and the same floor of 0.38 (`backend/app/services/search_similar.py`, `matchType = similar`). It is off on the server (`SEARCH_SIMILAR_ENABLED=false`) because the app does not yet tell customers that these results are only similar bottles, so they would look like exact answers. Similar results are not counted in the popular-whisky ranking.
 
 
 ### 2.7 Implementation-Level Decisions
