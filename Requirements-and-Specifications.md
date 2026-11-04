@@ -17,6 +17,8 @@
   - [4.6 Resolving Different Names for the Same Whisky](#46-resolving-different-names-for-the-same-whisky)
   - [4.7 Discovering Nearby Bars](#47-discovering-nearby-bars)
   - [4.8 Using BottleMap as a Guest or Member](#48-using-bottlemap-as-a-guest-or-member)
+  - [4.9 Applying to Manage a Bar](#49-applying-to-manage-a-bar)
+  - [4.10 Managing Bar Information and Menus](#410-managing-bar-information-and-menus)
 - [5. Non-Functional Requirements](#5-non-functional-requirements)
   - [5.1 AI Output Quality](#51-ai-output-quality)
   - [5.2 Reliability and Usability](#52-reliability-and-usability)
@@ -42,6 +44,7 @@
 | 1.3 | 2026-11-03 | Added a customer search response-time target with its first measurement on the deployed server (NFR-10, 5.3). |
 | 1.4 | 2026-11-04 | Added the Naver Map AI place agent to the competitive landscape with a measured comparison against BottleMap search (I3-P16, I3-P37) (3). |
 | 1.5 | 2026-11-04 | Added the five rare-bottle questions to the Naver Map AI comparison (3). |
+| 1.6 | 2026-11-04 | Updated Iteration 3 requirements and finalized five UAT user stories. |
 
 ---
 
@@ -123,218 +126,338 @@ As a drinker looking for a specific bottle, I want to search for bars that curre
 **Acceptance Criteria:**
 
 1. **Submitting a Search**
-   - **Given** the product search page is displayed to a guest or signed-in user
-   - **When** the user enters a valid whisky name of 1–100 characters after trimming surrounding spaces and taps the search action
-   - **Then** BottleMap submits the query and shows a loading state while the search is processed, without requiring login.
-2. **Displaying Matching Bars**
-   - **Given** the searched whisky resolves to a canonical product and appears on one or more published bar menus
-   - **When** the search completes successfully
-   - **Then** BottleMap displays the bars whose published menus contain that whisky and retains the submitted query.
-3. **Alias-aware Search**
-   - **Given** two supported Korean or English names refer to the same canonical whisky
-   - **When** the user searches using either supported name
-   - **Then** BottleMap resolves the queries to the same canonical product.
-4. **Invalid Search Input**
-   - **Given** the product search page is displayed
-   - **When** the user attempts to search with a blank query or a query exceeding 100 characters after trimming
-   - **Then** BottleMap prevents the search and displays an input-validation state without discarding the entered text.
-5. **Search Failure**
-   - **Given** a valid search query has been submitted
-   - **When** the network or search request fails
-   - **Then** BottleMap preserves the query, displays a recoverable error state, and allows the user to retry.
-6. **No Canonical Product Match**
-   - **Given** a valid search query does not match any supported canonical product
-   - **When** the search completes successfully
-   - **Then** BottleMap explains that no matching whisky was found and allows another search.
-7. **No Bars Serving a Matched Product**
-   - **Given** the query matches a canonical product but no registered bar currently lists it on a published menu
-   - **When** the search completes successfully
-   - **Then** BottleMap shows a distinct no-serving-bars state instead of an empty list or a no-product-match message.
+   - **Given** the customer search page is open to a guest or signed-in user
+   - **When** the user enters a valid whisky name of 1-100 characters after trimming surrounding spaces and submits it
+   - **Then** BottleMap starts the search with a visible loading state and does not require login.
+2. **Displaying Matching Products and Bars**
+   - **Given** the entered name resolves to one or more registered whisky products
+   - **When** the search succeeds
+   - **Then** BottleMap opens the serving-bar results directly for an unambiguous exact product match, or presents distinct product choices before showing the bars for a selected product; the submitted query remains recoverable.
+3. **Korean and English Names**
+   - **Given** the catalog contains supported Korean or English brand or product aliases
+   - **When** the user searches with one of these names
+   - **Then** BottleMap finds the corresponding registered product(s) without treating different ages or editions as the same bottle.
+4. **Recent and Popular Searches**
+   - **Given** the customer search home is displayed
+   - **When** the user selects a recent search term or a popular-whisky card
+   - **Then** BottleMap starts the corresponding search; recent terms are saved on that device, while a popular card searches the selected product rather than an ambiguous brand name.
+5. **Invalid Search Input**
+   - **Given** the search field is displayed
+   - **When** the user submits blank input or input exceeding the supported 100-character limit
+   - **Then** BottleMap prevents the invalid search, explains the problem, and does not silently discard the user's input.
+6. **Search Failure and Retry**
+   - **Given** a valid search is in progress
+   - **When** the request fails
+   - **Then** BottleMap retains the search context, shows a failure message, and provides Retry.
+7. **No Matching Product**
+   - **Given** the query cannot be resolved to a canonical product
+   - **When** the search succeeds without a product match
+   - **Then** BottleMap shows a no-product-match state and offers a different query.
+8. **No Bars Serving a Matched Product**
+   - **Given** the query matches a canonical product but no active bar currently lists it as available on its published menu
+   - **When** the search succeeds
+   - **Then** BottleMap shows a distinct no-serving-bars state instead of a no-product-match message.
+9. **Similar Product Suggestions**
+   - **Given** no supported alias resolves the query and the optional similar-product search is enabled on the server
+   - **When** one or more similar catalog products are returned
+   - **Then** BottleMap presents the returned products for explicit user selection rather than silently treating a similar name as the exact requested bottle; when this server feature is disabled or finds nothing, the no-match state remains available.
 
 ### 4.2 Comparing Bars that Serve a Bottle
 
 **User Story:**
 
-As a drinker comparing bars that serve a bottle, I want to see the price, pour size, distance, and menu update date for each bar, so that I can compare the available options before visiting.
+As a drinker comparing bars that serve a whisky, I want to see each bar's prices, pour sizes, location, and menu freshness, so that I can choose where to visit.
 
 **Acceptance Criteria:**
 
 1. **Result Information**
-   - **Given** one or more bars match the user's product search
-   - **When** the search results are displayed
-   - **Then** each result identifies the bar and matching whisky and shows its published price/pour-size options and menu update date.
-2. **Distance Information**
-   - **Given** the user has provided a valid device location for distance calculation
-   - **When** the results are displayed
-   - **Then** BottleMap shows the returned distance for matching bars; without that location, results remain usable without a distance value.
-3. **Selecting a Result**
-   - **Given** the search results page is displayed
-   - **When** the user selects a bar result
-   - **Then** BottleMap opens the selected bar's detail page.
+   - **Given** a search produces serving-bar results
+   - **When** the user opens the result list
+   - **Then** each card identifies the bar and matching whisky and displays an available price/pour-size option, the menu update date, and distance when available.
+2. **Viewing and Sorting Results**
+   - **Given** serving bars are listed
+   - **When** the user opens the sorting choices or selects an available order
+   - **Then** BottleMap offers applicable price, distance, and most-recent-update ordering; the price comparison uses the price of the option actually displayed on each card, and distance ordering is omitted without usable location.
+3. **List and Map**
+   - **Given** matching serving bars are displayed
+   - **When** the user switches between list and map presentation
+   - **Then** BottleMap presents the current matching bars in the chosen view and allows a bar to be selected.
+4. **Selecting a Result**
+   - **Given** a matching bar is shown as a result card or selected map marker
+   - **When** the user selects it
+   - **Then** BottleMap opens that bar's details.
+5. **Distance Unavailable**
+   - **Given** usable device location is unavailable or not permitted
+   - **When** the results appear
+   - **Then** BottleMap keeps bar comparison usable without inventing a distance or offering unavailable distance sorting.
+6. **Preserving User Selection**
+   - **Given** the user has chosen a product, sorting method, or bar within a search
+   - **When** the user switches between list and map, opens Bar Detail and returns, or the device location arrives later
+   - **Then** BottleMap preserves the selected product and sort order rather than unexpectedly restarting the same search or replacing the user's choice.
+7. **Representative Serving Option**
+   - **Given** a bar offers several serving sizes for the same whisky
+   - **When** BottleMap displays the result card
+   - **Then** it shows the 30 ml option if present, otherwise the serving size closest to 30 ml (preferring the larger size in a tie), and does not misleadingly label the displayed price as the minimum price.
 
 ### 4.3 Viewing Bar Details
 
 **User Story:**
 
-As a drinker considering a particular bar, I want to view the bar's registered menu and location, so that I can check the bar in more detail before visiting.
+As a drinker considering a bar, I want to inspect its current menu, operating information, and location, so that I can decide whether to visit.
 
 **Acceptance Criteria:**
 
 1. **Opening Bar Details**
-   - **Given** the user has selected a registered bar from search results or nearby/map discovery
-   - **When** the bar-detail page opens
-   - **Then** BottleMap displays the bar's name, address, and published menu, including available price and pour-size options.
-2. **Menu Freshness**
-   - **Given** the bar's menu information is displayed
-   - **When** the user reviews the bar details
-   - **Then** BottleMap provides the menu update date when a published menu exists.
-3. **Viewing the Bar Location**
-   - **Given** the selected bar has usable location coordinates
-   - **When** the user opens its location
-   - **Then** BottleMap displays that bar on a map; when usable coordinates are unavailable, it explains that the map location cannot be displayed while keeping other bar details accessible.
-4. **Copying the Address**
-   - **Given** the selected bar's location screen displays an address
-   - **When** the user taps the address card
-   - **Then** BottleMap copies the address and shows a visible confirmation.
-5. **Missing Menu and Recovery**
-   - **Given** the bar-detail page has been opened
-   - **When** there is no published menu, no active menu items, or a recoverable menu-loading failure
-   - **Then** BottleMap explains the relevant condition rather than showing misleading items; for a request failure, it offers a retry.
+   - **Given** the user selects a registered bar from search results or map discovery
+   - **When** the detail page loads successfully
+   - **Then** BottleMap shows its name, address, published menu with price/pour-size options, and available bar description, tags, photos, and contact information.
+2. **Operating Status and Freshness**
+   - **Given** the bar has published menu or operating-hour information
+   - **When** the user views its details
+   - **Then** BottleMap shows the latest menu update information and the available operating hours or temporary closure information without claiming missing data is known.
+3. **Searching Within a Bar Menu**
+   - **Given** a bar has a published menu
+   - **When** the user enters a menu search term on the bar-detail page
+   - **Then** BottleMap narrows the displayed menu items while keeping the bar information accessible.
+4. **Availability and Price Information**
+   - **Given** an owner marks an item sold out or a published option has a time-limited discount
+   - **When** a customer views public search or the published bar menu
+   - **Then** sold-out items are excluded from the available customer menu and search results, and currently valid discounts are displayed without treating expired discounts as active.
+5. **Viewing and Copying the Location**
+   - **Given** a valid bar address or usable coordinates are available
+   - **When** the user opens the location or taps an address-copy action
+   - **Then** BottleMap opens the bar location when possible or copies the address with visible feedback; missing coordinates do not prevent viewing other bar details.
+6. **Missing Data and Recovery**
+   - **Given** the bar has no published menu, missing information, or a request failure
+   - **When** the detail page is opened
+   - **Then** BottleMap explains the relevant state, avoids displaying fabricated values, and offers Retry for recoverable failures.
 
 ### 4.4 Registering a Menu from a Photo
 
 **User Story:**
 
-As a bar owner or authorized menu operator, I want to register a menu by uploading a photo, so that I do not have to type every menu item manually.
+As an approved bar owner or authorized menu operator, I want to add menu items using menu photos, so that I can register products without typing every item manually.
 
 **Acceptance Criteria:**
 
-1. **Selecting Menu Images**
-   - **Given** the authorized menu-upload page is displayed
-   - **When** the operator chooses existing photos or captures them with the supported system-camera flow
-   - **Then** BottleMap shows the selected photos for confirmation before upload.
-2. **Preventing an Invalid Upload**
-   - **Given** no valid photo has been selected, or the selection exceeds the supported limit of five JPEG/PNG photos
-   - **When** the operator attempts to proceed
-   - **Then** the upload is prevented with an appropriate input-validation message.
-3. **Uploading and Extracting**
-   - **Given** the operator has selected a valid set of menu photos and the target bar
-   - **When** the operator starts the upload
-   - **Then** BottleMap uploads the photos and shows the extraction-processing state until review data or an error is available.
-4. **Showing Extracted Items**
-   - **Given** menu extraction completes successfully
-   - **When** the review data becomes available
-   - **Then** BottleMap displays recognized product names, price options, and pour sizes where provided.
-5. **Upload or Extraction Failure**
-   - **Given** the selected photos are being uploaded or processed
-   - **When** upload or extraction fails
-   - **Then** BottleMap displays a recoverable error state and allows the operator to retry or begin a new valid upload as appropriate.
+1. **Selecting Photos**
+   - **Given** an approved owner or authorized operator has selected a bar they manage
+   - **When** they choose photos from the gallery or system camera
+   - **Then** BottleMap displays the photos in their intended upload order before submission and supports up to 15 JPEG/PNG menu photos, subject to the documented per-photo and combined upload-size limits.
+2. **Protecting Existing Menu Entries**
+   - **Given** a registered bar already has published menu items
+   - **When** the approved owner begins the photo-add flow
+   - **Then** BottleMap does not offer or silently execute a full-menu replacement through this flow, and the owner reviews the proposed additions or price adjustments before publication.
+3. **Validation and Upload**
+   - **Given** the owner has no valid selected photo or selects unsupported content
+   - **When** they attempt to upload
+   - **Then** BottleMap prevents an invalid request and shows an explanation; with valid photos it shows upload and processing progress.
+4. **Processing and Resume**
+   - **Given** an upload has been accepted or an unfinished import exists
+   - **When** the owner returns to the flow
+   - **Then** BottleMap shows the import status and permits resuming the existing task rather than silently starting a duplicate upload.
+5. **Failure Handling**
+   - **Given** upload or extraction fails
+   - **When** the failure state is received
+   - **Then** BottleMap explains the outcome and offers an appropriate retry or new-upload action without claiming that the menu was published.
 
 ### 4.5 Reviewing and Publishing Extracted Menu Data
 
 **User Story:**
 
-As a bar owner or authorized menu operator, I want to review and correct AI-extracted menu items before publishing, so that incorrect product names, prices, or pour sizes are not published as the bar's menu.
+As an approved bar owner or authorized menu operator, I want to inspect and correct extracted menu information before publication, so that customers do not see incorrect products or prices.
 
 **Acceptance Criteria:**
 
-1. **Reviewing Extracted Items**
-   - **Given** AI extraction has produced menu items
-   - **When** the extraction-review page is displayed
-   - **Then** BottleMap shows the extracted product names, prices, and pour sizes for inspection.
-2. **Highlighting Items that Need Review**
-   - **Given** one or more extracted items are missing, ambiguous, or unresolved
-   - **When** the review page is displayed
-   - **Then** BottleMap distinguishes the items needing a decision rather than silently treating them as confirmed.
-3. **Correcting Extracted Data**
-   - **Given** an extracted product, price, or pour size is incorrect
-   - **When** the editing functionality becomes available in the MVP
-   - **Then** the authorized operator can correct it before publication.
-4. **Explicit Publication Confirmation**
-   - **Given** the operator has reviewed the extraction results
-   - **When** the operator chooses to publish
-   - **Then** BottleMap presents an explicit publication-confirmation step.
+1. **Reviewing Extracted Lines**
+   - **Given** a menu-photo import is ready for review
+   - **When** the review screen opens
+   - **Then** BottleMap displays its recognized lines, proposed products, prices, and pour sizes with sufficient context to inspect the results.
+2. **Resolving Uncertain Products**
+   - **Given** an extracted line has multiple possible products or no reliable match
+   - **When** the owner reviews the line
+   - **Then** BottleMap allows the owner to choose an appropriate candidate, search the catalog, create a product when supported, or reject the line instead of silently confirming an uncertain match.
+3. **Correcting Incomplete Options**
+   - **Given** a recognized product has a missing or incorrect price or pour-size option
+   - **When** the owner reviews it
+   - **Then** BottleMap allows a correction required for valid publication or marks the unresolved item as incomplete.
+4. **Publication Confirmation**
+   - **Given** the owner has made the necessary review decisions
+   - **When** they request publication
+   - **Then** BottleMap shows the proposed changes for confirmation and does not apply them merely because extraction completed.
 5. **Successful Publication**
-   - **Given** the publication confirmation is displayed
-   - **When** the operator confirms publication and the request succeeds
-   - **Then** BottleMap shows that the menu was published and is available to customer searches.
-6. **Preventing Automatic Publication**
-   - **Given** AI extraction has completed
-   - **When** the operator has not explicitly confirmed publication
-   - **Then** BottleMap does not publish the extracted data automatically.
-
-In Iteration 2, menu upload, read-only extraction review, and confirmation/publishing are available in the **developer build** for authorized team operators. Direct per-item correction and owner self-service onboarding remain MVP requirements scheduled for Iteration 3; they are not represented as completed Iteration 2 customer features.
+   - **Given** the owner explicitly confirms publication and the server accepts the review
+   - **When** the operation completes
+   - **Then** BottleMap confirms the published outcome, and the newly published items become eligible for customer discovery according to availability rules.
+6. **Outdated or Failed Review**
+   - **Given** the review data is outdated or publication fails
+   - **When** BottleMap receives that outcome
+   - **Then** BottleMap does not show a false success state and provides a way to reload the current review or retry where appropriate.
+7. **Preserving Existing Menu Items**
+   - **Given** the owner uses the photo-add flow with an already published menu
+   - **When** the reviewed photo import is applied
+   - **Then** unrelated existing items are not removed, and their unmodified serving options and discounts are preserved.
+8. **Existing Price Follow-up**
+   - **Given** the owner confirms a price adjustment for an already published item during photo review
+   - **When** the import is applied and the app attempts the corresponding menu update
+   - **Then** BottleMap preserves unrelated options and discounts; if the price cannot be updated, it warns the owner to check or correct the existing menu instead of claiming that every adjustment succeeded.
 
 ### 4.6 Resolving Different Names for the Same Whisky
 
 **User Story:**
 
-As a drinker, I want to find the same bottle even when its name is written differently in Korean or English, so that spelling differences do not prevent me from finding bars that serve it.
+As a drinker, I want the same bottle to be found despite supported spelling differences, so that different written names do not hide bars that serve it.
 
 **Acceptance Criteria:**
 
 1. **Resolving Supported Aliases**
-   - **Given** multiple supported aliases refer to the same canonical whisky
-   - **When** the system processes those aliases during menu registration or product search
-   - **Then** BottleMap associates them with the same canonical product.
+   - **Given** supported aliases identify the same canonical whisky
+   - **When** a menu line is reviewed or the user searches with an alias
+   - **Then** BottleMap links the relevant name to that canonical product.
 2. **Keeping Different Products Separate**
-   - **Given** two whisky names differ by an identity-defining attribute such as age or edition
-   - **When** BottleMap performs product resolution
-   - **Then** the products remain separate canonical entities rather than being merged.
-3. **Unresolved Product**
-   - **Given** a menu item cannot be reliably linked to an existing canonical product
-   - **When** the item reaches the authorized review flow
-   - **Then** BottleMap requests human review rather than silently publishing an uncertain product match.
+   - **Given** two products differ by age, edition, or another identity-defining attribute
+   - **When** product matching is performed
+   - **Then** the products are not silently merged, even when their names are similar.
+3. **Uncertain Resolution**
+   - **Given** a menu line cannot be reliably linked to one catalog product
+   - **When** the line reaches owner review
+   - **Then** BottleMap presents candidate choices or a manual-registration path rather than publishing an unverified identity.
 
 ### 4.7 Discovering Nearby Bars
 
 **User Story:**
 
-As a drinker exploring bars near me, I want to browse nearby registered bars on cards and a map, so that I can discover a bar even before deciding on a particular whisky.
+As a drinker exploring bars, I want to browse registered bars on a map and in a list, so that I can choose a place even without searching for a particular whisky.
 
 **Acceptance Criteria:**
 
-1. **Nearby Bar Cards**
-   - **Given** the user allows access to a usable device location
-   - **When** the search home loads nearby bars
-   - **Then** BottleMap presents registered active bars within the supported 1 km radius in a browsable carousel, nearest first, and allows the user to open a selected bar.
-2. **Map Discovery**
-   - **Given** the user opens nearby map discovery
-   - **When** the map's visible area is loaded successfully
-   - **Then** BottleMap shows the registered active bars in that area as selectable markers, with a map/list option and access to each bar's detail page.
-3. **Searching Within the Map**
-   - **Given** the nearby map is displayed
-   - **When** the user searches for a registered bar by name or address, or searches for a place
-   - **Then** BottleMap moves the map toward the matched bar or resolved place, or reports that the search did not find a usable destination.
-4. **Unavailable Location or Map Data**
-   - **Given** device location is unavailable or permission is denied, or the map request fails
-   - **When** the user attempts nearby discovery
-   - **Then** BottleMap displays an appropriate explanation or retry path; it does not require Google sign-in to use public discovery features.
+1. **Map Discovery**
+   - **Given** the customer opens map discovery
+   - **When** the visible map area loads successfully
+   - **Then** BottleMap shows registered bars in that area as selectable markers and provides a list view of those bars.
+2. **Place and Bar Search**
+   - **Given** the map is displayed
+   - **When** the user searches for a registered bar, an address, or a place
+   - **Then** BottleMap navigates toward a usable match or explains that no destination was found.
+3. **Nearby Information**
+   - **Given** the user permits access to a usable device location
+   - **When** the user requests distance-based browsing or sorting
+   - **Then** BottleMap shows the available distances and nearby results; if permission is unavailable, map browsing remains possible without a false distance.
+4. **Map Errors and Empty Areas**
+   - **Given** the map area is too wide, has no registered bars, or cannot be loaded
+   - **When** the user requests the map data
+   - **Then** BottleMap offers zoom-in guidance, an empty-state explanation, or Retry as appropriate.
+5. **Selecting a Map Result**
+   - **Given** the map shows a registered bar marker or a corresponding list result
+   - **When** the user selects the bar and chooses to view details
+   - **Then** BottleMap opens the selected bar's public detail page without requiring a whisky search.
 
 ### 4.8 Using BottleMap as a Guest or Member
 
 **User Story:**
 
-As a BottleMap user, I want to explore bars without an account and optionally sign in with Google, so that I can search immediately while choosing whether to identify myself.
+As a BottleMap user, I want to explore bars as a guest and optionally sign in with Google, so that I can use public features immediately and identify myself when needed.
 
 **Acceptance Criteria:**
 
 1. **Guest Access**
-   - **Given** the app starts without a signed-in session
-   - **When** the user enters customer search, results, bar detail, or map discovery
-   - **Then** BottleMap allows these public customer functions without requiring sign-in.
+   - **Given** there is no signed-in session
+   - **When** the user searches, opens results or bar details, or explores the map
+   - **Then** BottleMap permits those public actions without login.
 2. **Optional Google Sign-in**
-   - **Given** the user is in the guest account area
-   - **When** the user completes Google sign-in successfully
-   - **Then** BottleMap changes the displayed account state to a signed-in member after confirming the BottleMap user profile.
-3. **Cancelled or Failed Sign-in**
-   - **Given** the user has started optional Google sign-in
-   - **When** the sign-in is cancelled or fails
-   - **Then** BottleMap keeps public customer functions accessible as a guest and offers another sign-in attempt.
-4. **Session Restoration and Sign-out**
-   - **Given** a valid signed-in session is available
-   - **When** the user reopens the app
-   - **Then** BottleMap restores the signed-in account state; after sign-out, it shows the guest state and preserves access to public customer features.
+   - **Given** the user chooses Google sign-in from the account area
+   - **When** authentication and BottleMap account synchronization succeed
+   - **Then** BottleMap displays the signed-in account state.
+3. **Cancel, Failure, and Sign-out**
+   - **Given** sign-in is cancelled, fails, or an existing member signs out
+   - **When** the operation completes
+   - **Then** BottleMap returns to Guest account presentation while preserving access to public screens.
+4. **Session Restoration**
+   - **Given** a valid authenticated session is available when the app restarts
+   - **When** the account area is opened
+   - **Then** BottleMap restores the authenticated account presentation.
+5. **Owner Entry Point**
+   - **Given** a signed-in user wants to register or manage a bar
+   - **When** they choose the owner entry in My Page
+   - **Then** BottleMap opens the relevant application or managed-bar flow according to the user's current relationship to registered bars.
+
+### 4.9 Applying to Manage a Bar
+
+**User Story:**
+
+As a bar owner, I want to apply to register my bar or claim an existing registered bar, so that I can manage its published menu after approval.
+
+**Acceptance Criteria:**
+
+1. **Choosing an Application Type**
+   - **Given** a signed-in user starts owner registration
+   - **When** they choose to register a new bar or apply for an existing one
+   - **Then** BottleMap guides them through the appropriate bar identification and business-information steps.
+2. **Entering and Checking Business Details**
+   - **Given** the business-information form is displayed
+   - **When** the applicant enters the required business-registration details, or uses certificate-photo recognition to prefill them
+   - **Then** BottleMap presents the values for confirmation before submission and explains missing or invalid inputs.
+3. **Business Verification Outcomes**
+   - **Given** the applicant requests available business-registration verification
+   - **When** the verification succeeds, does not match, or is temporarily unavailable
+   - **Then** BottleMap shows the corresponding outcome and either continues the permitted application flow or provides correction/retry guidance.
+4. **Optional Application Photos**
+   - **Given** an application permits uploading menu photos or a new-bar cover photo
+   - **When** the applicant selects supported images
+   - **Then** BottleMap attaches the selected files to the corresponding application and displays their upload state; a failed photo upload can be retried for the same application without silently creating a duplicate application.
+5. **Submitting an Application**
+   - **Given** the required application information has been entered and validated
+   - **When** the applicant submits it successfully
+   - **Then** BottleMap shows the application as pending approval, rather than immediately giving the applicant owner privileges.
+6. **Reviewing Application Status**
+   - **Given** an application has been submitted
+   - **When** the applicant opens its status in My Page
+   - **Then** BottleMap distinguishes pending, approved, rejected, and canceled applications and provides the permitted next actions, including cancellation or a new application where applicable.
+7. **Approved Management Access**
+   - **Given** an application has been approved
+   - **When** the user opens their managed bars
+   - **Then** BottleMap shows only the bars they are authorized to manage and offers the relevant menu or bar-management actions.
+8. **Business Verification and Approval Are Distinct**
+   - **Given** the applicant's business-registration information passes the external information check
+   - **When** the registration wizard proceeds or an application is submitted
+   - **Then** BottleMap does not grant bar-management access until the separate operator approval succeeds.
+
+### 4.10 Managing Bar Information and Menus
+
+**User Story:**
+
+As an approved bar owner, I want to update my bar information, operating status, photos, and menu directly, so that customers can rely on current information without submitting a new photo-import job for every change.
+
+**Acceptance Criteria:**
+
+1. **Editing Bar Information**
+   - **Given** the user is an approved owner of the selected bar
+   - **When** they update supported bar information such as description, contact information, tags, or default serving size
+   - **Then** BottleMap shows the saved information after the server confirms the change.
+2. **Managing Hours and Closures**
+   - **Given** the owner opens operating settings
+   - **When** they modify normal opening hours or set or clear a temporary closure/exception
+   - **Then** BottleMap displays the current operating information and reflects successful changes to the customer-facing information.
+3. **Managing Bar Photos**
+   - **Given** the owner opens bar-photo management
+   - **When** they add, remove, or reorder a supported photo
+   - **Then** BottleMap displays the updated photo collection after successful confirmation.
+4. **Manually Editing Menu Items**
+   - **Given** no conflicting menu import prevents manual editing
+   - **When** the owner adds, edits, or removes a product and its price/pour-size options
+   - **Then** BottleMap submits the change and updates the visible menu only after server confirmation; it explains input errors and conflicts without claiming a failed edit succeeded.
+5. **Discounts and Sold-out Items**
+   - **Given** the owner edits the sales information of a listed menu item
+   - **When** they configure an allowed discount, mark it sold out, or restore its availability
+   - **Then** BottleMap shows the effective price or availability and does not present sold-out products as currently offered in customer search.
+6. **Confirming Sales Information**
+   - **Given** the owner has reviewed the currently listed sales information
+   - **When** they explicitly confirm its freshness
+   - **Then** BottleMap records a successful confirmation and shows the resulting status without implying that the menu content itself was edited.
+7. **Destructive Actions and Conflicts**
+   - **Given** the owner requests a destructive change or a modification that conflicts with a newer menu version or active import
+   - **When** BottleMap detects the risk or receives the conflict
+   - **Then** BottleMap asks for confirmation where appropriate or shows a conflict-recovery action, and does not silently discard unrelated menu data.
 
 ---
 
@@ -377,126 +500,141 @@ The 500 ms target leaves room for mobile networks and a larger catalog.
 
 ## 6. User Interface Requirements
 
-BottleMap's Iteration 2 wireflows cover customer search, nearby/map discovery, optional account sign-in, and the owner/operator menu-registration flow. The screens use Android-sized frames. The representative flows below illustrate the primary tasks; the linked Figma file documents additional input, loading, empty, failure, retry, and navigation cases.
+BottleMap's current Iteration 3 customer and owner workflows are specified below in text. The existing Figma link and representative images are retained as Iteration 2 reference artifacts until updated Iteration 3 wireframes are prepared. The current interaction designs are available in the [customer flow](https://drive.google.com/file/d/184O4I9y1L6arA0OmztzAm9pDhRfeJ-Fd/view) and [owner flow](https://drive.google.com/file/d/1jutRGIIrIMom0mD8cBbwgyaPpcnajp4L/view); actual merged implementation takes precedence where those prototypes differ. The user actions, screen transitions, input validation, loading, empty, and recovery states are described below until new wireframe exports are available.
 
 ### 6.1 Figma
 
-**[Figma Link](https://www.figma.com/design/nGYPajzuOJbNpBInQlXP6b/BottleMap-Wireframe-I2?node-id=0-1)** — Iteration 2 customer and owner wireflows.
+**[Figma Link](https://www.figma.com/design/nGYPajzuOJbNpBInQlXP6b/BottleMap-Wireframe-I2?node-id=0-1)** — Iteration 2 customer and owner wireflows (retained until Iteration 3 wireframes are produced).
 
 ### 6.2 Wireframe Overview
 
 ![Iteration 2 wireflow overview](docs/images/requirements/overview.png)
 
-*Figure 1. BottleMap navigation overview.* The customer app opens on Search and offers My Page through a header action rather than a bottom navigation bar. The developer build additionally provides an entry to the owner/operator menu-registration flow. Screen Back returns to the previously visited screen; entering and returning from a map or detail page preserves relevant search or map context.
+*Figure 1. BottleMap navigation overview (Iteration 2 reference image).* The current customer experience opens on whisky search and provides recent searches, popular products, map discovery, and My Page. The owner entry is available to signed-in users through My Page, while registration and bar-management permissions depend on their approved ownership. The earlier developer-only flow remains in this reference figure but no longer defines the entire owner experience. Android Back returns to the previous screen.
 
 ### 6.3 Customer Flow
 
 ![Customer search to bar detail wireflow](docs/images/requirements/search.png)
 
-*Figure 2. Customer search, matching bars, and bar detail.* A valid query leads through loading and results to the selected bar and its location.
+*Figure 2. Customer search to bar detail (Iteration 2 reference image).* The Iteration 3 customer screens extend this flow with recent/popular search entry points, more detailed results, and richer bar information.
 
 The customer main flow is:
 
-**Product Search → Search Loading → Matching Bar Results → Bar Detail → Single-Bar Map**
+**Search Home (Search / Recent / Popular) -> Product Results -> Serving Bars (List or Map) -> Bar Detail -> Bar Location**
 
-**Product Search**
+**Search Home and Product Discovery**
 
-The Search screen is the default customer entry point. A guest or signed-in user enters a Korean or English whisky name and taps the search action. Blank names and queries over 100 characters are not submitted. The entered query remains visible through loading, results, and recoverable errors.
+The Search screen is available without login. A user can type a Korean or English whisky name, select a locally stored recent query, or choose a popular-whisky card. Blank queries and text over the supported length are invalid. A popular card goes directly to that product's results. A brand name or partial query may resolve to multiple distinct products; the user can choose one to see its serving bars. When the optional similar-product stage is enabled, suggested names are explicitly distinguished from exact matches. Search loading, no-match, no-serving-bars, and network-error states remain separate.
 
-**Search Results**
+**Serving Bars and Comparison**
 
-Matching bars appear as result cards with the whisky name, price/pour-size options, menu update date, and distance when device location is available. Selecting a card opens that bar's details. Unknown canonical products and recognized products with no serving bars show different empty messages.
+The selected product's serving bars appear with bar name, the representative serving size and its displayed price, menu freshness, and distance when location is available. The representative size is 30 ml when sold; otherwise it is the offered size closest to 30 ml, preferring the larger one in a tie. The sorting sheet supports price, distance, and recent menu updates as available, with price as the initial choice when price options are present. A user-chosen sort persists across location updates and list/map navigation. List and map share the selected whisky and selected bar. Distance sorting is unavailable without location; the user may still browse without granting permission.
 
-**Bar Detail and Location**
+**Bar Detail**
 
-Bar Detail shows the selected bar's name, address, current published menu, and freshness date. Tapping the location action opens a single-bar map; tapping its address card copies the address and shows feedback. Missing menu entries and unavailable map coordinates are explained rather than displayed as valid results.
+Bar Detail includes available photos, description, tags, operating-hour or closure information, contact/address, and the currently published menu. Users can search within the displayed menu. Items marked sold out are omitted from the public menu/search; active discount prices are distinguished from expired discounts, while missing data or an unpublished menu receives an explicit explanation. A map/location action opens the selected bar's location; an address-copy action provides confirmation. Failed requests display a recovery option.
 
 ![Nearby bar map discovery wireflow](docs/images/requirements/map.png)
 
-*Figure 3. Nearby map exploration.* Users can move the map, search places, inspect markers, and open a bar.
+*Figure 3. Map discovery (Iteration 2 reference image).* A user can explore bars without location permission by moving the map, selecting markers, or switching to the list view.
 
-**Nearby Bars and Map Discovery**
+**Map Discovery**
 
-When location access is available, the Search home shows a 1 km nearby-bar carousel. Tapping a card opens Bar Detail. The map action opens a Kakao map of registered bars in the visible area; users can select a named marker, switch between map and list, search registered bars or other places, and open the selected bar. Map results depend on the visible area, whereas the home carousel uses the user's location and 1 km radius. Google sign-in is not required.
+The customer home provides a dedicated **View Map** entry rather than the former 1 km nearby-bar carousel. The map shows registered bars inside its visible bounds with selectable markers and a synchronized list. Its search field accepts registered-bar names, addresses, stations, and place names; a matching location recenters the map, while a matching registered bar can also be opened in Bar Detail. The map gives guidance for a view that is too wide, an empty region, an unknown destination, missing permission, or an API error. Device location enables distances but is not required to browse the map.
 
 ![Guest and Google login wireflow](docs/images/requirements/login.png)
 
-*Figure 4. Optional account access.* A guest can sign in with Google or continue using public customer screens without an account.
+*Figure 4. Optional Google account access (Iteration 2 reference image).* Customers continue to use search and maps as guests; Google sign-in is required only for account-specific owner actions.
 
-**Guest / Member Account**
+**My Page / Optional Sign-in**
 
-The My Page action opens an account screen. The user may continue browsing as a guest, initiate optional Google sign-in, or view the signed-in account. A cancelled or failed sign-in returns to guest access; sign-out returns the account to the guest state. Customer search and maps remain available regardless of login state.
+My Page distinguishes Guest and signed-in account states. Google sign-in can be canceled or retried without blocking public browsing. A signed-in user can enter owner registration or access their approved bars, while an applicant can inspect pending, rejected, approved, or canceled applications. Approval is distinct from ordinary Google login.
 
 ### 6.4 Owner / Operator Flow
 
 ![Owner bar selection and upload wireflow](docs/images/requirements/ownerFlow.png)
 
-*Figure 5. Owner menu registration entry.* An authorized operator selects a bar and prepares menu photos in the developer build.
+*Figure 5. Owner menu upload (Iteration 2 reference image).* The current Iteration 3 flow begins with owner application and approved-bar selection, and offers both manual menu editing and photo-based review.
 
-The owner/operator main flow is:
+The owner/operator main flows are:
 
-**Bar Selection → Menu Photo Selection → Upload / Extraction Processing → Extraction Review → Publish Confirmation → Publish Success**
+**My Page -> Owner Application -> Business Details and Verification -> Submit -> Pending / Approved / Rejected**
 
-**Menu Capture / Upload**
+**Approved Bar -> Management Home -> Bar Information / Photos / Hours / Manual Menu / Photo Menu Import**
 
-In the Iteration 2 developer build, an authorized team operator selects a bar and chooses the upload mode. Up to five supported menu photos can be selected from the gallery or captured using the system camera. The user reviews the photo selection before upload; a missing or invalid selection cannot be submitted.
+**Photo Menu Import -> Processing -> Line-by-line Review -> Publication Confirmation -> Publish Success**
 
-**Processing and Extraction Review**
+**Owner Registration and Application**
 
-The app displays upload/extraction progress before showing extracted menu items, options, and proposed changes. The Iteration 2 review screen is read-only. Items with unresolved or incomplete data require additional human judgment; individual correction and owner self-service are deferred to Iteration 3.
+A signed-in applicant chooses an existing bar or a new bar, enters business registration details, and may use certificate photo recognition to prefill fields. The screen checks required inputs, provides business-verification feedback, and allows supported photo uploads. The application becomes pending until reviewed by an operator; it does not grant owner rights immediately. The account area shows pending, approved, rejected, and canceled states and the permitted retry, cancel, or reapply actions. Private business data is not shown in public bar pages.
+
+**Bar Management**
+
+After approval, the owner selects a managed bar and may edit supported bar information, gallery photos, hours, temporary closures, and manual menu items. Menu changes include price/pour-size options, permitted discounts, sold-out status, and sales-information confirmation. Destructive actions require deliberate confirmation where appropriate. A failed or conflicting update must not be shown as successful; version conflicts or unfinished imports lead to a refresh or resume path.
+
+**Menu Capture / Upload and Review**
+
+The owner selects or captures up to 15 JPEG/PNG menu images (up to 10 MB each and 60 MB combined). The production Owner flow submits a partial-update import; it does not offer full replacement in this screen. The app shows upload and AI-processing status, supports leaving and returning to a pending task, and handles a failed import separately from an import ready for review. Extracted lines, product matches, suggested candidates, missing price/serving data, and original-photo context vary with the actual upload; the prototype's example names and counts are not fixed application data. Each line needs an explicit review decision. The owner may select/search a catalog product, create a supported new product, supply missing prices, or exclude a line before the summary and confirmation steps. Existing items are not removed by this Owner flow. Reviewed price changes for a previously listed item may be applied through the regular menu-edit action after publication; unaffected options and discounts are preserved and a failure produces a warning rather than a silent success.
 
 **Publish Confirmation / Success**
 
-The operator must explicitly confirm the proposed menu before it becomes searchable. The app then displays publication success or an error/recovery state. No AI extraction output is published solely because processing finished.
+Publishing requires an explicit owner decision. The screen shows successful publication only after the server confirms the applied review. Failed uploads, incomplete reviews, outdated data, and rejected publications have separate explanations and recovery actions.
+
+**Iteration 3 verification note:** The live Owner API integration was merged into `main` on November 3, 2026 (PR #119). The PR description still says device testing was pending at merge time, but the Android frontend owner reports completing real-device verification afterward. This report supersedes the outdated verification status in the merge description; it does not establish that every possible error and concurrency scenario was tested.
 
 ### 6.5 Edge and Error States
 
 ![Customer search edge and error wireflow](docs/images/requirements/Error.png)
 
-*Figure 6. Representative search failures.* Invalid input is blocked before a request. A successfully processed query may produce either no canonical match or no currently serving bars; these are separate empty states. Network/server errors preserve the query and offer Retry.
-
-Additional states are covered in the [complete Figma wireflows](https://www.figma.com/design/nGYPajzuOJbNpBInQlXP6b/BottleMap-Wireframe-I2?node-id=0-1):
+*Figure 6. Representative search validation and recovery (Iteration 2 reference image).* New Iteration 3 cases are summarized below. Updated visuals will be added when the new wireframes are available.
 
 | Flow / State | Trigger or Input | UI Response / Recovery |
 |---|---|---|
-| Search validation | Blank query or more than 100 characters | Prevent submission; show validation and retain input. |
-| Canonical no match | Supported product cannot be identified | Explain that no matching whisky was found; offer another search. |
-| No serving bars | Product matches but no active bar currently offers it | Explain that no registered bar serves it; offer another search. |
-| Search error | Network or API failure | Keep query; show Retry. |
-| Bar Detail empty/error | No published menu, no active items, failed load, or bar removed | Explain the state; Retry recoverable errors or return to the list. |
-| Location / map data | Permission denied, location unavailable, invalid coordinates, or map request error | Explain unavailable data, preserve other information, and provide Retry or manual navigation where applicable. |
-| Map discovery | No bars in view, invalid/overly wide map area, or place not found | Show no-results or zoom-in guidance; allow map movement, a revised search, or Retry. |
-| Optional Google login | User cancels or sign-in fails | Continue as guest; allow retry without blocking customer screens. |
-| Owner photo selection | No photo, unsupported photo, or too many photos | Reject invalid selection; allow photo change. |
-| Owner upload/extraction | Upload failure, processing failure, or existing unfinished import | Show status and an appropriate retry/new-upload or resume path. |
-| Owner review/publish | Unresolved item, confirmation cancelled, or publication rejected | Do not publish automatically; show the review or error state and recovery action. |
+| Search validation | Blank or overlength input | Prevent request; explain limits and retain valid input. |
+| Multiple products | Brand or partial name resolves to distinct products | Show product choices; selecting one opens only that product's serving bars. |
+| Similar suggestions | No alias match; optional similar-product service enabled | Label suggestions as similar rather than exact; allow selection or a new query. |
+| No canonical product / no serving bars | No product match / known product without available serving bars | Show separate states and relevant next action. |
+| Search or popular-list error | Request failure | Keep search context; Retry where relevant without blocking the rest of Home. |
+| Result sorting / location | Permission denied or location unavailable | Continue without distance or distance-based sorting; preserve the user-selected sort when location later arrives. |
+| Map discovery | Empty area, too-wide view, place not found, or network error | Offer move/zoom, a revised query, or Retry. |
+| Bar detail | Missing published menu, absent fields, sold-out items, or failed load | Explain missing or unavailable data and offer Retry as appropriate. |
+| Google sign-in | Cancelled, failed, or expired account state | Return to Guest for public features; allow reauthentication for owner actions. |
+| Business verification | Missing/mismatched fields, service unavailable, or rate limit | Explain the outcome; correct inputs or retry when permitted. |
+| Owner application | Existing bar or new bar, duplicate request, rejected or canceled application | Preserve the current status and show eligible correction or reapplication. |
+| Photo selection/import | More than 15 photos, a photo over 10 MB, total over 60 MB, invalid media, upload failure, or an active import | Validate/prepare media before submission; prevent invalid uploads, retry with the original idempotency context when appropriate, or resume the existing import. |
+| Review and publication | Missing price, uncertain candidate, stale review, failed apply, or post-apply price-edit warning | Require explicit decisions or refresh; show partial price-update warnings rather than claiming all changes succeeded. |
+| Manual menu editing | Invalid price/discount, outdated version, or active import | Reject invalid changes; refresh the menu or finish the active import. |
+| Operating-hours / photo edit | Unsupported values, missing permission, or failed request | Preserve the last confirmed data; show an error or retry path. |
+
+The full [customer prototype](https://drive.google.com/file/d/184O4I9y1L6arA0OmztzAm9pDhRfeJ-Fd/view) and [owner prototype](https://drive.google.com/file/d/1jutRGIIrIMom0mD8cBbwgyaPpcnajp4L/view) contain additional screen-level states. They are design references, not evidence that a screen passed device verification.
 
 ### 6.6 UI Transition Summary
 
 | Flow | From | User Action / Event | To / Result |
 |---|---|---|---|
-| Customer | Product Search | Enter valid whisky name; tap Search | Search Loading, then results or distinct empty state |
-| Customer | Product Search | Submit invalid input | Remain on Search; show validation |
-| Customer | Search Loading / Results | Network or API failure; tap Retry | Retry using the retained query |
-| Customer | Search Results | Tap bar card | Bar Detail |
-| Customer | Bar Detail | Tap location | Single-Bar Map, or location-unavailable message |
-| Customer | Single-Bar Map | Tap address | Address copied with feedback |
-| Customer | Search home | Swipe a nearby card; tap card | Next nearby bar / selected Bar Detail |
-| Customer | Search home | Tap nearby map | Nearby Map |
-| Customer | Nearby Map | Pan/zoom; select marker or list item | Updated visible-area bars / selected Bar Detail |
-| Customer | Nearby Map | Search a bar or place | Map recenters or reports no match |
-| Customer | Search header | Tap My Page | Guest or signed-in Account screen |
-| Customer | Guest Account | Complete, cancel, or fail Google sign-in | Member Account on success; Guest on cancel/failure |
-| Customer | Member Account | Sign out | Guest Account |
-| Owner | Bar Selection | Select bar and upload mode | Menu Photo Selection |
-| Owner | Menu Photo Selection | Choose/capture valid photos; tap Upload | Upload / Extraction Processing |
-| Owner | Upload / Extraction Processing | Processing completes | Extraction Review (read-only in I2) |
-| Owner | Extraction Review | Tap Publish | Publish Confirmation |
-| Owner | Publish Confirmation | Confirm / Cancel | Publish Success / return to review |
-| Owner | Upload / Publish | Operation fails | Error state and available recovery action |
+| Customer | Search Home | Enter valid name / select recent term | Product Search / Loading |
+| Customer | Search Home | Tap popular product | That product's serving-bar results |
+| Customer | Product Search | Multiple products recognized (or optional similar candidates) | Explicit product choice, then that product's serving bars |
+| Customer | Product Search | No match / no serving bars / API failure | Distinct empty or error state with next action |
+| Customer | Serving Bars | Change sort or switch List / Map | Same product and user-selected sorting in the chosen presentation |
+| Customer | Serving Bars / Map | Select a bar | Bar Detail |
+| Customer | Bar Detail | Search within menu / expand details | Filtered menu or additional bar information |
+| Customer | Bar Detail | Tap bar location / address copy | Map or copied address with feedback |
+| Customer | Map | Search place or move map | Updated map results or a recoverable empty/error state |
+| Customer | Search Home | Tap My Page | Guest or Member account screen |
+| Customer | My Page | Sign in / sign out | Member or Guest state as appropriate |
+| Owner | My Page | Tap owner registration | New-bar or existing-bar application |
+| Owner | Registration | Complete verification and submit | Application Pending or error/correction state |
+| Owner | My Page | Open application status | Pending / Approved / Rejected / Canceled actions |
+| Owner | Approved Bar | Select manage | Bar Management Home |
+| Owner | Bar Management | Open details / hours / photos | Corresponding editor, then confirmed saved data |
+| Owner | Bar Management | Add/edit/remove menu item or change sales status | Confirmed menu update or validation/conflict state |
+| Owner | Bar Management | Choose photo menu import (up to 15 photos; no full replacement) | Photo Selection / Upload / Processing |
+| Owner | Extraction Review | Resolve candidates, correct options, reject lines | Updated review decisions |
+| Owner | Review Summary | Confirm publish | Published success, failure/reload state, or warning if an existing price adjustment needs manual follow-up |
 
 ---
 
 ## 7. Scope of This Specification
 
-The functional requirements above describe the mandatory BottleMap MVP, not only the features delivered in Iteration 2. Customer search, nearby/map discovery, bar details, and optional Google sign-in are part of the Iteration 2 customer-facing beta. Owner/operator menu registration and read-only review/publish are available in the developer build; direct item editing and owner onboarding are deferred to Iteration 3. Features identified in the proposal as potential accessory features—such as natural-language search, reviews/community, taste-based recommendations, new-arrival feeds, additional drink categories, and advanced analytics—are not requirements of Version 1.2.
+The functional requirements above describe BottleMap's mandatory MVP rather than only the features developed in Iteration 3. Merged customer functionality includes whisky search, recent and popular products, product choice, result comparison, map/list discovery, richer bar details, and optional Google sign-in. Iteration 3 also adds the approved-owner application and bar-management flow, direct menu editing, and photo-based line-by-line review/publication. The owner live-backend PR was merged on November 3, and the Android frontend owner reports that subsequent real-device verification has been completed. The server's optional similar-name search stage remains disabled by default unless explicitly configured. The photo-add flow preserves existing menu rows, but follow-up existing-price edits can produce separate warnings; it is not represented as an atomic server-side add-only operation. Reviews/community, preference-based recommendations, natural-language conversational search, and expansion beyond the current whisky focus are not requirements here.
