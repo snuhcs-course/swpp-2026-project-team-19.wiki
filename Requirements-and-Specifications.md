@@ -41,6 +41,7 @@
 | 1.2 | 2026-10-21 | Updated customer requirements and UI wireflows for Iteration 2; clarified deferred owner features. |
 | 1.3 | 2026-11-03 | Added a customer search response-time target with its first measurement on the deployed server (NFR-10, 5.3). |
 | 1.4 | 2026-11-04 | Added the Naver Map AI place agent to the competitive landscape with a measured comparison against BottleMap search (I3-P16, I3-P37) (3). |
+| 1.5 | 2026-11-04 | Added the five rare-bottle questions to the Naver Map AI comparison (3). |
 
 ---
 
@@ -94,7 +95,17 @@ BottleMap differs from existing alternatives by supporting drink-first bar disco
 
 - **Where both could be checked, Naver was right.** Of the 34 bar recommendations, 14 were bars in BottleMap, and all 14 do serve the whisky on their menu. The other 20 could not be checked.
 - **Limits of review-based answers.** For Woodford Reserve it cited a review of a different edition (Double Oaked); for Lagavulin 16 it recommended a hookah bar; a review does not show whether the bar still serves the bottle. For Ardbeg 10, which 13 BottleMap bars serve, it named 2–3.
-- **Rare bottles.** Asked for Saburomaru, it answered that a seller was hard to confirm and listed 13 bars, one of them a beer and Korean-liquor bottle shop. BottleMap returns 오드비, 535 m away, with five Saburomaru editions at 40,000–57,000 KRW a glass. Bottles sold in one or two bars rarely appear in reviews, which is where a menu-based index matters most.
+- **Rare bottles (asked on 2026-11-04).** Five whiskies that one or two bars serve were asked in the same form ("서울대입구역 근처 ○○ 파는 바 알려줘"). The agent named a bar that sells the bottle for none of them; BottleMap returned the bar and its price for all five.
+
+| Whisky | Naver Map AI place agent | BottleMap |
+|---|---|---|
+| Saburomaru (사부로마루) | A seller was hard to confirm; listed 13 bars by mood, one of them a beer and Korean-liquor bottle shop | 오드비, 535 m away: five editions, 40,000–57,000 KRW a glass |
+| Springbank 10 (스프링뱅크 10) | No bar near the station was confirmed to sell it; advised calling the bars | 미라보: 25,000 KRW a glass |
+| High Coast (하이코스트) | Read the name as a "high-class mood" and recommended stylish lounges without mentioning the whisky (수이 and 미라보 were in the list, but by mood) | 수이 (three editions) and 미라보 (one): 25,000–30,000 KRW |
+| Yamazaki Smoky Batch (야마자키 스모키 배치) | Declined twice ("I can't help with that request") | 위스키복춘: 33,000 KRW a glass |
+| Ki One Tiger (기원 호랑이) | Read it as "tiger makgeolli" and put a makgeolli pub first | 테일오브테일스: 15,000 KRW a glass |
+
+Bottles sold in one or two bars rarely appear in reviews, so a review-based agent misses them or misreads their names; this is where a menu-based index matters most. (BottleMap answers checked on the deployed server, commit `e011adf`, 2026-11-04 14:33 KST; the English "Ki One Tiger" still finds nothing and goes into the next alias update.)
 - **BottleMap's one miss** was "글렌모렌지 12 라산타": the catalog lists Lasanta without its age, so the age in the query matched nothing.
 - **Conclusion.** The two are complementary: the place agent covers far more bars and their mood, while BottleMap answers which bar serves this bottle and at what price.
 - **Limits.** One person, one evening, 13 questions; the agent's answers can change from one ask to the next. Menus are as of their update dates. Raw data: BottleMap query results in `p37_queries.csv` and the Naver screenshots, kept by the AI owner.
