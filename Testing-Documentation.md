@@ -28,6 +28,7 @@
 - [4. AI Module Testing (from Iteration 3)](#4-ai-module-testing-from-iteration-3)
   - [4.1 Plan](#41-plan)
   - [4.2 Results](#42-results)
+  - [4.3 Check on the Deployed Server](#43-check-on-the-deployed-server)
 - [5. Acceptance Testing (from Iteration 3)](#5-acceptance-testing-from-iteration-3)
   - [5.1 Plan (Iteration 3)](#51-plan-iteration-3)
   - [5.2 Results (Iteration 4)](#52-results-iteration-4)
@@ -47,6 +48,7 @@
 | 1.5 | 2026-10-23 | Added the backend regression checks of I2-P40 as cases BD-30, CS-28, CS-29 and LG-19, and widened BD-13, BD-14 and OW-09 to the map-area and bar-name APIs (3.3–3.6, 3.2); updated the backend results to 918 tests and kept only the representative CI runs (2.2.2); updated the Android commands to the two app flavors and the Android results to 110 tests in 14 files (1.3, 2.1.1, 2.2.1); joined the cases added in 1.4 to their tables so they render. |
 | 1.6 | 2026-10-27 | Added the code review process: the PR template, the Codex first-pass review on every push, and the human review rules (1.5); linked it from 1.4. |
 | 1.7 | 2026-11-03 | Filled Section 4 with the I3-P30 matching evaluation on the eight unseen bars (label input): test set, gold, catalogs, models, prompts, commands and run log (4.1); results of rules, M3a and tool calling on both catalogs over r1–r3, the NFR-3/NFR-4 verdicts, the E10 adoption decision, and a failure analysis by cause (4.2). The extraction half (NFR-1/NFR-2) is marked as pending until after the Heuristic Evaluation. |
+| 1.8 | 2026-11-04 | Added 4.3, the I3-P50 check on the deployed server: five real photos of the unseen bars through the whole pipeline (extraction, rules, tool-calling LLM layer, embedding candidates), with per-photo outcomes, processing times and the lines that failed. Updated the status note of Section 4. |
 
 ---
 
@@ -658,7 +660,7 @@ The server side of the owner flow (upload, processing, review, publishing, and m
 
 Task I3-P30 tests the two AI steps of menu import on bars the pipeline has never seen: **extraction** (menu photo → menu lines) and **matching** (menu line → catalog product). Everything below was fixed in [`ai/docs/i3_eval_freeze.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/i3_eval_freeze.md) before the first run on these bars (section 3 for extraction, 2026-10-28; sections 4.1–4.10 for matching, 2026-10-29), and the results were not used to pick runs or change code.
 
-> **Status (2026-11-03).** The matching half (P10, label input) is complete and reported here. The extraction half (hybrid extraction r1–r3, NFR-1/NFR-2) **has not been run yet**: it uses the same free Gemini quota as the Heuristic Evaluation on 2026-11-04, so it runs after the HE with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md). The end-to-end matching runs (extraction output as input) need those results and come after them.
+> **Status (2026-11-04).** The matching half (P10, label input) is complete and reported in 4.2, and a first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The extraction half (hybrid extraction r1–r3, NFR-1/NFR-2) **has not been run yet**: it uses the same free Gemini quota as the Heuristic Evaluation on 2026-11-04, so it runs after the HE with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md). The end-to-end matching runs (extraction output as input) need those results and come after them.
 
 ### 4.1 Plan
 
@@ -849,6 +851,30 @@ What this means:
 - **The only FM and the 5 wrong marks made by the rules are identical in every run**; two of those marks (on `unknown` lines) are what E1 made of two former FMs. On top of them, tools added one wrong LLM mark in three runs, M3a four.
 - **Tools mainly help causes 2 and 3**: it searches the catalog with its own queries, so NAS and abbreviated names and edition words are found, while M3a only translates and leaves the search to code. Bare-age spellings (cause 2) and edition ambiguity that the menu itself does not resolve stay with the owner.
 - **Limits of the test.** All labelers are Claude, so the FM verdict depends on the gold quality, reduced but not removed by the human review. The per-line out-of-list bottler analysis listed in freeze 4.4 is not part of this page. Fixes that come from these lines (age aliases such as "글렌모렌지 14년", the Glenmorangie Original 12-year alias) would be made after seeing the test set, so they cannot be measured on it again; they belong to a new test set in Iteration 4.
+
+### 4.3 Check on the Deployed Server
+
+Task I3-P50 checks that the matching measured in 4.2 is what an owner gets on the deployed server, starting from the photo. It is a smoke check on five photos, not a repeat of the evaluation: the full 33 photos follow the extraction runs.
+
+**Setup.** 2026-11-03 20:40–20:46 KST, deployed commit `3b34239`, with `MATCHING_LLM_ENABLED=true`, `MATCHING_LLM_MODE=tools`, `MATCHING_LLM_MAX_CALLS=90` and `EMBEDDING_ENABLED=true` (set on the server just before the check). One photo from each of five unseen bars was uploaded by an operator to that bar as a `partial_update` import; every import was canceled after its result was read (spec 5.7), so no customer-visible menu changed. The server did the extraction itself (end to end), and a person matched each extracted line to its gold line (`eval/match_gold_i3_v1.json`).
+
+| Photo | Lines | Confirmed, correct | Confirm mark on the correct product | Correct product among the candidates | Correct product not among the candidates | No single answer (`unknown`, non-whisky) | Wrong confirm mark | Upload to review (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 리틀 갤러리 (017), photo 3 | 26 | 19 | 2 | 4 | 1 | 0 | 0 | 47 |
+| 연림 서울대입구역점 (015), photo 3 | 24 | 12 | 8 | 2 | 0 | 2 | 0 | 19 |
+| 쏘댓page2 (019), photo 4 | 14 | 9 | 2 | 0 | 0 | 3 | 1 | 38 |
+| 무용의 유용 (021), photo 1 | 27 | 24 | 3 | 0 | 0 | 0 | 0 | 43 |
+| 테일오브테일즈 (014), photo 1 | 19 | 7 | 2 | 6 | 0 | 4 | 1 | 29 |
+| **Total** | **110** | **71** | **17** | **12** | **1** | **9** | **2** | 19–47 |
+
+- **False merges: 0.** No line was confirmed as a wrong product.
+- **88 of the 101 lines with a single answer (87%)** showed the correct product either confirmed or as the marked first candidate.
+- **Lines per photo the owner must choose or register: 4.0** (choose from candidates, no candidate, and `unknown` or non-whisky lines without a confirm mark), within the reference of fewer than 5.
+- **The two wrong confirm marks** ("잭다니엘 싱글배럴", "기원 Peated") are `unknown` lines that the rules already marked in 4.2 (cause 7): the menu does not say which version it is.
+- **The one line without the correct candidate** is "Glenmorangie 14yr / 글랜모랜지 14년" (Quinta Ruban), the bare-age spelling of 4.2 cause 2. The 15- and 16-year lines of the same photo got their products as the third embedding candidate.
+- **The tool-calling layer found lines the rules could not**, for example Macallan 12 Sherry Oak, Wild Turkey 101 8 Year, Russell's Reserve Single Barrel, Royal Salute 21, Rittenhouse, Nikka Frontier and Hibiki Harmony.
+- **Extraction issues seen:** the 쏘댓page2 photo is a table with 30 ml, 60 ml and bottle columns; one product was split into two lines and some 60 ml and bottle prices were shifted to the neighboring line. Hennessy VSOP and XO (cognac) were extracted and stayed without candidates, so the owner removes them as not whisky. Both belong to the extraction evaluation (NFR-1/NFR-2).
+- **Limits:** five photos, one run, line matching done by one person; Gemini usage was not counted per call (only the server log has it).
 
 ## 5. Acceptance Testing (from Iteration 3)
 
