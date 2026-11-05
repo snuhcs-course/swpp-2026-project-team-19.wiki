@@ -49,6 +49,7 @@
 | 1.6 | 2026-10-27 | Added the code review process: the PR template, the Codex first-pass review on every push, and the human review rules (1.5); linked it from 1.4. |
 | 1.7 | 2026-11-03 | Filled Section 4 with the I3-P30 matching evaluation on the eight unseen bars (label input): test set, gold, catalogs, models, prompts, commands and run log (4.1); results of rules, M3a and tool calling on both catalogs over r1–r3, the NFR-3/NFR-4 verdicts, the E10 adoption decision, and a failure analysis by cause (4.2). The extraction half (NFR-1/NFR-2) is marked as pending until after the Heuristic Evaluation. |
 | 1.8 | 2026-11-04 | Added 4.3, the I3-P50 check on the deployed server: five real photos of the unseen bars through the whole pipeline (extraction, rules, tool-calling LLM layer, embedding candidates), with per-photo outcomes, processing times and the lines that failed. Updated the status note of Section 4. |
+| 1.9 | 2026-11-06 | Recorded I3-P47 Android owner-flow test evidence (OW-14 to OW-21), distinguishing existing tests from the new publication UI test and retaining uncovered UI assertions as Planned (3.2, 3.6); added measured JVM and API 35 Compose JaCoCo coverage, test inventories, report screenshots and CI run references (1.1, 1.3, 1.4, 2.1.1, 2.2.1). Preserved the original I2 targets and historical results. |
 
 ---
 
@@ -60,13 +61,14 @@ Each component owner writes and maintains the tests for their component.
 
 | Component | What is tested | Test types | Owner |
 |---|---|---|---|
-| Android app (`android/app/`) | ViewModels, mappers, repositories, and the loading, success, empty, error, and retry states of each screen | Local unit tests (JUnit 4); manual tests on Galaxy S22 and S23 | Hojin Nam |
+| Android app (`android/app/`) | ViewModels, mappers, repositories, and the loading, success, empty, error, and retry states of each screen | Local unit tests (JUnit 4); Compose UI tests on an API 35 emulator (from I3); manual tests on Galaxy S22 and S23 | Hojin Nam |
 | Backend (`backend/`) | API routes, services, matching, authentication and permissions, database models, and migrations | Unit tests and API integration tests (pytest) against a PostgreSQL test database | Haeul Yang |
 | AI pipeline (`ai/`) | Menu extraction (retries, timeouts, response parsing), CLOVA OCR line rebuilding and hybrid extraction, the LLM matching layer and its vetoes, the scoring scripts, and the AI CI check itself | Unit tests (pytest) with fake Gemini and CLOVA clients; evaluation runs on the held-out set (Section 4) | Jinwoo Park |
 
 Test locations and naming:
 
-- **Android app:** `android/app/src/test/java/com/zerotoone/bottlemap/`, mirroring the package of the code under test; files named `*Test.kt`
+- **Android JVM:** `android/app/src/test/java/com/zerotoone/bottlemap/`, mirroring the package of the code under test; files named `*Test.kt`
+- **Android Compose UI (from I3):** `android/app/src/androidTest/java/com/zerotoone/bottlemap/`, run on the API 35 emulator
 - **Backend:** `backend/tests/test_*.py`
 - **AI pipeline:** `ai/<module>/test_*.py`, `ai/ci/test_*.py`
 
@@ -86,14 +88,16 @@ Test locations and naming:
 | Every PR that changes `backend/`, `ai/catalog/`, `eval/`, or the backend workflow | Backend tests with coverage on PostgreSQL 18 | GitHub Actions (`Backend CI/CD`) |
 | Every push to `main` with the same paths | The same backend tests, then deployment to production only if they pass | GitHub Actions (`Backend CI/CD`) |
 | After each deployment | `GET /health` must report the commit that was just deployed as its `version`; otherwise the deploy job fails | GitHub Actions (`Backend CI/CD`, `deploy` job) |
-| Every PR open/update/reopen and `main` push (Android-relevant paths detected in-job: `android/**`, shared Gradle files, Android workflow); manual dispatch available | Lint, unit tests, and a debug build of both app flavors (`customer`, `developer`); unrelated PRs skip Android build jobs | GitHub Actions (`Android CI`, `.github/workflows/android-ci.yml`) |
+| Every PR open/update/reopen and `main` push (Android-relevant paths detected in-job); manual dispatch available | I2 configuration: lint, unit tests and debug builds of both app flavors (`customer`, `developer`). Superseded by the unified I3 build below | GitHub Actions (`Android CI`, `.github/workflows/android-ci.yml`) |
+| Every Android-relevant PR and `main` push (I3 current build) | `lintDebug`, JVM unit tests with JaCoCo and inventory/skip checks; a unified debug APK on PRs, or a deployed-server debug APK on `main`. No production services are called by tests | GitHub Actions (`Android CI`, same workflow) |
+| Every Android-relevant PR (I3; also manual dispatch) | Compose instrumentation on a Google APIs API 35 emulator, JaCoCo coverage and a separate test count/skip check | GitHub Actions (`Owner Compose UI CI`, `.github/workflows/owner-compose-ui-ci.yml`) |
 | Every PR open/update/reopen and `main` push (AI-relevant paths detected in-job: `ai/**`, `backend/app/matching/**`, `backend/app/core/**`, the AI workflow); manual dispatch available | All `ai/` unit tests with coverage, then a check of the test count and skips (see 2.1). Offline: no API keys or network calls | GitHub Actions (`AI CI`) |
 | Before each demo | End-to-end customer search and bar detail on Galaxy S22 and S23 with the build used in the demo | Manual |
 
 ### 1.4 Required Checks Before Merge
 
 - Backend: for PRs that change the backend paths in 1.3, the `backend-tests` job must pass, including a total coverage of at least 98% for `backend/app`, with line and branch coverage combined into one number (`branch = true`, `fail_under = 98`). A failing run blocks deployment of `main`.
-- Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass.
+- Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass. From I3, `Owner Compose / changes` and `owner-compose-ui` must also pass when the UI workflow is applicable. JVM and instrumentation checks reject test counts below 396 and 94 respectively, or unapproved skips (`android/ci/test_policy.json`). The `main` push instead builds `Android / deployed-server APK`. These are team merge rules; GitHub Branch Protection is not available.
 - AI: for AI-relevant PRs, `AI / changes` and `AI / unit tests` must pass. `AI / unit tests` fails when a test fails, when fewer tests run than `min_tests` in `ai/ci/test_policy.json`, or when a test is skipped or xfailed without being listed there. Coverage is reported against the targets in 2.1 but does not fail the run.
 - These checks are not enforced by GitHub: the professor-owned repository does not let the team configure Branch Protection. The team rule is **do not merge on a failed CI check**: a PR is merged only after its checks pass, and reviewers check this.
 - Passing CI is not enough to merge: every PR also goes through the code review in 1.5.
@@ -146,7 +150,7 @@ Codex reviews every PR automatically whenever commits are pushed to it. Its inst
 
 #### Frameworks
 
-- **Android:** JUnit 4 (4.13.2) and `kotlinx-coroutines-test`, with in-memory fake sources and gateways. UI models and HTTP DTOs are checked with mapping assertions and Moshi deserialization tests. No MockK or JaCoCo.
+- **Android:** JUnit 4 (4.13.2) and `kotlinx-coroutines-test`, with in-memory fake sources and gateways. UI models and HTTP DTOs are checked with mapping assertions and Moshi deserialization tests; no MockK. I2 had no coverage collector. From I3, JaCoCo reports JVM and API 35 Compose instrumentation coverage separately, with inventory and skip checks (`android/ci/`).
 - **Backend:** pytest 9.1.1 and pytest-cov 7.1.0, with API tests through FastAPI's `TestClient` against a PostgreSQL 18 test database. A mock menu extractor, local photo storage in a temporary directory, and Supabase tokens signed in the test replace the external services.
 - **AI:** pytest 9.1.1 and pytest-cov 7.1.0, with a fake Gemini client, CLOVA OCR responses from fixture files, a fake LLM for matching, and `time.sleep` replaced so retry tests do not wait.
 
@@ -156,7 +160,7 @@ No test calls a real external service (Gemini, CLOVA OCR, Supabase, Google, Kaka
 
 ##### Coverage Goals by Architectural Layer
 
-Proposed forward-looking goals, not retrospectively achieved thresholds.
+Proposed forward-looking goals as submitted in I2, not retrospectively achieved thresholds. Their I2 verification statuses are preserved below; I3 measurements are reported separately in 2.2.1.
 
 | Architectural layer | Proposed line-coverage goal | Justification / verification status |
 |---|---:|---|
@@ -165,7 +169,7 @@ Proposed forward-looking goals, not retrospectively achieved thresholds.
 | Android repositories / network adapters | ≥ 70% | Network boundaries to be isolated by fakes; **not measured**. |
 | Jetpack Compose View / Kakao SDK UI | Excluded from JVM line-coverage target | UI behavior needs manual Galaxy S22/S23 checks (or later instrumentation); JVM tests do not validate rendering. |
 
-These are proposed Android-only targets for the **next measured baseline**, pending team agreement. The unit-test tasks currently check correctness but do not generate a coverage percentage or JaCoCo screenshot. Accordingly no numeric actual/goal attainment is claimed for Iteration 2. Adding coverage instrumentation is future work, separate from I2-P37/P38.
+These were proposed Android-only targets for the **next measured baseline**, pending team agreement. The I2 unit-test tasks checked correctness but did not generate a coverage percentage or JaCoCo screenshot, so no numeric actual/goal attainment is claimed for Iteration 2. I3-P47 provides the first measured baseline in 2.2.1; the class-name groupings are exploratory rather than approved per-layer coverage gates.
 
 ##### Scope & Exclusions
 
@@ -175,7 +179,7 @@ These are proposed Android-only targets for the **next measured baseline**, pend
 
 ##### Reproducible Commands
 
-Run at the repository root. Use the checked-in Gradle Wrapper 9.5.1, JDK 17, Android Gradle Plugin 9.3.1, compile SDK 37 and Android SDK command-line tools. CI uses Ubuntu 24.04 and `android-actions/setup-android@v3` with `platform-tools`; Gradle resolves the compile platform. No service credentials are required for the debug compile.
+**Iteration 2 commands (historical).** Run at the repository root with Gradle Wrapper 9.5.1, JDK 17, AGP 9.3.1 and Android SDK 37. These commands refer to the two flavors used in I2 and are retained to reproduce the I2 results:
 
 ```bash
 ./gradlew :app:lintCustomerDebug :app:lintDeveloperDebug --no-daemon
@@ -183,11 +187,28 @@ Run at the repository root. Use the checked-in Gradle Wrapper 9.5.1, JDK 17, And
 ./gradlew :app:assembleCustomerDebug :app:assembleDeveloperDebug --no-daemon
 ```
 
-The app has two flavors since PR #53, so the single-variant tasks used in the runs of 2026-10-18 (`:app:testDebugUnitTest` and the others) no longer exist.
+The two flavors introduced in PR #53 were replaced by a **unified debug build** during I3. The former single-variant tasks of 2026-10-18 (`:app:testDebugUnitTest`, etc.) also predate the I2 flavor split. The original `Android CI` workflow and historical runs remain linked in 2.2.1.
 
-The Android workflow is `.github/workflows/android-ci.yml` (`Android CI`). It runs on PR open/update/reopen/ready-for-review, `main` push, and manual dispatch; an internal change job filters `android/**` plus shared Gradle/build files and this workflow. Android checks are `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK`. Reports are uploaded as `android-lint-reports` and `android-unit-test-reports`; the APK is `android-debug-apk`. Job failures are not suppressed; even failed JUnit runs upload diagnostic reports. A Python standard-library summary counts tests/failures/errors/skips and rejects a successful but zero-test run.
+**Iteration 3 commands (current as of I3-P47, merged at `42f5710`).** Use the repository root, Gradle Wrapper 9.5.1, JDK 17 and Android SDK 37. CI uses Ubuntu 24.04. The following commands are the actual steps from `.github/workflows/android-ci.yml` and `.github/workflows/owner-compose-ui-ci.yml`; the Python helpers require Python 3 and only standard-library dependencies.
 
-**Team merge policy:** the professor-owned repository does not grant our team administration rights to configure Branch Protection. Team members have agreed not to merge a PR with any failed relevant CI check; **this is a manual review rule, not an enforced GitHub Required Check**. Android-related PRs must pass all four Android jobs. On non-Android PRs, only the change-detection job runs and Android build jobs are skipped. The `main` push trigger cannot be verified until PR #38 is merged.
+```bash
+./gradlew :app:lintDebug --no-daemon
+./gradlew :app:createDebugUnitTestCoverageReport --no-daemon
+python3 -m unittest discover -s android/ci -p 'test_*.py'
+python3 android/ci/report_coverage.py android/app/build/reports/coverage/test/debug
+python3 android/ci/check_test_report.py jvm
+./gradlew :app:assembleDebug --no-daemon
+```
+
+With a running Google APIs **API 35 x86_64 emulator** (CI uses the Pixel 2 profile, KVM and disabled animations):
+
+```bash
+./gradlew :app:createDebugAndroidTestCoverageReport -PBOTTLEMAP_ANDROID_TEST_COVERAGE=true --no-daemon
+python3 android/ci/check_test_report.py instrumentation
+python3 android/ci/report_coverage.py --kind instrumentation android/app/build/reports/coverage/androidTest/debug/connected
+```
+
+JVM and instrumentation JaCoCo HTML reports are generated under `android/app/build/reports/coverage/test/debug/` and `android/app/build/reports/coverage/androidTest/debug/connected/`. CI uploads `android-jvm-coverage` and `android-compose-coverage`, plus the JUnit reports. Both inventory checks use `android/ci/test_policy.json` (I3-P47 minima: 396 JVM tests and 94 instrumentation tests; no approved skips). The coverage checks require valid, nonzero reports; **no team-approved numeric Android coverage gate** is enforced. Tests use local fakes, do not need live credentials, and do not verify the deployed server. The deployed-server APK job uses repository secrets only after merge; it is a build check, not a live integration test.
 
 #### 2.1.2 Backend
 
@@ -278,6 +299,9 @@ All evidence below is GitHub-hosted Actions execution, not local-only YAML revie
 | 2026-10-18 | `4467a71` / isolated PR #40 | `:app:testDebugUnitTest` | Expected failure: 54 tests executed, 1 intentional `AssertionError`; lint and APK build passed | [Deliberate failure #39052068445](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052068445) |
 | 2026-10-18 | `a0053aa` / PR #40 after removal | `:app:lintDebug`, `:app:testDebugUnitTest`, `:app:assembleDebug` | All three passed; test-only PR #40 closed without merge | [Restored run #39052354880](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39052354880) |
 | 2026-10-21 | `15cae69` / push to `main` (PR #53 merged) | Lint, unit tests, and debug APK of both flavors | All four Android jobs passed | [Run #144](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39482416799) |
+| 2026-11-05 | `2cff0f6` / PR #145, I3-P47 | Unified `lintDebug`, JVM JaCoCo, 396-test inventory check, debug APK | Passed; 396 JVM tests, 0 failed and 0 skipped; lint, debug build and report upload passed | [Android CI #42049735889](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735889) |
+| 2026-11-06 | `2cff0f6` / PR #145, I3-P47 | API 35 `createDebugAndroidTestCoverageReport`, 94-test inventory check | Passed; 94 Compose/instrumentation tests, 0 failed and 0 skipped; coverage and result artifacts uploaded | [Owner Compose UI CI #42049735892](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892) |
+| 2026-11-06 | `42f5710` / push to `main` (PR #145 merged) | Unified lint, JVM JaCoCo, deployed-server debug APK | Passed; 396 JVM tests, 0 failed and 0 skipped; lint and signed deployed-server APK build passed | [Android CI #42051776745](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42051776745) |
 
 ##### Iteration 2 Manual Device Verification
 
@@ -309,6 +333,25 @@ Required coverage collection is not yet configured. The following values are not
 
 No coverage screenshots or numerical pass-against-threshold judgments can be supplied without a coverage report. This limitation must be addressed before claiming a complete coverage-goal result for Iteration 2.
 
+**Iteration 3 measured baseline (I3-P47, 2026-11-06).** JaCoCo was added in PR #144 and reused in P47. JVM coverage is from merged commit `42f5710`, [Android CI #42051776745](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42051776745); Compose instrumentation is from PR #145 head `2cff0f6`, [Owner Compose UI CI #42049735892](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892), whose test changes were squash-merged at `42f5710`. The same code was tested, but the two collectors are separate and their percentages must **not** be added or averaged.
+
+| Component | Frameworks | Target | Actual | Date | Command / Report |
+|---|---|---|---|---|---|
+| Android whole app, JVM | JUnit 4, JaCoCo | No whole-app JVM goal | **15.00%** lines (2,804 / 18,690); branches 17.97% | 2026-11-06 | `:app:createDebugUnitTestCoverageReport`; [main run](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42051776745) |
+| ViewModel-related, JVM | JUnit 4, JaCoCo | Proposed ≥80% | **39.37%** (539 / 1,369), below proposal | 2026-11-06 | Same run, exploratory class-name grouping |
+| Mapper / DTO-related, JVM | JUnit 4, Moshi, JaCoCo | Proposed ≥85% | **59.90%** (230 / 384), below proposal | 2026-11-06 | Same run, exploratory class-name grouping |
+| Repository / Source-related, JVM | Local fakes, JaCoCo | Proposed ≥70% | **34.80%** (728 / 2,092), below proposal | 2026-11-06 | Same run, exploratory class-name grouping |
+| Android whole app, Compose UI | Compose instrumentation, JaCoCo, API 35 | No approved UI percentage goal | **28.57%** lines (5,340 / 18,690); branches 22.21% | 2026-11-06 | `:app:createDebugAndroidTestCoverageReport`; [PR run](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892) |
+| ViewModel-related, Compose UI | Instrumentation, JaCoCo | No UI layer target | **1.83%** (25 / 1,369) | 2026-11-06 | Same run, exploratory class-name grouping |
+| Mapper / DTO-related, Compose UI | Instrumentation, JaCoCo | No UI layer target | **0.00%** (0 / 384) | 2026-11-06 | Same run, exploratory class-name grouping |
+| Repository / Source-related, Compose UI | Instrumentation, JaCoCo | No UI layer target | **18.83%** (394 / 2,092) | 2026-11-06 | Same run, exploratory class-name grouping |
+
+![I3-P47 Android JVM JaCoCo report (main, 42f5710)](docs/images/testing/android-p47-jvm-jacoco.png)
+
+![I3-P47 Android Compose/API 35 JaCoCo report (PR #145, 2cff0f6)](docs/images/testing/android-p47-compose-jacoco.png)
+
+The images are rendered from the original JaCoCo HTML report artifacts of the cited CI runs; the GitHub Actions job summaries give the unrounded line and branch percentages above. The HTML screenshot's `Cov.` column is **instruction coverage**, not line coverage. The component groupings in the CI summary use class-name heuristics, not an architecture-enforced classification or an approved coverage gate. None of the three proposed JVM layer goals is met on these exploratory figures. The whole-app JVM denominator includes compiled Compose/UI classes that JVM tests do not render; the first measured baseline therefore exposes gaps rather than proving a coverage target was achieved. Further targeted state and repository tests, UI instrumentation and a team-approved layer classification would be needed before a formal goal verdict. No production Backend/AI call, permission flow or real-device end-to-end behavior is covered by the local fake tests.
+
 ##### Test Counts & Known Failures
 
 110 local JVM tests in 14 `*Test.kt` files, all passing for each flavor. Run #144 passed at `15cae69`; the counts below are from a local run of the same Android code. The first baseline (PR #38, 2026-10-18) had 53 tests in 8 files; PR #53 added the nearby and map tests and removed the owner review-mapping test. No failing test was retained. The isolated deliberate-failure run had 54 tests, 1 expected failed assertion; after removing that file the green baseline was restored. Tests that require actual Kakao map rendering, Google account selection, Supabase integration, and Galaxy S22/S23 end-to-end execution are **not covered by this CI**. Separate reported Galaxy S23 manual checks are recorded above; Galaxy S22 and the customer-flavor APK remain unverified.
@@ -322,6 +365,13 @@ No coverage screenshots or numerical pass-against-threshold judgments can be sup
 | **Android total** | **14** | **110** | **110 passed, 0 failed (each flavor)** |
 
 I2-P38 demonstrates **failure detection and recovery**, but NOT automatic Merge blocking. No fixed test case was deleted to obtain the final pass. The temporary `IntentionalCiFailureTest.kt` was on isolated PR #40 only and was removed before that PR was closed.
+
+**I3-P47 test inventory and known limitations.** At the merged commit `42f5710`, the JVM workflow reported **396 executed tests in 51 JUnit XML files** with 0 failures, errors or skips; the PR #145 API 35 workflow reported **94 executed instrumentation tests in one JUnit XML file** with 0 failures, errors or skips. Both passed the checked-in inventory/skip policies. The instrumented count grew from 93 (PR #144) to 94 after adding one test, `OwnerPhotoStage8ComposeTest.ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess`, which verifies that completing review does not publish a menu, and that a deliberate Publish action produces the done screen and one customer-visible item in the **mock** preview. Earlier owner tests for photo selection, validation, retry, catalog and review are retained. PR #145 also raised the instrumentation inventory minimum from 93 to 94; Codex flagged the CI policy edit for human review. The PR was merged at `42f5710`; this does not establish a live server or real-device owner journey.
+
+| I3 Android test suite | Executed | Failed | Errors | Skipped | Evidence |
+|---|---:|---:|---:|---:|---|
+| Unified JVM unit tests | 396 | 0 | 0 | 0 | [Main Android CI](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42051776745) |
+| API 35 Compose instrumentation | 94 | 0 | 0 | 0 | [PR #145 Owner Compose UI CI](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892) |
 
 #### 2.2.2 Backend
 
@@ -500,7 +550,7 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | FR4.8-AC2 Optional Google sign-in | LG-03, LG-08, LG-18 | LG-09, LG-10, LG-11, LG-12, LG-13, LG-14 |  |
 | FR4.8-AC3 Cancelled or failed sign-in | LG-04, LG-05, LG-18 (cancel only) | — |  |
 | FR4.8-AC4 Session restoration and sign-out | LG-01, LG-02, LG-06, LG-07, LG-18 | LG-19 |  |
-| NFR-6 Recoverable failures | CS-12, CS-27, BD-04, BD-25, LG-06, OW-17 (Deferred I3) | CS-06, BD-17, OW-05 |  |
+| NFR-6 Recoverable failures | CS-12, CS-27, BD-04, BD-25, LG-06, OW-17 | CS-06, BD-17, OW-05 |  |
 | NFR-7 Menu update date in results | CS-10, CS-25, BD-23 | CS-18, CS-22, BD-12, BD-14 |  |
 | NFR-8 Explicit empty states | CS-08, CS-09, CS-26, BD-02 | CS-07, CS-16, BD-10, BD-11 |  |
 | NFR-9 Galaxy S22 and S23 | BD-22 (Planned; S23 developer flavor checked separately) | — | S22 not tested; customer-flavor cross-device requirement remains unverified |
@@ -517,21 +567,21 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 
 | Requirement | Android cases | Backend cases |
 |---|---|---|
-| FR4.4-AC1 Selecting menu images | OW-14 (Deferred I3) | — |
-| FR4.4-AC2 Preventing an invalid upload | OW-15 (Deferred I3) | OW-02 |
-| FR4.4-AC3 Uploading and extracting | OW-16 (Deferred I3) | OW-01, OW-03, OW-04 |
+| FR4.4-AC1 Selecting menu images | OW-14 (Planned visual check) | — |
+| FR4.4-AC2 Preventing an invalid upload | OW-15 | OW-02 |
+| FR4.4-AC3 Uploading and extracting | OW-16 (Planned UI check) | OW-01, OW-03, OW-04 |
 | FR4.4-AC4 Showing extracted items | — | OW-03, OW-06 |
-| FR4.4-AC5 Upload or extraction failure | OW-17 (Deferred I3) | OW-05 |
+| FR4.4-AC5 Upload or extraction failure | OW-17 | OW-05 |
 | FR4.5-AC1 Reviewing extracted items | — | OW-06 |
-| FR4.5-AC2 Highlighting items that need review | OW-18 (Deferred I3) | OW-13 |
-| FR4.5-AC3 Correcting extracted data | OW-19 (Deferred I3) | OW-07 |
-| FR4.5-AC4 Explicit publication confirmation | OW-20 (Deferred I3) | OW-10 |
-| FR4.5-AC5 Successful publication | OW-21 (Deferred I3) | OW-08 |
-| FR4.5-AC6 Preventing automatic publication | — | OW-09 |
+| FR4.5-AC2 Highlighting items that need review | OW-18 (Planned visual check) | OW-13 |
+| FR4.5-AC3 Correcting extracted data | OW-19 (Planned full UI check) | OW-07 |
+| FR4.5-AC4 Explicit publication confirmation | OW-20 | OW-10 |
+| FR4.5-AC5 Successful publication | OW-21 | OW-08 |
+| FR4.5-AC6 Preventing automatic publication | OW-20 | OW-09 |
 | FR4.6-AC1 Resolving supported aliases | — | OW-11 |
 | FR4.6-AC2 Keeping different products separate | — | OW-12 |
 | FR4.6-AC3 Unresolved product | — | OW-13 |
-| NFR-5 Human confirmation before publication | — | OW-09 |
+| NFR-5 Human confirmation before publication | OW-20 | OW-09 |
 | Owner sign-up and approval (API 3.11) | — | OW-22 (Deferred I3) |
 
 ### 3.3 Customer Search Cases (FR 4.1, 4.2)
@@ -629,7 +679,7 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 
 ### 3.6 Owner Flow Cases
 
-The server side of the owner flow (upload, processing, review, publishing, and matching) is tested now. The owner screens exist only in the developer build of Iteration 2 and are not yet tested on their own; their cases, and owner sign-up and approval, are deferred to Iteration 3.
+The server-side cases OW-01 to OW-13 are retained from I2. From I3, the owner screens are in the unified Android build. I3-P47 mapped the existing Android JVM and Compose tests to OW-14 to OW-19 and added one Compose regression test for the review-to-publish transition (OW-20 and OW-21). The Android tests use local fakes and cannot establish a deployed-backend end-to-end result. Full UI assertions that are not present are marked Planned, rather than counted as automated merely because a lower-level state test exists. Owner sign-up and approval (OW-22) are outside P47 and remain unchanged here.
 
 | ID | Title | Basis | Level | Preconditions | Steps | Expected Result | Owner | Test | Status |
 |---|---|---|---|---|---|---|---|---|---|
@@ -646,15 +696,17 @@ The server side of the owner flow (upload, processing, review, publishing, and m
 | `OW-11` | Korean and English names of one product resolve to the same product | `FR4.6-AC1`, `API 3.10.1` | `Unit` | A line written as "Korean / English" for one product | Resolve it | `exact_match` to that product | Haeul Yang | `backend/tests/test_resolve.py::test_bilingual_both_parts_same_product` | `Automated` |
 | `OW-12` | Different ages stay separate products | `FR4.6-AC2` | `Unit` | A line whose age differs from the matched product | Resolve it | `ambiguous`, never `exact_match` | Haeul Yang | `backend/tests/test_resolve_staged.py::test_age_conflict_is_never_exact` | `Automated` |
 | `OW-13` | An unknown name is left for review instead of a guessed match | `FR4.6-AC3`, `FR4.5-AC2` | `Unit` | A name with no alias in the catalog | Resolve it | `unmatched`, so the reviewer decides | Haeul Yang | `backend/tests/test_resolve.py::test_no_alias_match_is_unmatched` | `Automated` |
-| `OW-14` | The selected photo is shown for confirmation before upload | `FR4.4-AC1` | | | | | Hojin Nam | | `Deferred (I3)` |
-| `OW-15` | The upload action is unavailable without a photo | `FR4.4-AC2` | | | | | Hojin Nam | | `Deferred (I3)` |
-| `OW-16` | A processing state is shown after upload | `FR4.4-AC3` | | | | | Hojin Nam | | `Deferred (I3)` |
-| `OW-17` | An upload or extraction failure offers retry or another photo | `FR4.4-AC5`, `NFR-6` | | | | | Hojin Nam | | `Deferred (I3)` |
-| `OW-18` | Lines that need review are highlighted | `FR4.5-AC2` | | | | | Hojin Nam | | `Deferred (I3)` |
-| `OW-19` | The owner can correct the name, price, or pour size of a line | `FR4.5-AC3` | | | | | Hojin Nam | | `Deferred (I3)` |
-| `OW-20` | Publishing needs an explicit confirmation step | `FR4.5-AC4` | | | | | Hojin Nam | | `Deferred (I3)` |
-| `OW-21` | A success state shows that the menu is searchable | `FR4.5-AC5` | | | | | Hojin Nam | | `Deferred (I3)` |
+| `OW-14` | The selected photo is shown for confirmation before upload | `FR4.4-AC1` | `UI` | A captured photo is waiting for owner confirmation | Open the captured-photo preview before accepting or uploading | The actual photo is visible for inspection before the owner explicitly accepts it | Hojin Nam | — | `Planned` |
+| `OW-15` | The upload action is unavailable without a photo | `FR4.4-AC2` | `UI` | Registered mock bar; no selected photos | Open the Stage 7 selection screen | Submit remains disabled with zero photos; the photo-add control remains available | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage7ComposeTest.kt::emptySelectionDisablesAnalysisAndShowsFifteenImageCap` | `Automated` |
+| `OW-16` | A processing state is shown after upload | `FR4.4-AC3` | `UI` | Mock photo import has status processing after a queued upload | Open the Stage 7 job screen for that import | Processing state is visible and distinct from a repository-loading state | Hojin Nam | — | `Planned` |
+| `OW-17` | An upload or extraction failure offers retry or another photo | `FR4.4-AC5`, `NFR-6` | `UI` | Mock menu extraction has failed | Open the Stage 7 failed-job screen | Failure explanation and a fresh-photo action are shown; no fabricated review results | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage7ComposeTest.kt::failedImportMatchesActionFirstV4ErrorCopyWithoutExtraDiagnostics` | `Automated` |
+| `OW-18` | Lines that need review are highlighted | `FR4.5-AC2` | `UI` | Mock extraction includes a line without a confirmed decision | Open the Stage 8 review summary | The undecided line is visibly distinguished from reviewed lines | Hojin Nam | — | `Planned` |
+| `OW-19` | The owner can correct the name, price, or pour size of a line | `FR4.5-AC3` | `UI` | Mock review contains a product line with an editable name and serving option | Edit its name, price, and pour size; save and inspect the decision | Each edited value is retained in the review decision and the original product identity is not silently replaced | Hojin Nam | — | `Planned` |
+| `OW-20` | Publishing needs an explicit confirmation step | `FR4.5-AC4`, `FR4.5-AC6`, `NFR-5` | `UI` | One extracted line has been explicitly reviewed; the mock published menu is empty | Finish review and inspect the publish page before tapping Publish | The publish CTA is available, but completing review alone does not write a customer-visible menu | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage8ComposeTest.kt::ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess` | `Automated` |
+| `OW-21` | A success state shows that the menu is searchable | `FR4.5-AC5` | `UI` | The same reviewed import is ready to publish and has no published row | Tap the Publish CTA; inspect the done screen, persisted import and mock customer preview | The done screen reports one added item, the import records the added count, and the item is visible in the mock customer menu; real-server search is covered separately by OW-08 | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage8ComposeTest.kt::ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess` | `Automated` |
 | `OW-22` | Owner application and operator approval | `API 3.11` | | | | | Haeul Yang | | `Deferred (I3)` |
+
+**P47 evidence and remaining UI checks.** The added test is `ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess` in PR #145; its API 35 run executed 94 tests with no failures or skips ([run #42049735892](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892)). Existing tests cover the camera PreviewReady/acceptance state, empty selection (OW-15), and the Stage 7 failure screen (OW-17); however, `CameraCaptureSessionTest.successfulCaptureNeedsUserAcceptanceThenAddsToExistingGallery` does not assert the rendered image preview (OW-14). Processing is recorded as `PROCESSING` by `OwnerPhotoStage7Test.queuePersistsImageIdentityAndOrderWithoutTouchingPublishedRows`, and `OwnerPhotoStage7ComposeTest.processingJobStateIsDistinctFromRepositoryLoading` verifies that a repository-loading screen is not confused with processing; neither positively asserts a visible post-upload processing screen (OW-16). `OwnerPhotoReviewPolicyTest.alreadyUnmatchedOrUnpricedLinesRemainOwnerReview` checks review-needed data, but not visual highlighting (OW-18). `OwnerPhotoStage8ComposeTest.catalogSelectionAfterAbandonedNewProductDraftUsesSelectedProduct` and the `OwnerPhotoStage8Test` corrections check selected products and values, but not a single UI path that edits and saves all three name, price and pour-size fields (OW-19). These four remaining **UI assertions (OW-14, OW-16, OW-18, OW-19) are Planned**, not falsely marked Automated because related unit or partial UI tests exist. The owner-flow result is a deterministic mock UI and repository check, not a live Backend/AI integration or a Galaxy S22/S23 device result. Pass counts and coverage belong in 2.2.1, not in the case rows above.
 
 ## 4. AI Module Testing (from Iteration 3)
 
