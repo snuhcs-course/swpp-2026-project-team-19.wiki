@@ -47,6 +47,7 @@
 | 1.6 | 2026-11-04 | Updated Iteration 3 requirements and finalized five UAT user stories. |
 | 1.7 | 2026-11-06 | Marked the five UAT user stories (4.1, 4.3, 4.4, 4.5, 4.9) in Section 4. |
 | 1.8 | 2026-11-06 | Made the acceptance criteria of UAT stories 4.4 and 4.5 checkable as pass or fail: the photo limits, the button and screen states the app shows, and what each failure shows (I3-P29). |
+| 1.9 | 2026-11-06 | Made the acceptance criteria of UAT stories 4.1, 4.3 and 4.9 checkable as pass or fail. |
 
 ---
 

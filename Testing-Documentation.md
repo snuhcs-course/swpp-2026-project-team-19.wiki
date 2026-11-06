@@ -1110,7 +1110,7 @@ Task I3-P50 checks that the matching measured in 4.2 is what an owner gets on th
 
 ### 5.1 Plan (Iteration 3)
 
-User acceptance testing checks the five key user stories against their acceptance criteria on a real device with the deployed server. The stories and criteria are fixed as of [[Requirements and Specifications]] on 2026-11-06 (version 1.8 and the wiki revision `e5f650a`), and are not modified after Iteration 3. A change after that keeps the original text and states the reason.
+User acceptance testing checks the five key user stories against their acceptance criteria on a real device with the deployed server. The stories and criteria are fixed as of [[Requirements and Specifications]] on 2026-11-06 (version 1.9), and are not modified after Iteration 3. A change after that keeps the original text and states the reason.
 
 #### User Stories
 
@@ -1213,7 +1213,7 @@ Each step names the criterion of [[Requirements and Specifications]] it checks; 
 | 2 | AC2 | On B1, which has a published menu, start the photo-add flow; check B1 as a guest on a second device | No full-menu replacement is offered; B1's customer menu does not change | OW-09 |
 | 3 | AC1, AC3 | Remove the photos from step 1. With no photo selected, look at **사진 N장 올리기**; add photo P2 (over 10 MB), then remove it; add P3, then remove it; add P1 and tap the button | Disabled with no photo; for P2, for P3's photos that go over 60 MB in total, and for P3's GIF or WebP image, an error message is shown, the photo is not added, and the button stays disabled; with P1 it uploads and opens the processing screen | OW-15, OW-01, OW-02, OW-03 |
 | 4 | AC4 | While the import is processing, leave the flow and open menu photo upload again; tap **기존 작업 확인** | "진행 중인 메뉴판 작업이 있어요" with **기존 작업 확인** and a disabled upload button; the existing import opens with its status | OW-04 |
-| 5 | AC5 | Run after 4.5 step 5, when B1 has no unfinished import, (b) before (a). (b) While the facilitator has made extraction fail (see the setup above), upload P1. (a) After the key is restored, turn on airplane mode and tap the upload button; turn it off and tap it again | (a) An error on the photo screen with the photos kept, then a normal upload. (b) "메뉴판을 읽지 못했어요" with **사진 다시 올리기**. The menu is not shown as published in either case | OW-17, OW-05 |
+| 5 | AC5 | Run after 4.5 step 8, when B1 has no unfinished import, (b) before (a). (b) While the facilitator has made extraction fail (see the setup above), upload P1. (a) After the key is restored, turn on airplane mode and tap the upload button; turn it off and tap it again | (a) An error on the photo screen with the photos kept, then a normal upload. (b) "메뉴판을 읽지 못했어요" with **사진 다시 올리기**. The menu is not shown as published in either case | OW-17, OW-05 |
 
 **Story 4.5: Reviewing and Publishing Extracted Menu Data** (account A2)
 
