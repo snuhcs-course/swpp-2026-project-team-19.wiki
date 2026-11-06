@@ -40,6 +40,7 @@
 | 1.12 | 2026-11-04 | Added the business registration certificate reading for owner applications (I3-A3) and the similar-products stage of customer search (I3-P40 follow-up, built and switched off) to 2.6, with their rows in the Iteration 3 status table; recorded the catalog on the server (v2.3 with generated Korean spellings, plus the 61 products of the eight Iteration 3 bars). |
 | 1.13 | 2026-11-04 | Recorded the Korean aliases added to the 61 Iteration 3 catalog products (#141) in Search-Time Resolution (2.6). |
 | 1.14 | 2026-11-05 | Checked 2.6 against the implementation (`main` `54368b4`, I3-P57): added the Iteration 3 extraction test (I3-P30) to Menu Extraction and the status table, and recorded that the review screen now uses the OCR line boxes (`sourceBox`). |
+| 1.15 | 2026-11-06 | Updated only the Android-owned parts for Iteration 3 against `main` `42f5710`: the unified Customer/Owner APK, navigation, current search and map experience, owner application and approved-bar management, live photo import and line review, design tokens, error handling, and Android CI/testing (1.2–1.5, 2.1). The backend, data, API, pipeline, and AI sections are unchanged. |
 
 ---
 
@@ -64,7 +65,7 @@ BottleMap is a client-server system made of an Android app, a FastAPI backend, a
 
 | Component | Responsibility | Owner |
 |---|---|---|
-| [Android app](#21-android-app-design) | Customer: search, a map with bar and place search, bar detail, nearby bars, with Google sign-in or guest use <br>Owner (developer build only): menu upload, review, and publish <br>API calls | Hojin Nam |
+| [Android app](#21-android-app-design) | Customer: recent and popular whisky search, product selection, serving-bar results (list/map), bar details, and map discovery; guest use or Google sign-in <br>Owner (in the same APK, from My Page): new/existing bar application, approved-bar management, manual menu editing, photo upload, line review, and publishing <br>API calls and Android UI state | Hojin Nam |
 | [Backend API](#22-backend-design) ([endpoints](#24-api-specification)) | Auth: token verification and permissions <br>Customer: search and bar APIs <br>Owner and operator: menu upload/review/publish, catalog and operator APIs | Haeul Yang |
 | [Menu import pipeline](#25-menu-import-pipeline) | Background processing after upload: extraction → matching (rules S1–S3, LLM matching layer, embedding candidates) → draft menu diff | Haeul Yang <br>(extraction and matching modules: Jinwoo Park) |
 | [AI modules](#26-ai-components) | Menu extraction (CLOVA OCR + Gemini), name normalization, matching rules, LLM matching layer and embedding candidates, evaluation set | Jinwoo Park |
@@ -85,43 +86,39 @@ This section summarizes the main flows. The full sequence for menu import is in 
 3. The app sends the search term, and the location if available, to `GET /api/search/bars`.
 4. The server normalizes the term and resolves it to catalog products (brand alias → product alias → partial match, stopping at the first step that finds a product). It returns the bars whose published menu includes those products, with price and pour-size options, the menu update date, and the distance. Search does not use embeddings or an LLM.
 
-**Map, bar detail, and nearby bars (customer)**
+**Customer discovery (Android)**
 
-5. The map screen loads the bars in the visible area with `GET /api/search/map-bars`. A search on the map looks up bar names and addresses with `GET /api/search/bar-names` and moves the map to the result; if no bar matches, the device geocoder looks up the place.
-6. Selecting a bar opens `GET /api/bars/{barId}/menu`, which returns the bar's location and its whole published menu.
-7. With the location permission, `GET /api/search/nearby-bars` returns every active bar within 1 km of the user for the home carousel, nearest first.
+5. The search home offers locally stored recent queries and products from the popular-products API. An exact single product match can open its serving bars directly; other matched products are selected explicitly, keeping distinct ages and editions separate.
+6. Serving-bar results show the representative price and pour size, menu update date, and distance when available. The app offers price, distance (only with location), and latest-update sorting; the user's selection survives list/map switches and location changes. The selected bar opens its public detail and published menu.
+7. Home's **View Map** opens viewport-based discovery (`GET /api/search/map-bars`), not the old 1 km home carousel. The map searches registered names and addresses (`GET /api/search/bar-names`) and uses the device geocoder for other places. Map and bar-detail browsing work without location permission; a selected detail can open the single-bar map and copy its address.
 
-**Menu registration (owner; developer build in Iteration 2)**
+**Owner application and management (Android; same APK)**
 
-8. The app picks a bar and uploads one or more menu photos with `POST /api/bars/{barId}/menu-imports`.
-9. The server stores the photos in S3, creates the import records, and returns `202` right away.
-10. A background task extracts each photo with CLOVA OCR and Gemini, matches each product line against the catalog with the matching rules, builds a diff against the current menu, and sets the import to `ready_for_review`.
-11. The app polls `GET /api/menu-imports/{id}` until it receives the review data.
-
-**Review and publish (owner)**
-
-12. The owner submits all review decisions at once with `POST /api/menu-imports/{id}/review-and-apply`.
-13. The server re-validates the decisions and updates the catalog and the published menu in one transaction. AI is not called again at this step.
+8. A signed-in user enters Owner from My Page, selects a new or an existing bar, and enters the business-registration number, representative name, and opening date, optionally prefilling them from a certificate photo. The applicant checks the values and submits an application; business verification alone does not grant management access.
+9. The Owner account flow displays pending, approved, rejected, and canceled applications. Only approved bars appear in the management path, where the owner edits supported bar details, photos, operating hours and exceptions, and individual menu items including discounts and sold-out status.
+10. For photo-based menu additions, the Android picker validates up to 15 JPEG/PNG photos (10 MB each, 60 MB combined). The live Owner adapter uses the existing import API in `partial_update` mode, preserves the current menu, and can return to an unfinished import rather than submitting a duplicate.
+11. The app polls the import status; `ready_for_review` opens the line-review UI. The owner can select a catalog candidate, search or register a product, correct options, or exclude a line. Before publishing, the app shows a review summary and requires explicit confirmation.
+12. Android sends the decisions with `reviewVersion` through `POST /api/menu-imports/{id}/review-and-apply` and shows success only after server confirmation. Existing-price adjustments or newly priced lines that require follow-up menu edits have separate warnings if those writes fail; unrelated published items are not silently replaced.
 
 ### 1.4 Technology Stack & External Libraries
 
 | Area | Technologies |
 |---|---|
-| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Kotlin coroutines <br>Retrofit 2.11, OkHttp, Moshi <br>compileSdk 37, minSdk 26, targetSdk 36; product flavors `customer` and `developer` |
+| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Kotlin coroutines <br>Retrofit 2.11, OkHttp, Moshi <br>compileSdk 37, minSdk 26, targetSdk 36; one unified APK (no product flavors) |
 | Backend | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, psycopg 3, PyJWT, boto3, Pillow, httpx (CLOVA OCR calls), uv (package manager) |
 | Database | PostgreSQL 18 (local development, CI, and AWS RDS) |
 | AI | Naver CLOVA OCR (General, V2) and Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK <br>`gemini-3.1-flash-lite` (thinking level low) for the LLM matching layer (on the server since Iteration 3) |
 | Sign-in | Supabase Auth with the Google provider <br>Android: Credential Manager and Google ID for the Google token, Supabase Kotlin SDK 3.8 (`auth-kt`) for the session <br>Server: PyJWT verifies ES256 tokens with the project's public keys |
 | Maps and location | Kakao Maps SDK 2.15.2 for in-app maps; Google Play Services Location for the user's location; the Android platform Geocoder for place search on the map |
 | Infrastructure | AWS EC2 (Ubuntu 24.04), RDS, S3, Caddy (HTTPS), domain `bottlemap.o-r.kr` |
-| Testing | Android: JUnit 4 unit tests. <br>Backend: pytest, pytest-cov. <br>AI: pytest, pytest-cov. |
-| CI/CD (GitHub Actions) | **Android CI:** lint, unit tests, and debug APK builds for both flavors. <br>**Backend CI/CD:** tests on pull requests and pushes to `main`; a passing `main` is deployed to EC2 and checked against the commit reported by `/health`. <br>**AI CI:** the `ai/` tests on pull requests and pushes to `main`. <br>**Catalog seed:** a manual workflow that loads the catalog seed into the deployed database, with a dry run first. |
+| Testing | Android: JUnit 4 JVM unit tests, Compose instrumentation on an API 35 emulator, and separate JaCoCo coverage reports for JVM and instrumented tests. <br>Backend: pytest, pytest-cov. <br>AI: pytest, pytest-cov. |
+| CI/CD (GitHub Actions) | **Android CI:** lint, JVM tests and JaCoCo coverage, one debug APK build, and API 35 Compose instrumentation/coverage in a separate workflow; inventory and skip checks. <br>**Backend CI/CD:** tests on pull requests and pushes to `main`; a passing `main` is deployed to EC2 and checked against the commit reported by `/health`. <br>**AI CI:** the `ai/` tests on pull requests and pushes to `main`. <br>**Catalog seed:** a manual workflow that loads the catalog seed into the deployed database, with a dry run first. |
 
 ### 1.5 Architectural Decisions & Rationale
 
 **1. AI results are never published directly; a person confirms them in a review step before the menu changes.**
 
-Extraction and matching can be wrong, and a wrong product or price on a published menu misleads customers. The published menu changes only through `review-and-apply`, which accepts per-line corrections (product, name, prices, rejected lines, ignored changes). The app (developer build) still confirms the AI proposal as is; per-line editing in the app is planned for Iteration 3. (See [2.5](#25-menu-import-pipeline).)
+Extraction and matching can be wrong, and a wrong product or price on a published menu misleads customers. The published menu changes only through `review-and-apply`, which accepts per-line corrections (product, name, prices, rejected lines, ignored changes). The Iteration 3 Android Owner flow collects and validates per-line product decisions, option corrections and exclusions before the final submission; it does not publish merely because extraction finished. (See [2.5](#25-menu-import-pipeline).)
 
 **2. Menu imports are processed asynchronously, and the app checks the result by polling.**
 
@@ -163,17 +160,17 @@ A review is applied completely or not at all, concurrent requests cannot publish
 
 The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. (See [2.2](#22-backend-design).)
 
-**12. The customer and developer builds share customer screens but compile owner features only into the developer flavor.**
+**12. One Android APK contains both Customer and Owner, with Owner entered through My Page.**
 
-The `src/developer` source set contains the owner flow and temporary operator access path; the customer APK excludes that source set. Each flavor supplies its start destination through `VariantNavigation.kt`. This keeps developer-only UI out of the customer distribution, at the cost of maintaining and testing two variants. (See [2.1](#21-android-app-design).)
+Iteration 3 removed the `customer`/`developer` product flavors and the mode-selection start screen. `VariantNavigation.kt` registers Owner destinations in the shared graph; the start destination is always Customer. Production Owner requests use the signed-in Supabase session and the server's approved-bar permissions. Older temporary-operator upload/review routes remain reachable only from debug navigation, not from the normal Owner experience. (See [2.1](#21-android-app-design).)
 
 **13. The Android app uses MVVM, StateFlow, and repositories with manually wired dependencies.**
 
-Compose screens observe ViewModel state, while repositories isolate backend calls and device services. This separation supports ViewModel testing with fakes without introducing a dependency-injection framework for the Iteration 2 app. Manual wiring is simpler now but requires explicit dependency maintenance as features grow. (See [2.1](#21-android-app-design).)
+Compose screens observe ViewModel state, while repositories isolate backend calls and device services. The production Owner adapter implements the existing `OwnerMockRepository` interface but obtains server data through `OwnerRepository`; its in-memory screen models are not persisted as production data. This supports tests with local fakes without adding a dependency-injection framework. Manual wiring is simpler now but requires explicit dependency maintenance as features grow. (See [2.1](#21-android-app-design).)
 
-**14. Nearby discovery requests one current device location, while map discovery fetches bars by viewport.**
+**14. Map discovery is viewport-based, while distance is optional and permission-dependent.**
 
-The nearby location source requests a fix only when location permission has been granted; it neither subscribes to background updates nor stores location history. The map obtains bars for its visible area, and guest whisky search works without location access. This limits unnecessary collection while keeping discovery usable. (See [2.1](#21-android-app-design).)
+The home screen opens the map rather than an automatic 1 km nearby-bar carousel. The Android location source requests a current fix only with permission and does not store location history. Result comparison and map exploration remain available without a usable fix; distance ordering is not offered without location. The map fetches registered bars for its visible area. (See [2.1](#21-android-app-design).)
 
 ---
 
@@ -181,70 +178,88 @@ The nearby location source requests a fix only when location permission has been
 
 ### 2.1 Android App Design
 
-The app is a single-activity Kotlin app built with **Jetpack Compose** and Material 3. It follows the MVVM pattern: screens render state, ViewModels hold it, and repositories talk to the backend and to device services.
-
-It is built in two product flavors from one code base:
-
-- **customer**: the app for customers. It opens on whisky search and contains only customer screens.
-- **developer**: the same customer screens, plus an owner flow for the team (menu photo upload, review, and publish). It opens on a mode selection screen. The owner code lives in the `developer` source set, so it is not compiled into the customer APK.
-
-Until owner sign-up and approval (spec 3.11) exist in Iteration 3, the owner flow uses a temporary operator login, so it stays out of the customer build.
+The app is a single-activity Kotlin app built with **Jetpack Compose** and Material 3. It follows MVVM: screens render state, ViewModels hold it, and repositories talk to the backend and device services. Iteration 3 uses **one APK** for customers and approved bar owners. All users start in Customer; the Owner entry is in My Page after Google sign-in. There is no `customer`/`developer` product-flavor split or production mode-selection screen.
 
 #### Layered Structure
 
-![Android layers](docs/images/design/android-layers.drawio.svg)
+```mermaid
+flowchart TB
+    UI["Compose UI<br/>Customer P18 · Account · Owner V4"] --> NAV["Navigation Compose<br/>BottleMapNavHost · VariantNavigation · OwnerFlowRoutes"]
+    UI --> VM["ViewModels / UI state<br/>Customer search/map · Auth · OwnerMockViewModel"]
+    VM --> REPO["Repositories / adapters<br/>CustomerRepository · AuthRepository<br/>OwnerRepository · LiveOwnerScreenRepository"]
+    REPO --> NET["Retrofit / Moshi / ApiClient<br/>BottleMapApi · OwnerApi"]
+    REPO --> DEVICE["Device services<br/>Kakao Maps · Geocoder · Location · Photo Picker / Camera"]
+    REPO --> AUTH["Supabase Auth session"]
+    NET --> SERVER["BottleMap backend API"]
+```
 
 | Layer | Responsibility | Main classes |
 |---|---|---|
-| UI | Screens and navigation. Each screen observes one UI state and sends user actions to its ViewModel. UI states are sealed types such as `Loading`, `Success`, `Empty`, and `Error`. | Customer: `SearchScreen`, `SearchResultsScreen`, `BarDetailScreen`, `BarLocationMapScreen`, `NearbyBarsScreen` (map and carousel). Auth: `AccountScreens`, `AuthViewModel`. Owner: `MenuUploadScreen`, `ExtractionReviewScreen`. Each with its ViewModel |
-| Data | Calls the backend and device services and hides tokens, retries, and validation from the ViewModels. | `CustomerRepository`, `BackendNearbyBarsRepository`, `BackendMapBarsRepository`, `BackendBarNameSearchSource`, `AndroidMapPlaceSearchSource`, `AndroidNearbyLocationSource`, `AuthRepository`; developer build: `OwnerRepository`, `ImageUploadPreparer`, `MenuPhotoBatch` |
-| Network | Retrofit interfaces for the endpoints, JSON models, and conversion of the backend's common error format into `BottleMapApiException`. | `BottleMapApi`, `ApiClient`, `ApiModels`; developer build: `OwnerApi`, `OwnerApiModels` |
+| UI | Compose screens, navigation, input validation, and visible `Loading`, `Empty`, `Error`, `Retry`, and success states. | Customer: `CustomerP18Home`, `CustomerP18Results`, `CustomerP18Explore`, `BarDetailScreen`, `BarLocationMapScreen`; account: `AccountScreens`; Owner: `OwnerOnboardingScreen`, `OwnerManagementHomeScreen`, `OwnerInfoHtmlV4Screen`, `OwnerPhotoHtmlV4Screen`, `OwnerManualMenuScreen`, `OwnerMenuPhotoStage7Screen`, `OwnerPhotoStage8Screen` |
+| ViewModel and state | Retains screen state, launches and cancels requests, and maps repository results to UI. Saved state preserves selected products, sorting, review inputs, and navigation context as appropriate. | `P18PopularViewModel`, `P18SearchViewModel`, `P18ExploreViewModel`, `BarDetailViewModel`, `AuthViewModel`, `OwnerMockViewModel`; the Owner ViewModel name predates the production adapter. |
+| Data | Encapsulates backend, login, local recent queries, owner approval and menu data, photo preparation, and device location. Real Owner data is adapted to the existing screen models in memory, not written to mock preferences. | `CustomerRepository`, `BackendMapBarsRepository`, `BackendBarNameSearchSource`, `AndroidMapPlaceSearchSource`, `AndroidNearbyLocationSource`, `AuthRepository`, `OwnerRepository`, `LiveOwnerScreenRepository`, `ImageUploadPreparer`, `OwnerMenuPhotoStore` |
+| Network | Retrofit interfaces and response DTOs; `ApiClient` converts backend and connectivity failures into UI-handled errors. | `BottleMapApi`, `OwnerApi`, `ApiClient`, `ApiModels`, `OwnerApiModels`, `OwnerLiveModels` |
 
-Dependencies are wired by hand: repositories are shared single instances (`Repositories`, `OwnerRepositories`), and there is no dependency injection framework.
+Dependencies are wired by hand. `Repositories` shares the Customer repository, and `OwnerMockRuntime` supplies the singleton **`LiveOwnerScreenRepository`** to the Owner ViewModel. `LocalOwnerMockRepository` remains a test/fixture implementation, not the production data source. The approved dark-first Cocoa Charcoal palette, spacing, sizes and typography roles are defined in `ui/theme/Tokens.kt`; `BottleMapTheme` supplies Material 3 colors. The current theme uses generic Android serif/sans-serif fallbacks rather than bundling the design-baseline Bookk Myungjo and Pretendard fonts.
 
 #### Navigation
 
 ```mermaid
 flowchart LR
-    MODE["Mode selection<br/>(developer build)"] --> CS
-    MODE --> OU["owner/menu-upload"]
-    OU -->|menuImportId| OR["owner/extraction-review"]
-    CS["customer/search"] -->|query| CR["customer/search-results"]
-    CR -->|barId| BD["customer/bar-detail"]
-    BD -->|barId| BM["customer/bar-map"]
-    CS --> NB["customer/nearby<br/>(map discovery)"]
-    NB -->|barId| BD
-    CS --> AC["customer/account"] --> LG["customer/login"]
+    HOME["customer/search<br/>CustomerP18Home"] -->|search / recent| RESULTS["customer/search-results<br/>product choice / serving bars"]
+    HOME -->|popular productId| RESULTS
+    RESULTS -->|barId| DETAIL["customer/bar-detail"]
+    DETAIL -->|barId| LOCATION["customer/bar-map"]
+    HOME --> MAP["customer/nearby<br/>map discovery"]
+    MAP -->|barId| DETAIL
+    HOME --> ACCOUNT["customer/account"]
+    ACCOUNT --> LOGIN["customer/login<br/>Google"]
+    ACCOUNT -->|signed in / Owner entry| OWNER["owner graph<br/>registration / status"]
+    OWNER -->|approved bar| MGR["management home"]
+    MGR --> INFO["information / hours / photos"]
+    MGR --> MENU["manual menu / discounts / sold-out"]
+    MGR --> PICK["photo selection"]
+    PICK --> JOB["upload / AI processing"]
+    JOB --> REVIEW["line review / candidates / options"]
+    REVIEW --> PUBLISH["confirmation / published or error"]
 ```
 
-Customer screens form one nested graph that both flavors share; each flavor adds its own start screen (`VariantNavigation`). The developer build adds the mode selection and the owner graph. `BottleMapNavHost` uses back-stack entries and `SavedStateHandle` to return server-side search validation feedback to the search screen and request refreshed results when a selected bar is missing. The single-bar map reuses the Bar Detail ViewModel from the matching detail back-stack entry when available, avoiding an unnecessary reload on a normal map visit.
+`BottleMapNavHost` owns the Customer graph and calls `registerVariantRoutes` for the Owner graph. Search results receive a query or a canonical `productId`; a popular-product card uses the latter directly. A unique exact alias match skips product choice, but an ambiguous or partial match requires an explicit product selection. `SavedStateHandle` carries refresh signals when a selected bar or product is no longer available. Back navigation retains the relevant query, selected product, explicit sorting, map/list mode and chosen bar. Bar Location can reuse the matching Bar Detail ViewModel. Owner routes are grouped by registration, management and photo review; stale navigation is guarded during rapid management/preview switches.
 
 #### Key Behaviors
 
 **Customer flow**
-1. `SearchScreen` takes a whisky name, rejects a blank or too long query on the device, and opens the results screen. It also shows the bars within 1 km of the user as a carousel (`GET /api/search/nearby-bars`) when location permission is granted.
-2. `SearchResultsViewModel` calls `GET /api/search/bars` (public, no token) and shows results, empty, or error. Empty results tell apart an unknown name from a known whisky that no bar sells now. A late response for an older query cannot replace the latest one.
-3. `BarDetailViewModel` loads the bar and its whole published menu with one call to `GET /api/bars/{barId}/menu`. It tells apart a bar with no published menu from a menu with no items, and on `BAR_NOT_FOUND` it goes back and refreshes the results. The location opens a single-bar Kakao map after its coordinates are checked.
-4. The map screen (`NearbyBarsScreen`) loads the bars in the visible area with `GET /api/search/map-bars` after the camera stops moving. It skips the request and asks the user to zoom in when the area is wider than the API allows. Its search looks up bar names and addresses with `GET /api/search/bar-names`, and falls back to the device geocoder for other places. Returning from a bar detail restores the last camera position. `AndroidNearbyLocationSource` obtains a single current fix with fine or approximate permission, rejects unavailable or insufficiently accurate locations, and does not store location history.
+1. `CustomerP18Home` opens on a whisky search field. It checks the 1–100 character input, keeps up to eight recent search terms on the device, fetches popular products independently with loading/error handling, and provides **View Map**. The Iteration 2 automatic nearby-bar carousel is no longer part of Home.
+2. `P18SearchViewModel` and `CustomerP18Results` query `GET /api/search/bars`. A unique exact alias result can lead directly to a bar list; other candidates require choosing the canonical whisky. The screen distinguishes an unrecognized product, a known product with no currently serving bars, and a request failure, and prevents stale replies from overwriting a newer search.
+3. Serving-bar cards show a representative option's **actual price and pour size** (30 ml if present, otherwise the option closest to 30 ml), bar information, update date, and available distance. Sorting offers price, location-dependent distance, and latest menu update. The selected sort is retained when location arrives later, across list/map switches, and on return from Bar Detail. Map and list views refer to the same selected product and bar.
+4. Bar Detail loads `GET /api/bars/{barId}/menu` and shows the available photos, description, tags, contact/address, operating hours or closure, and published menu. The UI supports a within-menu search, price/size options, current discounts, and availability rules. It distinguishes missing fields or unpublished menus from loading errors, supports retry, and opens a checked single-bar Kakao map or copies the address with feedback.
+5. `CustomerP18Explore` loads bars for the visible Kakao map bounds through `GET /api/search/map-bars` and synchronizes selectable markers with a list. Search uses `GET /api/search/bar-names` before the device geocoder for other places. Too-wide, empty, no-place, location-denied and network-error states have separate guidance. Location is optional; the map keeps its camera and selected state when the user returns from details.
 
 **Sign-in (optional)**
-- `AuthViewModel` signs in with Google through Android Credential Manager and the Supabase SDK, then calls `GET /api/me`. The Supabase SDK stores and refreshes the session, so a restarted app is still signed in.
-- Signing in is never required: a guest can use every customer screen, and a failed or cancelled sign-in returns to guest use.
+- `AuthViewModel` signs in with Google through Credential Manager and Supabase Auth, then synchronizes the account through `GET /api/me`. The session is restored or refreshed by the Supabase SDK. Guest search, map and public bar details do not require a login.
+- My Page shows Guest or signed-in account state, handles sign-in cancellation and failure, and checks the signed-in user's Owner relationship before showing the Owner entry. Owner API calls use the Supabase access token; after a `401`, the Owner repository refreshes the session and retries once. It does not obtain a temporary operator token in the normal Owner flow.
 
-**Owner flow (developer build)**
-1. `MenuUploadViewModel` loads the operator's bars with `GET /api/bars`. If a bar has an unfinished import (`activeMenuImport`), the owner can continue it instead of uploading again.
-2. The owner picks up to five photos from the gallery or takes them with the camera. `ImageUploadPreparer` checks each photo's type and size, and corrects the orientation and re-encodes it when needed (at most 2400 px and 10 MB), so the upload stays within the backend limits.
-3. The upload sends an `Idempotency-Key`. A retry of the same selection reuses the key and the prepared bytes, so a repeated tap or a lost response does not create a second import.
-4. The ViewModel polls `GET /api/menu-imports/{id}` at the interval the server suggests (`pollAfterMs`). At `ready_for_review` it opens the review screen; at `failed` it shows the error so the owner can upload again.
-5. `ExtractionReviewViewModel` shows the extracted lines and proposed menu changes. Publishing submits the AI proposal as is; editing individual lines is planned for Iteration 3.
+**Owner registration and approval**
+1. From My Page, the signed-in user opens `OwnerOnboardingScreen` and selects an existing bar claim or a new-bar application. The form collects the business-registration number, representative name and opening date, with optional certificate-photo OCR for prefilling. The applicant reviews and corrects recognized values before verification and submission.
+2. The application collects the supported bar information, contact details, and photos as required by the selected path. For new bars, the Android adapter stages the chosen cover image privately and can reconnect it to the existing application after an interrupted upload. Retrying a photo upload does not create a second application.
+3. Application status remains separate from business-information verification: pending, approved, rejected and canceled are displayed with their available next actions. A successful business check does **not** grant Owner privileges. The management path shows only server-authorized bars after approval.
 
-`OwnerRepository` gets a temporary operator token with `POST /api/auth/temp-login` on the first request. When a request fails with `UNAUTHENTICATED`, it gets a new token and retries once.
+**Owner bar and menu management**
+1. `OwnerManagementHomeScreen` opens the selected approved bar. The Owner screens edit supported public information, tags, photos, normal hours and temporary operating exceptions. The gallery uses server-confirmed add/delete/reorder operations; failed writes must not appear as saved changes.
+2. `OwnerManualMenuScreen` supports catalog search or new-product entry, serving sizes and prices, sale discounts, sold-out/restored status, and deliberate destructive actions. The adapter carries the current menu version to the backend and reloads confirmed data after a write. Conflicts and an active import lead to correction, refresh or resume rather than silently discarding unrelated items.
+3. The Owner can confirm the freshness of published menu information without changing individual menu items. The Customer preview remains distinct from the Owner editor.
+
+**Photo import, line review, and publishing**
+1. `OwnerMenuPhotoSelectionScreen` accepts up to **15 JPEG/PNG images** (10 MB each, 60 MB combined), from the gallery or camera, with order/selection preview and client validation. `ImageUploadPreparer` handles readable content, orientation and resizing. The normal Owner flow uses `partial_update`: it adds reviewed changes without offering full-menu replacement.
+2. `LiveOwnerScreenRepository` uses `OwnerRepository` to upload and poll the server import. An active import is reopened instead of duplicated, while processing and failed extraction have separate screens and next actions. The existing input/review Compose models are reused through an in-memory adapter; production user or business data is not written to fixture preferences.
+3. `OwnerPhotoStage8Screen` displays the extraction summary and each line's proposed product and option information, using the OCR `sourceBox` when available for photo context. The owner can accept or change a candidate, search the catalog, create a supported product, correct price/size information, or exclude a line. Missing or uncertain decisions block publication until resolved.
+4. Before publishing, the app presents the proposed changes for an explicit confirmation, sends `reviewVersion` and review decisions, and reports success only after the server applies them. An outdated review is reloaded. Price adjustments to previously published items and lines without backend option IDs may require separate menu-edit requests after review; failures produce follow-up warnings rather than a false all-success result.
 
 #### Configuration & Errors
 
-- The backend address is a build setting (`-PBOTTLEMAP_API_BASE_URL=...`), not a constant in the source. Debug builds default to the emulator's host address, and release builds default to an invalid placeholder so a production address is never hard-coded by accident.
-- The Kakao native app key, the Supabase URL and publishable key, and the Google web client ID are also build settings, kept in each developer's local Gradle properties and never committed.
-- `ApiClient` turns HTTP errors into `BottleMapApiException` with the backend's error code and message, and connection failures into `NETWORK_ERROR`. Screens show these messages and offer a retry where it can help. The OkHttp debug logging interceptor skips `nearby-bars` and `map-bars` URL paths so request query strings containing location data are not printed by the Android client; backend access-log filtering is separate.
+- The backend URL is a build setting (`-PBOTTLEMAP_API_BASE_URL=...`). Debug builds default to the emulator's host address and release builds to an intentionally invalid placeholder unless configured. Kakao native key, Supabase URL/publishable key and Google web client ID are build settings, not committed credentials.
+- `ApiClient` maps HTTP failures to `BottleMapApiException` with backend error codes and maps connectivity failures to `NETWORK_ERROR`. Screens retain user input or the last confirmed data and show actionable recovery. Owner session changes clear stale Owner snapshots; failed writes do not update public data optimistically. Debug HTTP logging omits location-bearing nearby/map URLs.
+- Android CI runs lint, local JUnit 4 tests with a JaCoCo report, and **one** debug APK build. A separate GitHub Actions workflow runs Compose UI instrumentation on an API 35 emulator and produces instrumentation JaCoCo coverage; both test paths enforce the expected test inventory and skip policy. These checks do not by themselves prove live-server or physical-device integration.
 
 ### 2.2 Backend Design
 
