@@ -526,7 +526,7 @@ The customer main flow is:
 
 The Search screen is available without login. A user can type a Korean or English whisky name, select a locally stored recent query, or choose a popular-whisky card. Blank queries and text over the supported length are invalid. A popular card goes directly to that product's results. A brand name or partial query may resolve to multiple distinct products; the user can choose one to see its serving bars. When the optional similar-product stage is enabled, suggested names are explicitly distinguished from exact matches. Search loading, no-match, no-serving-bars, and network-error states remain separate.
 
-![Guest whisky search to bars flow](docs/images/requirements/search.png)
+![Guest whisky search to bars flow](docs/images/requirements/search_bottle.png)
 
 *Figure 02A. Guest search, input, loading, product disambiguation, and serving-bar results (UAT 4.1).*
 
@@ -550,7 +550,7 @@ Bar Detail includes available photos, description, tags, operating-hour or closu
 
 The customer home provides a dedicated **View Map** entry rather than the former 1 km nearby-bar carousel. The map shows registered bars inside its visible bounds with selectable markers and a synchronized list. Its search field accepts registered-bar names, addresses, stations, and place names; a matching location recenters the map, while a matching registered bar can also be opened in Bar Detail. The map gives guidance for a view that is too wide, an empty region, an unknown destination, missing permission, or an API error. Device location enables distances but is not required to browse the map.
 
-![Map markers and list to bar-detail flow](docs/images/requirements/map.png)
+![Map markers and list to bar-detail flow](docs/images/requirements/discovery.png)
 
 *Figure 04A. Entering map discovery, viewing markers and a synchronized list, and opening a bar.*
 
