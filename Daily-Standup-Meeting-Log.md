@@ -1,5 +1,25 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-11-03 — Iteration 3 Progress Check & HE Preparation
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Updates:**
+- **Haeul:** Implemented the backend owner-management APIs: the operator web dashboard, manual menu edits, sold-out marking and sales info confirmation, the popular-whisky API with daily search counts, bar description, tags and weekly hours with temporary closures, and bar photos. Next are `PATCH /api/me` and owner removal, the cover photo and business pre-check for new bar applications, and a CI build of the APK against the deployed server for HE.
+- **Jinwoo:** Checked the embedding evaluation and proposed using embeddings in both LLM matching and search. Menu extraction gives good results on ordinary menu boards picked at random, but heavily distorted boards remain uncertain. The API key allows only 4 to 5 extraction tests a day, since one extraction uses about 90 requests.
+- **Hojin:** The owner flow UI needs one more round on its direction before it is finished. Next is fixing the key issues from the Codex review, then connecting the APIs, which should take about an hour once the customer UI work is done.
+- **Hojin:** Registering a menu from photos has many edge cases: how to show an existing menu item whose value changed on the board, how to show one item with two volumes, and fixing one item keeps surfacing other errors. Extraction returns the volume (ml) when the board has one and an empty value otherwise. The customer screen shows volumes only as "잔" (glass); the cause, missing volumes in the API response or in the database, is not yet confirmed.
+
+**Decisions:**
+- Apply embeddings to matching and search.
+- Build and upload the APK as soon as the APIs are connected, with 19:00 as the target.
+
+**Action items:**
+- **Hojin:** Settle the owner flow UI direction, fix the key Codex review issues, connect the owner APIs, and upload the APK.
+- **Haeul:** Add `PATCH /api/me` and owner removal, the new bar cover photo and business pre-check, and the CI build of the HE APK against the deployed server.
+- **Jinwoo:** Test menu extraction on the live server on 11/4.
+- **All:** Decide how to show one menu item with several volumes, how a bar's default volume fills an empty value, and why the customer screen shows only "잔"; fix the errors that reappear after an edit during menu review; confirm the HE session plan.
+
 ## 2026-11-01 — Daily Standup
 
 **Attendees:** Hojin, Haeul, Jinwoo
