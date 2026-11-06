@@ -46,6 +46,7 @@
 | 1.5 | 2026-11-04 | Added the five rare-bottle questions to the Naver Map AI comparison (3). |
 | 1.6 | 2026-11-04 | Updated Iteration 3 requirements and finalized five UAT user stories. |
 | 1.7 | 2026-11-06 | Marked the five UAT user stories (4.1, 4.3, 4.4, 4.5, 4.9) in Section 4. |
+| 1.8 | 2026-11-06 | Made the acceptance criteria of UAT stories 4.4 and 4.5 checkable as pass or fail: the photo limits, the button and screen states the app shows, and what each failure shows (I3-P29). |
 
 ---
 
@@ -246,23 +247,23 @@ As an approved bar owner or authorized menu operator, I want to add menu items u
 1. **Selecting Photos**
    - **Given** an approved owner or authorized operator has selected a bar they manage
    - **When** they choose photos from the gallery or system camera
-   - **Then** BottleMap displays the photos in their intended upload order before submission and supports up to 15 JPEG/PNG menu photos, subject to the documented per-photo and combined upload-size limits.
+   - **Then** BottleMap shows the selected photos in upload order with a count out of 15, and accepts up to 15 JPEG/PNG photos of at most 10 MB each and 60 MB in total; once 15 photos are selected, no more can be added.
 2. **Protecting Existing Menu Entries**
    - **Given** a registered bar already has published menu items
    - **When** the approved owner begins the photo-add flow
-   - **Then** BottleMap does not offer or silently execute a full-menu replacement through this flow, and the owner reviews the proposed additions or price adjustments before publication.
+   - **Then** BottleMap does not offer a full-menu replacement in this flow, and nothing on the existing menu changes before the owner publishes the reviewed import (4.5).
 3. **Validation and Upload**
-   - **Given** the owner has no valid selected photo or selects unsupported content
-   - **When** they attempt to upload
-   - **Then** BottleMap prevents an invalid request and shows an explanation; with valid photos it shows upload and processing progress.
+   - **Given** no photo is selected, or a selected photo is unreadable, over 10 MB, or makes the total over 60 MB
+   - **When** the owner looks at the upload button ("사진 N장 올리기")
+   - **Then** the button is disabled and, for a selected photo that cannot be used, an error message is shown under the photos; with valid photos, tapping it uploads them and opens the processing screen.
 4. **Processing and Resume**
-   - **Given** an upload has been accepted or an unfinished import exists
-   - **When** the owner returns to the flow
-   - **Then** BottleMap shows the import status and permits resuming the existing task rather than silently starting a duplicate upload.
+   - **Given** an import for the bar is still uploading or processing
+   - **When** the owner leaves the flow and opens menu photo upload again
+   - **Then** BottleMap shows "진행 중인 메뉴판 작업이 있어요" with a "기존 작업 확인" button, the upload button is disabled, and "기존 작업 확인" opens the existing import with its current status instead of starting a new one.
 5. **Failure Handling**
-   - **Given** upload or extraction fails
-   - **When** the failure state is received
-   - **Then** BottleMap explains the outcome and offers an appropriate retry or new-upload action without claiming that the menu was published.
+   - **Given** the upload request fails, or the server could not read the photos
+   - **When** the failure is received
+   - **Then** for a failed upload, the photo screen shows an error and keeps the selected photos so the owner can tap the upload button again; for a failed reading, the status screen shows "메뉴판을 읽지 못했어요" with a "사진 다시 올리기" button. In neither case is the menu shown as published.
 
 ### 4.5 Reviewing and Publishing Extracted Menu Data [UAT]
 
@@ -274,36 +275,36 @@ As an approved bar owner or authorized menu operator, I want to inspect and corr
 
 1. **Reviewing Extracted Lines**
    - **Given** a menu-photo import is ready for review
-   - **When** the review screen opens
-   - **Then** BottleMap displays its recognized lines, proposed products, prices, and pour sizes with sufficient context to inspect the results.
+   - **When** the owner opens a line to review
+   - **Then** BottleMap shows which photo and line it came from (for example "메뉴판 1 · 첫째 줄"), the text read from the photo, the proposed product, and the price and pour size ("가격 확인 필요" when no price was read), with a "원본 사진 보기" button that opens the original photo.
 2. **Resolving Uncertain Products**
-   - **Given** an extracted line has multiple possible products or no reliable match
+   - **Given** a line has several candidate products or no confirmed match
    - **When** the owner reviews the line
-   - **Then** BottleMap allows the owner to choose an appropriate candidate, search the catalog, create a product when supported, or reject the line instead of silently confirming an uncertain match.
-3. **Correcting Incomplete Options**
-   - **Given** a recognized product has a missing or incorrect price or pour-size option
-   - **When** the owner reviews it
-   - **Then** BottleMap allows a correction required for valid publication or marks the unresolved item as incomplete.
+   - **Then** the owner can pick one of the listed candidates, search the catalog by name, register a new product, or skip the line, and the line stays unreviewed until one of these is chosen; BottleMap never confirms such a line by itself.
+3. **Correcting Prices and Pour Sizes**
+   - **Given** a line has a missing or wrong price or pour size
+   - **When** the owner opens its price step
+   - **Then** the owner can enter a price for each pour size, and the line cannot be saved until every option has a price.
 4. **Publication Confirmation**
-   - **Given** the owner has made the necessary review decisions
-   - **When** they request publication
-   - **Then** BottleMap shows the proposed changes for confirmation and does not apply them merely because extraction completed.
+   - **Given** the owner has reviewed lines of an import
+   - **When** they go to the publish step
+   - **Then** while any line is unreviewed, BottleMap shows how many remain ("N줄 남았어요") and the publish button is disabled; when none remain, the "메뉴 게시" screen shows how many items will be added and skipped, and the menu changes only when the owner taps "메뉴 N개 게시".
 5. **Successful Publication**
-   - **Given** the owner explicitly confirms publication and the server accepts the review
-   - **When** the operation completes
-   - **Then** BottleMap confirms the published outcome, and the newly published items become eligible for customer discovery according to availability rules.
-6. **Outdated or Failed Review**
-   - **Given** the review data is outdated or publication fails
-   - **When** BottleMap receives that outcome
-   - **Then** BottleMap does not show a false success state and provides a way to reload the current review or retry where appropriate.
+   - **Given** the owner has tapped "메뉴 N개 게시"
+   - **When** the server accepts the import
+   - **Then** BottleMap shows "메뉴에 N개를 더했어요", and the added items appear on the bar's menu and in customer search for those whiskies.
+6. **Failed Publication**
+   - **Given** publication fails, for example because the device is offline
+   - **When** BottleMap receives the failure
+   - **Then** it shows "게시 실패" and no success screen, keeps the review decisions, and after the connection returns, "다시 시도" publishes them without reviewing again. A review that was changed from another device also ends in an error instead of a success.
 7. **Preserving Existing Menu Items**
-   - **Given** the owner uses the photo-add flow with an already published menu
-   - **When** the reviewed photo import is applied
-   - **Then** unrelated existing items are not removed, and their unmodified serving options and discounts are preserved.
-8. **Existing Price Follow-up**
-   - **Given** the owner confirms a price adjustment for an already published item during photo review
-   - **When** the import is applied and the app attempts the corresponding menu update
-   - **Then** BottleMap preserves unrelated options and discounts; if the price cannot be updated, it warns the owner to check or correct the existing menu instead of claiming that every adjustment succeeded.
+   - **Given** the bar already has a published menu
+   - **When** a reviewed photo import is published
+   - **Then** existing items that are not in the photos stay on the menu, and their pour-size options and discounts are unchanged.
+8. **Different Price for an Existing Item**
+   - **Given** a photo line matches an item already on the menu but shows a different price
+   - **When** the owner reviews that line
+   - **Then** the line shows "가격이 달라요" with the photo price and the current price, and after publishing, items whose price still differs are listed on the completion screen ("메뉴판과 가격이 다른 메뉴 N개") with a link back to the bar to edit them; BottleMap does not report such prices as updated.
 
 ### 4.6 Resolving Different Names for the Same Whisky
 
