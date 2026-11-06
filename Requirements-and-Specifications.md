@@ -500,23 +500,23 @@ The 500 ms target leaves room for mobile networks and a larger catalog.
 
 ## 6. User Interface Requirements
 
-BottleMap's current Iteration 3 customer and owner workflows are specified below in text. The existing Figma link and representative images are retained as Iteration 2 reference artifacts until updated Iteration 3 wireframes are prepared. The current interaction designs are available in the [customer flow](https://drive.google.com/file/d/184O4I9y1L6arA0OmztzAm9pDhRfeJ-Fd/view) and [owner flow](https://drive.google.com/file/d/1jutRGIIrIMom0mD8cBbwgyaPpcnajp4L/view); actual merged implementation takes precedence where those prototypes differ. The user actions, screen transitions, input validation, loading, empty, and recovery states are described below until new wireframe exports are available.
-
 ### 6.1 Figma
 
-**[Figma Link](https://www.figma.com/design/nGYPajzuOJbNpBInQlXP6b/BottleMap-Wireframe-I2?node-id=0-1)** — Iteration 2 customer and owner wireflows (retained until Iteration 3 wireframes are produced).
+**[BottleMap UI — Iteration 3 Figma](https://www.figma.com/design/mPljj66POY7a0Yhtzu1GDx/BottleMap-UI?node-id=0-1)**
 
 ### 6.2 Wireframe Overview
 
-![Iteration 2 wireflow overview](docs/images/requirements/overview.png)
+![Customer search and serving-bar navigation](docs/images/requirements/customer_overview.png)
 
-*Figure 1. BottleMap navigation overview (Iteration 2 reference image).* The current customer experience opens on whisky search and provides recent searches, popular products, map discovery, and My Page. The owner entry is available to signed-in users through My Page, while registration and bar-management permissions depend on their approved ownership. The earlier developer-only flow remains in this reference figure but no longer defines the entire owner experience. Android Back returns to the previous screen.
+*Figure 01A. Customer navigation from whisky search through product choice, serving bars, details, and bar location.*
+
+![Owner application and bar-management navigation](docs/images/requirements/owner_overview.png)
+
+*Figure 01D. Owner navigation from business registration and approval to the managed-bar dashboard.*
+
+These overview rows summarize the primary journeys. Map discovery and sign-in are illustrated separately in Figures 04A and 05A. Public customer features remain usable as a guest; owner management requires approved ownership. Android Back returns to the previous screen.
 
 ### 6.3 Customer Flow
-
-![Customer search to bar detail wireflow](docs/images/requirements/search.png)
-
-*Figure 2. Customer search to bar detail (Iteration 2 reference image).* The Iteration 3 customer screens extend this flow with recent/popular search entry points, more detailed results, and richer bar information.
 
 The customer main flow is:
 
@@ -526,35 +526,43 @@ The customer main flow is:
 
 The Search screen is available without login. A user can type a Korean or English whisky name, select a locally stored recent query, or choose a popular-whisky card. Blank queries and text over the supported length are invalid. A popular card goes directly to that product's results. A brand name or partial query may resolve to multiple distinct products; the user can choose one to see its serving bars. When the optional similar-product stage is enabled, suggested names are explicitly distinguished from exact matches. Search loading, no-match, no-serving-bars, and network-error states remain separate.
 
+![Guest whisky search to bars flow](docs/images/requirements/search.png)
+
+*Figure 02A. Guest search, input, loading, product disambiguation, and serving-bar results (UAT 4.1).*
+
 **Serving Bars and Comparison**
 
 The selected product's serving bars appear with bar name, the representative serving size and its displayed price, menu freshness, and distance when location is available. The representative size is 30 ml when sold; otherwise it is the offered size closest to 30 ml, preferring the larger one in a tie. The sorting sheet supports price, distance, and recent menu updates as available, with price as the initial choice when price options are present. A user-chosen sort persists across location updates and list/map navigation. List and map share the selected whisky and selected bar. Distance sorting is unavailable without location; the user may still browse without granting permission.
+
+![Search-result sorting and map transition](docs/images/requirements/result.png)
+
+*Figure 03A. Price and freshness sorting, list-to-map transition, and selection of a serving bar.*
 
 **Bar Detail**
 
 Bar Detail includes available photos, description, tags, operating-hour or closure information, contact/address, and the currently published menu. Users can search within the displayed menu. Items marked sold out are omitted from the public menu/search; active discount prices are distinguished from expired discounts, while missing data or an unpublished menu receives an explicit explanation. A map/location action opens the selected bar's location; an address-copy action provides confirmation. Failed requests display a recovery option.
 
-![Nearby bar map discovery wireflow](docs/images/requirements/map.png)
+![Bar detail and published menu wireflow](docs/images/requirements/bar_detail.png)
 
-*Figure 3. Map discovery (Iteration 2 reference image).* A user can explore bars without location permission by moving the map, selecting markers, or switching to the list view.
+*Figure 03B. Bar detail, in-menu search, sale/discount information, hours, and location (UAT 4.3).*
 
 **Map Discovery**
 
 The customer home provides a dedicated **View Map** entry rather than the former 1 km nearby-bar carousel. The map shows registered bars inside its visible bounds with selectable markers and a synchronized list. Its search field accepts registered-bar names, addresses, stations, and place names; a matching location recenters the map, while a matching registered bar can also be opened in Bar Detail. The map gives guidance for a view that is too wide, an empty region, an unknown destination, missing permission, or an API error. Device location enables distances but is not required to browse the map.
 
-![Guest and Google login wireflow](docs/images/requirements/login.png)
+![Map markers and list to bar-detail flow](docs/images/requirements/map.png)
 
-*Figure 4. Optional Google account access (Iteration 2 reference image).* Customers continue to use search and maps as guests; Google sign-in is required only for account-specific owner actions.
+*Figure 04A. Entering map discovery, viewing markers and a synchronized list, and opening a bar.*
 
 **My Page / Optional Sign-in**
 
 My Page distinguishes Guest and signed-in account states. Google sign-in can be canceled or retried without blocking public browsing. A signed-in user can enter owner registration or access their approved bars, while an applicant can inspect pending, rejected, approved, or canceled applications. Approval is distinct from ordinary Google login.
 
+![Guest Google login and owner entry](docs/images/requirements/sign_in.png)
+
+*Figure 05A. Optional Google sign-in, signed-in My Page, and the owner-application or managed-bar entry.*
+
 ### 6.4 Owner / Operator Flow
-
-![Owner bar selection and upload wireflow](docs/images/requirements/ownerFlow.png)
-
-*Figure 5. Owner menu upload (Iteration 2 reference image).* The current Iteration 3 flow begins with owner application and approved-bar selection, and offers both manual menu editing and photo-based review.
 
 The owner/operator main flows are:
 
@@ -568,25 +576,51 @@ The owner/operator main flows are:
 
 A signed-in applicant chooses an existing bar or a new bar, enters business registration details, and may use certificate photo recognition to prefill fields. The screen checks required inputs, provides business-verification feedback, and allows supported photo uploads. The application becomes pending until reviewed by an operator; it does not grant owner rights immediately. The account area shows pending, approved, rejected, and canceled states and the permitted retry, cancel, or reapply actions. Private business data is not shown in public bar pages.
 
+![Existing bar ownership application flow](docs/images/requirements/application.png)
+
+*Figure 06A. Existing-bar selection and ownership application with business-information review (UAT 4.9).*
+
+![New bar application and business verification](docs/images/requirements/registeration.png)
+
+*Figure 06B. New-bar application, certificate/photo input, business verification, and bar-information preparation (UAT 4.9).*
+
 **Bar Management**
 
 After approval, the owner selects a managed bar and may edit supported bar information, gallery photos, hours, temporary closures, and manual menu items. Menu changes include price/pour-size options, permitted discounts, sold-out status, and sales-information confirmation. Destructive actions require deliberate confirmation where appropriate. A failed or conflicting update must not be shown as successful; version conflicts or unfinished imports lead to a refresh or resume path.
+
+![Owner bar dashboard and settings](docs/images/requirements/bar_dashboard.png)
+
+*Figure 07A. Approved-bar dashboard, bar details, operating hours, and gallery/cover-photo management.*
 
 **Menu Capture / Upload and Review**
 
 The owner selects or captures up to 15 JPEG/PNG menu images (up to 10 MB each and 60 MB combined). The production Owner flow submits a partial-update import; it does not offer full replacement in this screen. The app shows upload and AI-processing status, supports leaving and returning to a pending task, and handles a failed import separately from an import ready for review. Extracted lines, product matches, suggested candidates, missing price/serving data, and original-photo context vary with the actual upload; the prototype's example names and counts are not fixed application data. Each line needs an explicit review decision. The owner may select/search a catalog product, create a supported new product, supply missing prices, or exclude a line before the summary and confirmation steps. Existing items are not removed by this Owner flow. Reviewed price changes for a previously listed item may be applied through the regular menu-edit action after publication; unaffected options and discounts are preserved and a failure produces a warning rather than a silent success.
 
+![Owner photo import and extraction](docs/images/requirements/menu_photo.png)
+
+*Figure 08A. Preserving existing menus, choosing up to 15 menu photos, uploading, AI processing, and entering review (UAT 4.4).*
+
 **Publish Confirmation / Success**
 
 Publishing requires an explicit owner decision. The screen shows successful publication only after the server confirms the applied review. Failed uploads, incomplete reviews, outdated data, and rejected publications have separate explanations and recovery actions.
+
+![Owner line-by-line menu review and publish](docs/images/requirements/review.png)
+
+*Figure 08B. Product creation/selection, price and pour-size review, explicit publication confirmation, and success (UAT 4.5).*
 
 **Iteration 3 verification note:** The live Owner API integration was merged into `main` on November 3, 2026 (PR #119). The PR description still says device testing was pending at merge time, but the Android frontend owner reports completing real-device verification afterward. This report supersedes the outdated verification status in the merge description; it does not establish that every possible error and concurrency scenario was tested.
 
 ### 6.5 Edge and Error States
 
-![Customer search edge and error wireflow](docs/images/requirements/Error.png)
+![Customer search and map error states](docs/images/requirements/customer_error.png)
 
-*Figure 6. Representative search validation and recovery (Iteration 2 reference image).* New Iteration 3 cases are summarized below. Updated visuals will be added when the new wireframes are available.
+*Figure 09A. Invalid search, unknown product, no serving bars, map failures, and sign-in failure states.*
+
+![Owner validation import and publish errors](docs/images/requirements/owner_error.png)
+
+*Figure 09B. Business mismatch, photo-limit validation,extraction failure, unfinished review, and publication error recovery.*
+
+The figures show representative states; the table below defines the remaining documented paths and recovery expectations.
 
 | Flow / State | Trigger or Input | UI Response / Recovery |
 |---|---|---|
@@ -599,14 +633,12 @@ Publishing requires an explicit owner decision. The screen shows successful publ
 | Map discovery | Empty area, too-wide view, place not found, or network error | Offer move/zoom, a revised query, or Retry. |
 | Bar detail | Missing published menu, absent fields, sold-out items, or failed load | Explain missing or unavailable data and offer Retry as appropriate. |
 | Google sign-in | Cancelled, failed, or expired account state | Return to Guest for public features; allow reauthentication for owner actions. |
-| Business verification | Missing/mismatched fields, service unavailable, or rate limit | Explain the outcome; correct inputs or retry when permitted. |
+| Business verification | Missing/mismatched fiel ds, service unavailable, or rate limit | Explain the outcome; correct inputs or retry when permitted. |
 | Owner application | Existing bar or new bar, duplicate request, rejected or canceled application | Preserve the current status and show eligible correction or reapplication. |
 | Photo selection/import | More than 15 photos, a photo over 10 MB, total over 60 MB, invalid media, upload failure, or an active import | Validate/prepare media before submission; prevent invalid uploads, retry with the original idempotency context when appropriate, or resume the existing import. |
 | Review and publication | Missing price, uncertain candidate, stale review, failed apply, or post-apply price-edit warning | Require explicit decisions or refresh; show partial price-update warnings rather than claiming all changes succeeded. |
 | Manual menu editing | Invalid price/discount, outdated version, or active import | Reject invalid changes; refresh the menu or finish the active import. |
 | Operating-hours / photo edit | Unsupported values, missing permission, or failed request | Preserve the last confirmed data; show an error or retry path. |
-
-The full [customer prototype](https://drive.google.com/file/d/184O4I9y1L6arA0OmztzAm9pDhRfeJ-Fd/view) and [owner prototype](https://drive.google.com/file/d/1jutRGIIrIMom0mD8cBbwgyaPpcnajp4L/view) contain additional screen-level states. They are design references, not evidence that a screen passed device verification.
 
 ### 6.6 UI Transition Summary
 
