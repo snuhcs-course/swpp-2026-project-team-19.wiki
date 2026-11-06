@@ -9,15 +9,15 @@
   - [2.2 Primary Customer Types](#22-primary-customer-types)
 - [3. Competitive Landscape](#3-competitive-landscape)
 - [4. Functional Requirements](#4-functional-requirements)
-  - [4.1 Searching for a Specific Bottle](#41-searching-for-a-specific-bottle)
+  - [4.1 Searching for a Specific Bottle [UAT]](#41-searching-for-a-specific-bottle-uat)
   - [4.2 Comparing Bars that Serve a Bottle](#42-comparing-bars-that-serve-a-bottle)
-  - [4.3 Viewing Bar Details](#43-viewing-bar-details)
-  - [4.4 Registering a Menu from a Photo](#44-registering-a-menu-from-a-photo)
-  - [4.5 Reviewing and Publishing Extracted Menu Data](#45-reviewing-and-publishing-extracted-menu-data)
+  - [4.3 Viewing Bar Details [UAT]](#43-viewing-bar-details-uat)
+  - [4.4 Registering a Menu from a Photo [UAT]](#44-registering-a-menu-from-a-photo-uat)
+  - [4.5 Reviewing and Publishing Extracted Menu Data [UAT]](#45-reviewing-and-publishing-extracted-menu-data-uat)
   - [4.6 Resolving Different Names for the Same Whisky](#46-resolving-different-names-for-the-same-whisky)
   - [4.7 Discovering Nearby Bars](#47-discovering-nearby-bars)
   - [4.8 Using BottleMap as a Guest or Member](#48-using-bottlemap-as-a-guest-or-member)
-  - [4.9 Applying to Manage a Bar](#49-applying-to-manage-a-bar)
+  - [4.9 Applying to Manage a Bar [UAT]](#49-applying-to-manage-a-bar-uat)
   - [4.10 Managing Bar Information and Menus](#410-managing-bar-information-and-menus)
 - [5. Non-Functional Requirements](#5-non-functional-requirements)
   - [5.1 AI Output Quality](#51-ai-output-quality)
@@ -45,6 +45,7 @@
 | 1.4 | 2026-11-04 | Added the Naver Map AI place agent to the competitive landscape with a measured comparison against BottleMap search (I3-P16, I3-P37) (3). |
 | 1.5 | 2026-11-04 | Added the five rare-bottle questions to the Naver Map AI comparison (3). |
 | 1.6 | 2026-11-04 | Updated Iteration 3 requirements and finalized five UAT user stories. |
+| 1.7 | 2026-11-06 | Marked the five UAT user stories (4.1, 4.3, 4.4, 4.5, 4.9) in Section 4. |
 
 ---
 
@@ -117,7 +118,9 @@ Bottles sold in one or two bars rarely appear in reviews, so a review-based agen
 
 ## 4. Functional Requirements
 
-### 4.1 Searching for a Specific Bottle
+Stories marked **[UAT]** (4.1, 4.3, 4.4, 4.5 and 4.9) are the key user stories for user acceptance testing. They were chosen in Iteration 3 and stay fixed from then on; their test procedures are in [[Testing Documentation]] 5.1, and the results will be in 5.2 (Iteration 4).
+
+### 4.1 Searching for a Specific Bottle [UAT]
 
 **User Story:**
 
@@ -199,7 +202,7 @@ As a drinker comparing bars that serve a whisky, I want to see each bar's prices
    - **When** BottleMap displays the result card
    - **Then** it shows the 30 ml option if present, otherwise the serving size closest to 30 ml (preferring the larger size in a tie), and does not misleadingly label the displayed price as the minimum price.
 
-### 4.3 Viewing Bar Details
+### 4.3 Viewing Bar Details [UAT]
 
 **User Story:**
 
@@ -232,7 +235,7 @@ As a drinker considering a bar, I want to inspect its current menu, operating in
    - **When** the detail page is opened
    - **Then** BottleMap explains the relevant state, avoids displaying fabricated values, and offers Retry for recoverable failures.
 
-### 4.4 Registering a Menu from a Photo
+### 4.4 Registering a Menu from a Photo [UAT]
 
 **User Story:**
 
@@ -261,7 +264,7 @@ As an approved bar owner or authorized menu operator, I want to add menu items u
    - **When** the failure state is received
    - **Then** BottleMap explains the outcome and offers an appropriate retry or new-upload action without claiming that the menu was published.
 
-### 4.5 Reviewing and Publishing Extracted Menu Data
+### 4.5 Reviewing and Publishing Extracted Menu Data [UAT]
 
 **User Story:**
 
@@ -381,7 +384,7 @@ As a BottleMap user, I want to explore bars as a guest and optionally sign in wi
    - **When** they choose the owner entry in My Page
    - **Then** BottleMap opens the relevant application or managed-bar flow according to the user's current relationship to registered bars.
 
-### 4.9 Applying to Manage a Bar
+### 4.9 Applying to Manage a Bar [UAT]
 
 **User Story:**
 
