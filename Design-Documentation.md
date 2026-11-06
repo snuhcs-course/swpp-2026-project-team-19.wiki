@@ -39,6 +39,7 @@
 | 1.11 | 2026-11-03 | Recorded the Iteration 3 matching decision (I3-P32): the LLM matching layer is on the server in tool-calling mode, with M3a as the alternative mode, followed by the embedding candidate step; its settings and the Iteration 3 test evidence (2.6). Updated the matching statements that said the LLM layer was not on the server (1.2, 1.4, 1.5, 2.2, 2.5). |
 | 1.12 | 2026-11-04 | Added the business registration certificate reading for owner applications (I3-A3) and the similar-products stage of customer search (I3-P40 follow-up, built and switched off) to 2.6, with their rows in the Iteration 3 status table; recorded the catalog on the server (v2.3 with generated Korean spellings, plus the 61 products of the eight Iteration 3 bars). |
 | 1.13 | 2026-11-04 | Recorded the Korean aliases added to the 61 Iteration 3 catalog products (#141) in Search-Time Resolution (2.6). |
+| 1.14 | 2026-11-05 | Checked 2.6 against the implementation (`main` `54368b4`, I3-P57): added the Iteration 3 extraction test (I3-P30) to Menu Extraction and the status table, and recorded that the review screen now uses the OCR line boxes (`sourceBox`). |
 
 ---
 
@@ -1305,11 +1306,11 @@ flowchart LR
     REV --> PUB["Published menu"]
 ```
 
-> **Iteration 3 status (2026-11-03)**
+> **Iteration 3 status (2026-11-05)**
 >
 > | Part | Status |
 > |---|---|
-> | Hybrid extraction (CLOVA OCR + Gemini) | On the server (`EXTRACTION_MODE=hybrid`). Falls back to Gemini alone when OCR fails. |
+> | Hybrid extraction (CLOVA OCR + Gemini) | On the server (`EXTRACTION_MODE=hybrid`). Falls back to Gemini alone when OCR fails. Iteration 3 test (P30): name F1 0.931 and price accuracy 0.966, both targets met (see Menu Extraction). |
 > | Normalization and exact alias lookup | On the server since Iteration 1. |
 > | Matching rules S1–S3 | On the server: menu import uses them (I2-A18). Customer search still uses its own lookup (see below). |
 > | LLM matching layer | On the server since Iteration 3 in tool-calling mode: `MATCHING_LLM_ENABLED=true`, `MATCHING_LLM_MODE=tools`, `MATCHING_LLM_MAX_CALLS=90`. M3a (`MATCHING_LLM_MODE=m3a`) is the alternative mode. |
@@ -1333,6 +1334,8 @@ The vision LLM alone and OCR text alone both lost lines, mostly lines under a bo
 
 **Final check (P47).** On two bars held out until the end (14 photos, 313 items, `ai/docs/p47_result.md`), the hybrid reached 0.945 item accuracy and 1.000 price accuracy. Most errors were 12 lines from a tequila and cognac section that the prompt should have skipped; the owner deletes them in review.
 
+**Iteration 3 test (P30).** On the eight Iteration 3 bars, held out until the test (33 photos, 978 items, three runs; Testing Documentation 4.2), the same hybrid reached name F1 (strict) 0.931 [0.905–0.950] and price accuracy 0.966 [0.959–0.976], above the targets NFR-1 (≥ 0.90) and NFR-2 (≥ 0.95). Item accuracy was 0.868 (P47: 0.945): five bars were at 0.945 or above, and two bars account for most errors, one with a table of 30 ml, 60 ml and bottle columns (0.75; one of its photos went wrong as a whole in one run) and one with two-column printed lists where prices were taken from the neighbouring line (0.79). Cognac and tequila sections were again extracted on one photo. Gemini took 11.0 s per photo on average and CLOVA 3.3 s. Prompt v2, which excludes non-whisky sections, is ready but not switched on; it and an instruction for multi-column tables are measured on the Iteration 4 test set, since the Iteration 3 set is no longer unseen.
+
 **How it works** (`backend/app/extraction/clova.py`, `hybrid.py`)
 
 1. CLOVA General OCR (table detection off) returns words with boxes. The backend joins them into lines, using the same rules as the experiments (`ai/ocr/lines.py`).
@@ -1348,7 +1351,7 @@ The vision LLM alone and OCR text alone both lost lines, mostly lines under a bo
 3. The other prompt rules are the same as in Iteration 1: copy names as printed, convert prices to won, one entry per drink and price unit, and skip sets, footnotes, headers, and non-whisky sections.
 4. If OCR fails, the photo is extracted by Gemini alone and `raw_output.hybridFallback` records why. A Gemini failure after OCR fails the image, as before.
 
-The OCR lines and their boxes are stored in `extraction_runs.raw_output` (`itemSources`), so the review screen can crop the menu line from the photo. There is no column for them yet.
+The OCR lines and their boxes are stored in `extraction_runs.raw_output` (`itemSources`). The review API returns each item's box as `sourceBox`, and the review screen uses it to show where the line is on the photo. There is no database column for them yet.
 
 **Common item format.** An adapter converts the model output into the common item format that the rest of the pipeline uses, so a new prompt or approach does not change anything downstream. Adjacent glass and bottle entries with the same name become one item with two options (`잔`, `병`):
 
