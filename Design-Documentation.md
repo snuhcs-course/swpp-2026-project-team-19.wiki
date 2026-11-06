@@ -41,6 +41,7 @@
 | 1.13 | 2026-11-04 | Recorded the Korean aliases added to the 61 Iteration 3 catalog products (#141) in Search-Time Resolution (2.6). |
 | 1.14 | 2026-11-05 | Checked 2.6 against the implementation (`main` `54368b4`, I3-P57): added the Iteration 3 extraction test (I3-P30) to Menu Extraction and the status table, and recorded that the review screen now uses the OCR line boxes (`sourceBox`). |
 | 1.15 | 2026-11-06 | Updated only the Android-owned parts for Iteration 3 against `main` `42f5710`: the unified Customer/Owner APK, navigation, current search and map experience, owner application and approved-bar management, live photo import and line review, design tokens, error handling, and Android CI/testing (1.2–1.5, 2.1). The backend, data, API, pipeline, and AI sections are unchanged. |
+| 1.16 | 2026-11-06 | Updated the AI-owned parts outside 2.6 for Iteration 3 (I3-P57): the server's AI work in 1.1 (LLM matching layer, certificate OCR), the similar-products search step in decision 6, the provider interfaces in decision 11, the matching and adapter rows and package layout in 2.2, and AI data handling in 2.7. |
 
 ---
 
@@ -48,7 +49,7 @@
 
 ### 1.1 High-Level Architecture
 
-BottleMap is a client-server system made of an Android app, a FastAPI backend, and a PostgreSQL database. The app calls the backend API over HTTPS for all data. Besides the backend, it talks only to Supabase Auth for Google sign-in and to the Kakao Maps SDK for map tiles. The server does all AI work: it first reads each menu photo with CLOVA OCR and then sends the photo and the OCR lines to Gemini. The app never calls them directly.
+BottleMap is a client-server system made of an Android app, a FastAPI backend, and a PostgreSQL database. The app calls the backend API over HTTPS for all data. Besides the backend, it talks only to Supabase Auth for Google sign-in and to the Kakao Maps SDK for map tiles. The server does all AI work: it reads each menu photo with CLOVA OCR and sends the photo and the OCR lines to Gemini, asks Gemini (tool calling) for candidates on the lines the matching rules could not confirm, and reads business registration certificate photos with CLOVA OCR. The app never calls these services directly.
 
 ![High-level architecture](docs/images/design/architecture.svg)
 
@@ -138,7 +139,7 @@ A wrong match (false merge) affects search for every bar, so only rules that can
 
 **6. Customer search resolves the query with alias lookups only (brand alias → product alias → partial), with no LLM or embeddings.**
 
-Search runs on every query, so it must be fast, free, and give the same result for the same query. Brand aliases are tried first so that a Korean and an English spelling of the same brand return the same products. (See [2.4](#24-api-specification).)
+Search runs on every query, so it must be fast, free, and give the same result for the same query. Brand aliases are tried first so that a Korean and an English spelling of the same brand return the same products. A similar-products step (character TF-IDF over product names) was built in Iteration 3 but is off on the server until the app tells customers that its results are only similar bottles. (See [2.4](#24-api-specification) and [2.6](#26-ai-components).)
 
 **7. Sign-in uses Supabase Auth with Google, and the backend only verifies Supabase access tokens with the project's public keys. Roles come from the database.**
 
@@ -156,9 +157,9 @@ Every deployment is tested and its commit is checked against `/health`. The depl
 
 A review is applied completely or not at all, concurrent requests cannot publish a mixed menu, and a review based on outdated data is rejected with `REVIEW_OUTDATED`. (See [2.7](#27-implementation-level-decisions).)
 
-**11. The backend reaches Gemini and photo storage only through two small interfaces of its own, `MenuExtractor` and `ImageStorage`. A setting picks the implementation.**
+**11. The backend reaches external AI services and photo storage only through small interfaces of its own (`MenuExtractor`, `MatchingLLM` and `ToolLLM`, `CertificateOcr`, `ImageStorage`). A setting picks the implementation.**
 
-The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. (See [2.2](#22-backend-design).)
+The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. The LLM matching layer and the business certificate reading added in Iteration 3 follow the same pattern. (See [2.2](#22-backend-design).)
 
 **12. One Android APK contains both Customer and Owner, with Owner entered through My Page.**
 
@@ -275,9 +276,9 @@ Menu import processing (extraction, matching, and the draft menu diff) is slow a
 |---|---|---|
 | API | HTTP routing, request/response validation, token verification (Supabase or temporary login) and permissions from the database, choosing adapters by configuration | Contains no business rules: a route parses the request, calls a service, and returns a schema. Converts between camelCase JSON and internal objects. |
 | Service | Business logic: menu upload and processing, draft diff, review validation, publishing, search, bar administration | Owns transaction boundaries. Takes plain arguments (session, storage, extractor) and raises `ApiError` instead of reading HTTP objects; only `start_processing` uses FastAPI, to schedule the background task. |
-| Matching & extraction | Name normalization, product resolution against the catalog (exact alias and rules S1–S3), and the extraction module (Gemini alone or CLOVA OCR + Gemini) | No database writes. Matching reads the catalog through a small `CatalogLookup` interface (database or in-memory), so the same code runs in the API, scripts, and evaluations. |
+| Matching & extraction | Name normalization, product resolution against the catalog (exact alias, rules S1–S3, the LLM matching layer and embedding candidates), and the extraction module (Gemini alone or CLOVA OCR + Gemini) | No database writes. Matching reads the catalog through a small `CatalogLookup` interface (database or in-memory), so the same code runs in the API, scripts, and evaluations. |
 | Data | ORM models and database sessions | Mirrors the logical schema in [2.3 Data Model](#23-data-model); schema changes go through Alembic. |
-| Adapters | External providers: photo storage, AI extraction, and Supabase signing keys | Hidden behind `MenuExtractor` and `ImageStorage` so providers can be replaced and faked in tests. The signing keys are cached for ten minutes, and refetches are at least 30 seconds apart. |
+| Adapters | External providers: photo storage, AI extraction, the matching LLM, certificate OCR, embeddings, the NTS business check, and Supabase signing keys | Hidden behind small interfaces (`MenuExtractor`, `ImageStorage`, `MatchingLLM`, `ToolLLM`, `CertificateOcr`, `EmbeddingProvider`, `BusinessVerifier`) so providers can be replaced and faked in tests. The signing keys are cached for ten minutes, and refetches are at least 30 seconds apart. |
 
 #### Package Layout
 
@@ -312,9 +313,9 @@ backend/
 │   ├── db/                   # DeclarativeBase, engine and sessions
 │   ├── models/               # ORM models: user, bar, catalog, menu, menu_import
 │   ├── services/             # Business logic: upload, processing, draft diff, review, publish, search, nearby and map bars, bars, users
-│   ├── matching/             # Product resolution against the catalog: exact alias and rules S1–S3 (database or in-memory)
+│   ├── matching/             # Product resolution against the catalog: exact alias, rules S1–S3, LLM matching layer (M3a or tool calling), embedding candidates
 │   ├── extraction/           # Extraction with Gemini or CLOVA OCR + Gemini: prompts, output schema, validation
-│   └── adapters/             # MenuExtractor (mock, Gemini, hybrid), ImageStorage (local, S3), Supabase signing keys
+│   └── adapters/             # MenuExtractor (mock, Gemini, hybrid), matching LLM (Gemini), certificate OCR (CLOVA), TF-IDF embeddings, NTS check, ImageStorage (local, S3), Supabase signing keys
 ├── scripts/                  # Catalog and menu seeding, alias maintenance and evaluation, demo reset
 ├── tests/                    # pytest suite (PostgreSQL test database)
 └── deploy/                   # systemd service, Caddyfile, deploy.sh, seed.sh, production env template
@@ -1502,7 +1503,7 @@ No outbox table is used. The gap this leaves is a restart between the commit and
 - **Photos:** kept in a private S3 bucket. Clients get presigned GET URLs that expire after 15 minutes.
 - **Secrets:** the database password, temporary-login JWT secret, Gemini API key, and CLOVA OCR secret live only in the server's `backend/.env` and are never committed. The server reaches S3 through its EC2 instance role, so no AWS keys are stored. The GitHub Actions deploy key can only run `deploy.sh` and the seed key only `seed.sh`, and tests never call the real Gemini, CLOVA OCR, or Supabase.
 - **Location:** the customer's location and the map area are used only to compute distances and select bars. They are not stored, and the access log drops them.
-- **AI data:** menu photos are sent to CLOVA OCR (Naver) and Gemini (Google). The server currently uses a free-tier Gemini key. On the free tier, Google may use the uploaded menu photos to improve its services; this was accepted for Iterations 1–2 because bar menus are usually public already (many are posted online). Switching to a paid-tier key stops this use and needs only a configuration change.
+- **AI data:** menu photos are sent to CLOVA OCR (Naver) and Gemini (Google), and menu line text to Gemini for the LLM matching layer. The server currently uses a free-tier Gemini key. On the free tier, Google may use the uploaded menu photos to improve its services; this was accepted for Iterations 1–3 because bar menus are usually public already (many are posted online). Business registration certificate photos go only to CLOVA OCR; the server stores neither the photo nor the values read from it and does not log them. Switching to a paid-tier key stops this use and needs only a configuration change.
 
 ---
 
