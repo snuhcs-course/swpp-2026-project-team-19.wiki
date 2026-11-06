@@ -129,42 +129,46 @@ As a drinker looking for a specific bottle, I want to search for bars that curre
 
 **Acceptance Criteria:**
 
-1. **Submitting a Search**
-   - **Given** the customer search page is open to a guest or signed-in user
-   - **When** the user enters a valid whisky name of 1-100 characters after trimming surrounding spaces and submits it
-   - **Then** BottleMap starts the search with a visible loading state and does not require login.
-2. **Displaying Matching Products and Bars**
-   - **Given** the entered name resolves to one or more registered whisky products
-   - **When** the search succeeds
-   - **Then** BottleMap opens the serving-bar results directly for an unambiguous exact product match, or presents distinct product choices before showing the bars for a selected product; the submitted query remains recoverable.
-3. **Korean and English Names**
-   - **Given** the catalog contains supported Korean or English brand or product aliases
-   - **When** the user searches with one of these names
-   - **Then** BottleMap finds the corresponding registered product(s) without treating different ages or editions as the same bottle.
-4. **Recent and Popular Searches**
-   - **Given** the customer search home is displayed
-   - **When** the user selects a recent search term or a popular-whisky card
-   - **Then** BottleMap starts the corresponding search; recent terms are saved on that device, while a popular card searches the selected product rather than an ambiguous brand name.
-5. **Invalid Search Input**
-   - **Given** the search field is displayed
-   - **When** the user submits blank input or input exceeding the supported 100-character limit
-   - **Then** BottleMap prevents the invalid search, explains the problem, and does not silently discard the user's input.
-6. **Search Failure and Retry**
-   - **Given** a valid search is in progress
-   - **When** the request fails
-   - **Then** BottleMap retains the search context, shows a failure message, and provides Retry.
-7. **No Matching Product**
-   - **Given** the query cannot be resolved to a canonical product
-   - **When** the search succeeds without a product match
-   - **Then** BottleMap shows a no-product-match state and offers a different query.
-8. **No Bars Serving a Matched Product**
-   - **Given** the query matches a canonical product but no active bar currently lists it as available on its published menu
-   - **When** the search succeeds
-   - **Then** BottleMap shows a distinct no-serving-bars state instead of a no-product-match message.
-9. **Similar Product Suggestions**
-   - **Given** no supported alias resolves the query and the optional similar-product search is enabled on the server
-   - **When** one or more similar catalog products are returned
-   - **Then** BottleMap presents the returned products for explicit user selection rather than silently treating a similar name as the exact requested bottle; when this server feature is disabled or finds nothing, the no-match state remains available.
+1. **Guest Search Submission**
+   - **Given** the customer Search page is open with no signed-in session
+   - **When** the user submits a whisky query containing 1-100 characters after trimming leading and trailing spaces
+   - **Then** the search runs without a login prompt, a loading indicator appears if the response is deliberately delayed, and the app displays either a result or an explicit empty/error state rather than a blank screen.
+2. **Single Exact Product Match**
+   - **Given** a query has exactly one `alias_exact` matched product with at least one available serving bar
+   - **When** the search response arrives
+   - **Then** the app opens the serving-bar results for that product without requiring another product choice; the displayed results identify that product and its serving bars.
+3. **Multiple Product Matches**
+   - **Given** a supported brand or partial query returns at least two different `matchedProducts`
+   - **When** the user views the search response and selects one product
+   - **Then** the app first displays separate selectable product names (including distinguishing ages/editions), then displays serving bars for the selected product only; returning to the choice screen does not lose the original query.
+4. **Supported Korean and English Aliases**
+   - **Given** the test catalog maps a Korean alias and an English alias to the same canonical product, and also contains a different age or edition
+   - **When** the user searches using each supported alias and chooses the intended product if a choice is displayed
+   - **Then** both searches identify the same canonical product, and the other age/edition remains a separate selectable product rather than being silently merged.
+5. **Recent Search Reuse**
+   - **Given** the user has submitted a valid search on the test device
+   - **When** the user returns to Search Home, restarts the app, and selects that term from Recent Searches
+   - **Then** the term is still present and selecting it repeats that search without requiring the user to retype it.
+6. **Popular Product Selection**
+   - **Given** Search Home displays a popular-whisky card linked to an active catalog product ID
+   - **When** the user taps the card
+   - **Then** BottleMap searches for the specified product ID, not all products sharing its brand name, and displays only that product's serving-bar results or its distinct no-serving-bars state.
+7. **Invalid Search Input**
+   - **Given** the Search input is available
+   - **When** the user attempts to submit an empty/whitespace-only query or a query longer than 100 characters after trimming
+   - **Then** no valid search is submitted and the interface makes the required input or length limit clear; a query such as `!!!` that the server rejects as `NOT_SEARCHABLE` shows an input-specific error rather than a serving-bar result, and the typed text can be corrected.
+8. **Network Error and Retry**
+   - **Given** the user has submitted a valid query and the test network is disconnected before the response
+   - **When** the request fails, the network is restored, and the user taps Retry
+   - **Then** the app displays an error with a Retry action, retains the same search query, and loads the results for that query without requiring re-entry or login.
+9. **No Matching Product**
+   - **Given** the test query returns `matchedProducts=[]` and `items=[]`
+   - **When** the response completes
+   - **Then** the app displays an explicit unrecognized-product state and provides a way to change the query; it does not claim that a known whisky has no serving bars.
+10. **Known Product with No Serving Bars**
+    - **Given** the test query resolves to a registered product (`matchedProducts` is not empty) but returns `items=[]`
+    - **When** the product is selected, if selection is required
+    - **Then** the app displays an explicit no-serving-bars state for that product, distinct from the unrecognized-product state, and allows the user to search again.
 
 ### 4.2 Comparing Bars that Serve a Bottle
 
@@ -211,30 +215,38 @@ As a drinker considering a bar, I want to inspect its current menu, operating in
 
 **Acceptance Criteria:**
 
-1. **Opening Bar Details**
-   - **Given** the user selects a registered bar from search results or map discovery
-   - **When** the detail page loads successfully
-   - **Then** BottleMap shows its name, address, published menu with price/pour-size options, and available bar description, tags, photos, and contact information.
-2. **Operating Status and Freshness**
-   - **Given** the bar has published menu or operating-hour information
-   - **When** the user views its details
-   - **Then** BottleMap shows the latest menu update information and the available operating hours or temporary closure information without claiming missing data is known.
-3. **Searching Within a Bar Menu**
-   - **Given** a bar has a published menu
-   - **When** the user enters a menu search term on the bar-detail page
-   - **Then** BottleMap narrows the displayed menu items while keeping the bar information accessible.
-4. **Availability and Price Information**
-   - **Given** an owner marks an item sold out or a published option has a time-limited discount
-   - **When** a customer views public search or the published bar menu
-   - **Then** sold-out items are excluded from the available customer menu and search results, and currently valid discounts are displayed without treating expired discounts as active.
-5. **Viewing and Copying the Location**
-   - **Given** a valid bar address or usable coordinates are available
-   - **When** the user opens the location or taps an address-copy action
-   - **Then** BottleMap opens the bar location when possible or copies the address with visible feedback; missing coordinates do not prevent viewing other bar details.
-6. **Missing Data and Recovery**
-   - **Given** the bar has no published menu, missing information, or a request failure
-   - **When** the detail page is opened
-   - **Then** BottleMap explains the relevant state, avoids displaying fabricated values, and offers Retry for recoverable failures.
+1. **Opening the Correct Bar**
+   - **Given** a registered bar is visible in customer search results or map discovery
+   - **When** the guest selects that bar and its detail request succeeds
+   - **Then** the detail page shows the selected bar's name and address, and each publicly available menu item shows its menu name and returned price/serving-size options; no login is required.
+2. **Operating Information and Menu Freshness**
+   - **Given** the test bar has a known `publishedAt`, `weeklyHours`, and, if applicable, `operatingException`
+   - **When** the detail page loads
+   - **Then** the displayed menu-update information matches `publishedAt`, and displayed hours/temporary-closure information agrees with the stored operating data; absent values are not presented as confirmed hours or dates.
+3. **Searching Within the Bar Menu**
+   - **Given** the bar's public menu contains a known item and at least one unrelated item
+   - **When** the user types the known item's menu name or brand into the detail-page menu search field
+   - **Then** matching menu items remain visible and unrelated ones are hidden, the bar header and address remain accessible, and clearing the search restores the full publicly available menu.
+4. **Sold-out Items Are Not Publicly Offered**
+   - **Given** an authorized owner/operator has marked a specific published item as sold out and the public API reflects that change
+   - **When** the guest refreshes that bar's detail page and searches for the same product
+   - **Then** the sold-out item is absent from both the public menu and serving-bar search results; unrelated available items remain visible.
+5. **Active and Expired Discounts**
+   - **Given** the test menu contains one option whose discount is currently within `startsAt <= now < endsAt` and another whose discount has expired
+   - **When** the guest opens the detail page at the recorded test time
+   - **Then** the active option displays its discounted effective price, while the expired option displays its regular price and is not marked as currently discounted; both prices agree with the published API data.
+6. **Location and Address Copy**
+   - **Given** the selected bar has a valid published address and WGS84 coordinates
+   - **When** the guest opens the location section and taps Copy on the address
+   - **Then** the map displays the selected bar's location, the device clipboard contains the exact displayed address, and the user receives visible confirmation of the copy action; other bar details remain accessible.
+7. **Missing Information and Empty Menus**
+   - **Given** a test bar lacks optional phone/description/photos or has no publicly available menu
+   - **When** its detail page loads successfully
+   - **Then** no phone, description, hours, or menu values are invented; missing photos use the default image, a bar with no published menu shows a no-registered-menu message, and a published menu with no available items shows a distinct no-currently-available-items message.
+8. **Bar Detail Failure and Retry**
+   - **Given** the guest has opened a known bar and its detail request is made to fail temporarily
+   - **When** the failure is displayed, the connection is restored, and the guest taps Retry
+   - **Then** the app shows a failure state rather than stale data presented as newly loaded, retains the selected bar, and successfully reloads that bar's details.
 
 ### 4.4 Registering a Menu from a Photo [UAT]
 
@@ -393,38 +405,38 @@ As a bar owner, I want to apply to register my bar or claim an existing register
 
 **Acceptance Criteria:**
 
-1. **Choosing an Application Type**
-   - **Given** a signed-in user starts owner registration
-   - **When** they choose to register a new bar or apply for an existing one
-   - **Then** BottleMap guides them through the appropriate bar identification and business-information steps.
-2. **Entering and Checking Business Details**
-   - **Given** the business-information form is displayed
-   - **When** the applicant enters the required business-registration details, or uses certificate-photo recognition to prefill them
-   - **Then** BottleMap presents the values for confirmation before submission and explains missing or invalid inputs.
-3. **Business Verification Outcomes**
-   - **Given** the applicant requests available business-registration verification
-   - **When** the verification succeeds, does not match, or is temporarily unavailable
-   - **Then** BottleMap shows the corresponding outcome and either continues the permitted application flow or provides correction/retry guidance.
-4. **Optional Application Photos**
-   - **Given** an application permits uploading menu photos or a new-bar cover photo
-   - **When** the applicant selects supported images
-   - **Then** BottleMap attaches the selected files to the corresponding application and displays their upload state; a failed photo upload can be retried for the same application without silently creating a duplicate application.
-5. **Submitting an Application**
-   - **Given** the required application information has been entered and validated
-   - **When** the applicant submits it successfully
-   - **Then** BottleMap shows the application as pending approval, rather than immediately giving the applicant owner privileges.
-6. **Reviewing Application Status**
-   - **Given** an application has been submitted
-   - **When** the applicant opens its status in My Page
-   - **Then** BottleMap distinguishes pending, approved, rejected, and canceled applications and provides the permitted next actions, including cancellation or a new application where applicable.
-7. **Approved Management Access**
-   - **Given** an application has been approved
-   - **When** the user opens their managed bars
-   - **Then** BottleMap shows only the bars they are authorized to manage and offers the relevant menu or bar-management actions.
-8. **Business Verification and Approval Are Distinct**
-   - **Given** the applicant's business-registration information passes the external information check
-   - **When** the registration wizard proceeds or an application is submitted
-   - **Then** BottleMap does not grant bar-management access until the separate operator approval succeeds.
+1. **Choosing the Correct Application Path**
+   - **Given** a signed-in applicant opens Owner Registration
+   - **When** the applicant chooses an existing registered bar from bar-name search or chooses to register a new bar
+   - **Then** the existing-bar path retains the selected bar's identity and proceeds to its ownership application, while the new-bar path requests the proposed bar's name and address; the two choices do not silently switch to each other.
+2. **Business-Information Entry and Review**
+   - **Given** the applicant is entering business details manually or has used business-certificate OCR
+   - **When** the applicant reviews the business-registration number, representative's name and opening date
+   - **Then** all three values can be inspected and corrected before verification or submission; missing values, an invalid 10-digit business number/checksum, or an invalid/future opening date prevent continuation and identify the relevant field. OCR does not submit an application automatically.
+3. **Three Business-Verification Outcomes**
+   - **Given** the pre-application verification service has been configured to return each result in a separate UAT run
+   - **When** the applicant requests business verification
+   - **Then** for `matched` the app shows a verified outcome and Next proceeds; for `not_matched` it shows a mismatch explanation and returns to editable business details on Retry/Check Again; and for `unavailable` it explicitly says verification could not be completed and Continue permits filling the application without claiming approval. No application or management permission is created by this pre-check alone.
+4. **Required Application Photos**
+   - **Given** the applicant is completing an existing-bar or new-bar registration in the Android app
+   - **When** the applicant reaches the menu-photo step with no photo selected, or (for a new bar) reaches the cover-photo step with no photo selected
+   - **Then** **Next** remains disabled until at least one menu photo is selected for either application type and at least one cover photo is selected for a new-bar application. Selected photos are previewed, and removing the last required photo again prevents continuation. An existing-bar application does not require a cover photo. Photo selection alone does not publish a menu.
+5. **Required Photo Upload Failure Without Duplicate Application**
+   - **Given** the applicant has selected all required photos and the server has created a `pending` application, but uploading its menu photos or new-bar cover photo is deliberately interrupted
+   - **When** the applicant restores the connection and retries the same registration
+   - **Then** BottleMap does not show completed-registration success for the failed upload; it reuses the pending application ID, uploads the required photos to that application, and does not create a duplicate application.
+6. **Completed Registration Creates Pending, Not Approval**
+   - **Given** all required business/contact fields and application photos are present and valid, and no conflicting pending request exists
+   - **When** the applicant taps **Apply** and both the application creation and required photo uploads complete successfully
+   - **Then** a single application is visible in My Page with status `pending`, the uploaded menu photos (and new-bar cover photo) belong to that application, and the applicant still cannot edit the bar's published data. A completed business pre-check or created application record alone does not constitute an approved owner.
+7. **Application Status and Next Actions**
+   - **Given** separate test applications are prepared with `pending`, `approved`, `rejected` and `canceled` statuses
+   - **When** their applicants open the application list/details in My Page
+   - **Then** each status is displayed distinctly: `pending` offers cancellation; `approved` leads to the managed bar; `rejected` and `canceled` permit a new application rather than editing the finalized application. Canceling a pending application changes its status to `canceled` after server confirmation.
+8. **Approval and Bar-Specific Authorization**
+   - **Given** one applicant's application has been approved by the operator and a second bar belongs to another account
+   - **When** the approved applicant opens Managed Bars
+   - **Then** only bars they are authorized to manage appear and can be opened for editing; an applicant with only `pending` or an `unavailable` verification result cannot enter another bar's management flow. A successful business-information check alone never grants owner permissions.
 
 ### 4.10 Managing Bar Information and Menus
 
