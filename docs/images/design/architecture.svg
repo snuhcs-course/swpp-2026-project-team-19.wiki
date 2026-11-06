@@ -22,6 +22,7 @@
   <text x="110" y="314" font-size="13" font-weight="600" fill="#0f172a" text-anchor="middle">Owner / operator</text>
   <text x="110" y="334" font-size="12" fill="#334155" text-anchor="middle">menu photo upload</text>
   <text x="110" y="351" font-size="12" fill="#334155" text-anchor="middle">review · publish</text>
+  <text x="110" y="368" font-size="12" fill="#334155" text-anchor="middle">apply · manage bar</text>
 
   <line x1="110" y1="150" x2="110" y2="104" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
 
@@ -49,17 +50,18 @@
   <text x="430" y="244" font-size="12" fill="#334155" text-anchor="middle">search · map / nearby bars · bar menu</text>
   <text x="430" y="262" font-size="12" fill="#334155" text-anchor="middle">menu import · review-and-apply</text>
   <text x="430" y="280" font-size="12" fill="#334155" text-anchor="middle">token check · permissions</text>
-  <text x="430" y="298" font-size="12" fill="#334155" text-anchor="middle">alias search</text>
+  <text x="430" y="298" font-size="12" fill="#334155" text-anchor="middle">alias search · owner applications</text>
 
   <rect x="295" y="370" width="270" height="110" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
   <text x="430" y="402" font-size="17" font-weight="700" fill="#1e3a8a" text-anchor="middle">Menu import processing</text>
   <text x="430" y="426" font-size="12" fill="#334155" text-anchor="middle">background task</text>
-  <text x="430" y="446" font-size="12" fill="#334155" text-anchor="middle">extract → match (rules S1–S3)</text>
+  <text x="430" y="446" font-size="12" fill="#334155" text-anchor="middle">extract → match (rules · LLM · embedding)</text>
   <text x="430" y="464" font-size="12" fill="#334155" text-anchor="middle">→ draft diff → ready for review</text>
 
   <line x1="430" y1="156" x2="430" y2="186" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
   <line x1="430" y1="310" x2="430" y2="366" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="440" y="343" font-size="12" fill="#475569">after upload</text>
+  <text x="440" y="335" font-size="12" fill="#475569">after upload</text>
+  <text x="440" y="351" font-size="12" fill="#475569">or approval</text>
 
   <!-- App to Caddy -->
   <line x1="200" y1="200" x2="291" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
@@ -82,13 +84,27 @@
   <g transform="translate(630,245)">
     <path d="M0,16 A85,16 0 0,1 170,16 L170,104 A85,16 0 0,1 0,104 Z" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
     <path d="M0,16 A85,16 0 0,0 170,16" fill="none" stroke="#10b981" stroke-width="1.5"/>
-    <text x="85" y="56" font-size="17" font-weight="700" fill="#065f46" text-anchor="middle">Menu photos</text>
+    <text x="85" y="56" font-size="17" font-weight="700" fill="#065f46" text-anchor="middle">Photos</text>
     <text x="85" y="78" font-size="12" fill="#334155" text-anchor="middle">S3 · private bucket</text>
-    <text x="85" y="96" font-size="12" fill="#334155" text-anchor="middle">presigned URLs</text>
+    <text x="85" y="96" font-size="12" fill="#334155" text-anchor="middle">menu and bar photos</text>
   </g>
 
   <line x1="590" y1="160" x2="626" y2="160" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
   <line x1="590" y1="305" x2="626" y2="305" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Operator web dashboard (served by the API at /admin) -->
+  <rect x="890" y="30" width="210" height="84" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="995" y="58" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Operator web</text>
+  <text x="995" y="79" font-size="12" fill="#334155" text-anchor="middle">browser · served at /admin</text>
+  <text x="995" y="97" font-size="12" fill="#334155" text-anchor="middle">approve applications</text>
+  <path d="M886,62 H605 V134 H569" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="745" y="54" font-size="13" font-weight="600" fill="#475569" text-anchor="middle">HTTPS</text>
+
+  <!-- NTS business status API -->
+  <rect x="890" y="192" width="210" height="80" rx="10" fill="#f0f9ff" stroke="#0ea5e9" stroke-width="1.5"/>
+  <text x="995" y="224" font-size="16" font-weight="700" fill="#0c4a6e" text-anchor="middle">NTS API</text>
+  <text x="995" y="247" font-size="12" fill="#334155" text-anchor="middle">business status check</text>
+  <path d="M565,232 H886" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
 
   <!-- AI services: CLOVA OCR first, then Gemini -->
   <rect x="890" y="375" width="210" height="80" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.5"/>
@@ -97,7 +113,7 @@
 
   <rect x="890" y="480" width="210" height="80" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.5"/>
   <text x="1010" y="513" font-size="17" font-weight="700" fill="#4c1d95" text-anchor="middle">Gemini API</text>
-  <text x="1010" y="536" font-size="12" fill="#334155" text-anchor="middle">menu items → JSON (LLM)</text>
+  <text x="1010" y="536" font-size="12" fill="#334155" text-anchor="middle">extraction · matching</text>
 
   <path d="M565,415 L886,415" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
   <text x="725" y="406" font-size="12" fill="#475569" text-anchor="middle">① photo</text>
