@@ -1,11 +1,14 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
 ## 2026-11-09 — Iteration 4 Kick-off
+
 **Attendees:** Hojin, Haeul, Jinwoo
+
 **Updates:**
 - **Hojin:** The existing Android owner flow and HE findings need fixes to menu review, save/error feedback, and day-to-day bar operations.
 - **Haeul:** The current backend/operator features are the starting point for an owner web app that works through a link on iOS, Android, and desktop.
 - **Jinwoo:** The existing photo extraction and catalog-matching pipeline needs support for mixed menus, PDF input, uncertain matches, and regression testing.
+
 **Decisions:**
 - Iteration 4 runs November 9–20. Prioritize a working UAT APK and five user stories by November 13; in-class UAT is on November 16 and 18.
 - Add cocktail and food items from menu photos as raw-name entries without forcing canonical whisky matching. Support PDF menus; defer QR and webpage imports pending real-world investigation.
@@ -13,6 +16,7 @@
 - Build an owner web app covering the entire owner journey so iPhone and desktop users can participate without installing Android. Keep real-time actions (temporary closures, sold-out status, single-item edits) on Android; use the web primarily for applications, initial setup, and batch editing. No web-redirect prompts in Android.
 - Prevent duplicate business applications using protected registration-number hashes; compare the certificate business name with the claimed bar during operator approval.
 - Fix high-priority HE/UI issues and update the frontend–backend API contract. Defer category redesign, overseas catalog expansion, bar announcements, and Bar-first discovery.
+
 **Action items:**
 - **Hojin:** Implement Android Owner Operations, quick temporary-closure/sold-out/single-item editing, and photo-review UI fixes; build and verify the November 13 UAT APK.
 - **Haeul:** Implement the complete owner web flow and shared APIs, including applications, authorization, bar details, menu management, PDF upload, review, and publication; add ownership/duplicate safeguards.
