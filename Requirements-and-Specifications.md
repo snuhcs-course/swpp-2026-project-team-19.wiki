@@ -48,6 +48,7 @@
 | 1.7 | 2026-11-06 | Marked the five UAT user stories (4.1, 4.3, 4.4, 4.5, 4.9) in Section 4. |
 | 1.8 | 2026-11-06 | Made the acceptance criteria of UAT stories 4.4 and 4.5 checkable as pass or fail: the photo limits, the button and screen states the app shows, and what each failure shows (I3-P29). |
 | 1.9 | 2026-11-06 | Made the acceptance criteria of UAT stories 4.1, 4.3 and 4.9 checkable as pass or fail. |
+| 1.10 | 2026-11-15 | Revised the acceptance criteria of UAT stories 4.4 (AC4) and 4.5 (AC1–AC5, AC8) for Iteration 4: the review screen changed from line-by-line steps to cards, an unfinished import is resumed or canceled from Menu Management, a menu item can be published without a catalog product and appears in whisky search only after an operator links it (PR #164), and a price chosen in the review replaces the existing price. |
 
 ---
 
@@ -270,9 +271,9 @@ As an approved bar owner or authorized menu operator, I want to add menu items u
    - **When** the owner looks at the upload button ("사진 N장 올리기")
    - **Then** the button is disabled and, for a selected photo that cannot be used, an error message is shown under the photos; with valid photos, tapping it uploads them and opens the processing screen.
 4. **Processing and Resume**
-   - **Given** an import for the bar is still uploading or processing
-   - **When** the owner leaves the flow and opens menu photo upload again
-   - **Then** BottleMap shows "진행 중인 메뉴판 작업이 있어요" with a "기존 작업 확인" button, the upload button is disabled, and "기존 작업 확인" opens the existing import with its current status instead of starting a new one.
+   - **Given** an import for the bar is still being analysed or is waiting for review
+   - **When** the owner leaves the flow and opens "메뉴 관리" again
+   - **Then** the "사진으로 메뉴 추가" section shows "메뉴판 분석 중 · 작업 확인하기" or "추가할 메뉴 확인하기" together with "취소하기", and no entry for uploading new photos; tapping the entry opens the existing import in its current state instead of starting a new one, and "취소하기" cancels the import after a confirmation, after which "메뉴판 사진으로 추가하기" is available again.
 5. **Failure Handling**
    - **Given** the upload request fails, or the server could not read the photos
    - **When** the failure is received
@@ -288,24 +289,24 @@ As an approved bar owner or authorized menu operator, I want to inspect and corr
 
 1. **Reviewing Extracted Lines**
    - **Given** a menu-photo import is ready for review
-   - **When** the owner opens a line to review
-   - **Then** BottleMap shows which photo and line it came from (for example "메뉴판 1 · 첫째 줄"), the text read from the photo, the proposed product, and the price and pour size ("가격 확인 필요" when no price was read), with a "원본 사진 보기" button that opens the original photo.
+   - **When** the owner opens the review ("추가할 메뉴 확인하기")
+   - **Then** the "사진으로 메뉴 추가" screen shows the counts 게시 가능, 확인 필요 and 게시 제외, and each card that needs confirmation shows which page and line it came from, a crop of the menu photo, and the name and price that were read ("가격 미인식" when no price was read); tapping the crop opens the original photo.
 2. **Resolving Uncertain Products**
-   - **Given** a line has several candidate products or no confirmed match
-   - **When** the owner reviews the line
-   - **Then** the owner can pick one of the listed candidates, search the catalog by name, register a new product, or skip the line, and the line stays unreviewed until one of these is chosen; BottleMap never confirms such a line by itself.
+   - **Given** a line was not matched to exactly one product: BottleMap guessed one whisky, found several candidates, or found no whisky in its list
+   - **When** the owner reviews that card
+   - **Then** the owner confirms the guess ("맞아요"), picks one candidate and taps "확인", or confirms the name that was read as a new menu item ("새로운 메뉴예요"); the card stays under "확인이 필요해요" until one of these is done, and BottleMap never confirms such a line by itself. A card that is ready to publish can be left out with "이번 게시에서 제외".
 3. **Correcting Prices and Pour Sizes**
-   - **Given** a line has a missing or wrong price or pour size
-   - **When** the owner opens its price step
-   - **Then** the owner can enter a price for each pour size, and the line cannot be saved until every option has a price.
+   - **Given** a line whose price was not read ("가격 미인식"), or whose price or pour-size options are wrong
+   - **When** the owner edits the options of that card
+   - **Then** the owner can enter a price for each pour-size option; saving while an option has no price shows "가격을 확인해 주세요." and the card stays under "확인이 필요해요", and once every option has a price the card moves to "바로 등록할 수 있어요" with those prices.
 4. **Publication Confirmation**
-   - **Given** the owner has reviewed lines of an import
-   - **When** they go to the publish step
-   - **Then** while any line is unreviewed, BottleMap shows how many remain ("N줄 남았어요") and the publish button is disabled; when none remain, the "메뉴 게시" screen shows how many items will be added and skipped, and the menu changes only when the owner taps "메뉴 N개 게시".
+   - **Given** the owner is reviewing an import
+   - **When** they go to the publish button at the bottom
+   - **Then** while any card needs confirmation, the button is disabled, shows the progress (for example "검수 0/5 완료"), and says how many items must be reviewed first; when none remain, "모두 확인했어요." is shown and the button becomes "게시하기". Tapping it opens the "이대로 게시할까요?" dialog with the counts of whiskies, other menu items and excluded items, and the menu changes only when the owner taps "게시하기" in that dialog.
 5. **Successful Publication**
-   - **Given** the owner has tapped "메뉴 N개 게시"
+   - **Given** the owner has tapped "게시하기" in the dialog
    - **When** the server accepts the import
-   - **Then** BottleMap shows "메뉴에 N개를 더했어요", and the added items appear on the bar's menu and in customer search for those whiskies.
+   - **Then** BottleMap shows "메뉴에 N개를 더했어요" with the numbers of added and excluded items, and the added items appear on the bar's menu. A whisky linked to a catalog product appears in customer search for that whisky right away; a new menu item with no catalog product appears only on the bar's menu until an operator links it ("새로 등록한 위스키는 운영자가 확인한 뒤부터 위스키 검색에 나와요").
 6. **Failed Publication**
    - **Given** publication fails, for example because the device is offline
    - **When** BottleMap receives the failure
@@ -316,8 +317,8 @@ As an approved bar owner or authorized menu operator, I want to inspect and corr
    - **Then** existing items that are not in the photos stay on the menu, and their pour-size options and discounts are unchanged.
 8. **Different Price for an Existing Item**
    - **Given** a photo line matches an item already on the menu but shows a different price
-   - **When** the owner reviews that line
-   - **Then** the line shows "가격이 달라요" with the photo price and the current price, and after publishing, items whose price still differs are listed on the completion screen ("메뉴판과 가격이 다른 메뉴 N개") with a link back to the bar to edit them; BottleMap does not report such prices as updated.
+   - **When** the owner reviews that card
+   - **Then** the card shows "가격을 선택해 주세요" with the current price and the menu-photo price marked "New"; the price the owner chooses is the one that is published, the publish dialog counts it ("기존 가격 변경 N건"), and after publishing the bar's menu shows the chosen price.
 
 ### 4.6 Resolving Different Names for the Same Whisky
 
