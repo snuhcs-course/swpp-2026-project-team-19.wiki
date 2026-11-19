@@ -29,6 +29,7 @@
   - [4.1 Plan](#41-plan)
   - [4.2 Results](#42-results)
   - [4.3 Check on the Deployed Server](#43-check-on-the-deployed-server)
+  - [4.4 Iteration 4 Re-evaluation (I4-P46)](#44-iteration-4-re-evaluation-i4-p46)
 - [5. Acceptance Testing (from Iteration 3)](#5-acceptance-testing-from-iteration-3)
   - [5.1 Plan](#51-plan)
   - [5.2 Results (Iteration 4)](#52-results-iteration-4)
@@ -53,6 +54,7 @@
 | 1.10 | 2026-11-06 | Updated the AI unit-test results to the end of Iteration 3: 253 tests in 12 files, coverage per component (2.2.3, I3-P54). Added the I3-P30 extraction results (NFR-1/NFR-2): hybrid extraction r1–r3 on the 33 unseen photos, verdicts, per-run and per-bar numbers, latency, and an extraction failure analysis (4.2); updated the settings, run log and status note (4.1, Section 4). Added the end-to-end matching results (extraction output as input, r1–r3) to 4.2 and the finished `full` tools r3 run. |
 | 1.11 | 2026-11-06 | Updated the test process for Iteration 3 (1.1–1.5), the backend plan and results at 2503 tests (2.1.2, 2.2.2), matched the test cases to the revised acceptance criteria and added I3 cases (3.2–3.6), and wrote the UAT plan (5.1). |
 | 1.12 | 2026-11-15 | Rewrote the UAT plan (5.1) for the Iteration 4 class sessions: it now follows the UAT sheet submitted on 2026-11-13 (79 rows) and [[Requirements and Specifications]] v1.10, with the devices, bars and data the sheet uses, and the run order 4.1 → 4.3 → 4.9 → 4.4 → 4.5. |
+| 1.13 | 2026-11-19 | Added 4.4, the Iteration 4 re-evaluation on the frozen I3 set (I4-P46, I4-P50): what changed and was measured, the commands, NFR-1 to NFR-4 for prompt v2 and the I4 matching with the server steps, non-whisky classification, end-to-end results, the false-merge safeguards, AI usage and human verification, the UAT check for AI failures (I4-P41), and remaining issues. Updated the status note of Section 4. |
 
 ---
 
@@ -810,7 +812,7 @@ The server-side cases OW-01 to OW-13 are retained from I2. From I3, the owner sc
 
 Task I3-P30 tests the two AI steps of menu import on bars the pipeline has never seen: **extraction** (menu photo → menu lines) and **matching** (menu line → catalog product). Everything below was fixed in [`ai/docs/i3_eval_freeze.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/i3_eval_freeze.md) before the first run on these bars (section 3 for extraction, 2026-10-28; sections 4.1–4.10 for matching, 2026-10-29), and the results were not used to pick runs or change code.
 
-> **Status (2026-11-05).** Both halves are complete. Matching (P10, label input) and extraction (hybrid extraction r1–r3, NFR-1/NFR-2, run after the Heuristic Evaluation on 2026-11-04 with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md)) are reported in 4.2. A first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The end-to-end matching runs (extraction output as input instead of the labels, r1–r3) ran on 2026-11-05 and are reported in 4.2 under End-to-End Matching.
+> **Status (2026-11-05).** Both halves are complete. Matching (P10, label input) and extraction (hybrid extraction r1–r3, NFR-1/NFR-2, run after the Heuristic Evaluation on 2026-11-04 with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md)) are reported in 4.2. A first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The end-to-end matching runs (extraction output as input instead of the labels, r1–r3) ran on 2026-11-05 and are reported in 4.2 under End-to-End Matching. The Iteration 4 re-evaluation on the same set (I4-P46, 2026-11-17) is in 4.4.
 
 ### 4.1 Plan
 
@@ -1106,6 +1108,121 @@ Task I3-P50 checks that the matching measured in 4.2 is what an owner gets on th
 - **The tool-calling layer found lines the rules could not**, for example Macallan 12 Sherry Oak, Wild Turkey 101 8 Year, Russell's Reserve Single Barrel, Royal Salute 21, Rittenhouse, Nikka Frontier and Hibiki Harmony.
 - **Extraction issues seen:** the 쏘댓page2 photo is a table with 30 ml, 60 ml and bottle columns; one product was split into two lines and some 60 ml and bottle prices were shifted to the neighboring line. Hennessy VSOP and XO (cognac) were extracted and stayed without candidates, so the owner removes them as not whisky. Both belong to the extraction evaluation (NFR-1/NFR-2).
 - **Limits:** five photos, one run, line matching done by one person; Gemini usage was not counted per call (only the server log has it).
+
+### 4.4 Iteration 4 Re-evaluation (I4-P46)
+
+Iteration 4 changed both AI steps: extraction prompt v2 tags every menu line as whisky, cocktail, food or other and keeps non-whisky lines out of matching (I4-P12, #162); the matching rules read more menu spellings (#158, I4-P18, #177); and three steps now run on the server after the LLM layer: embedding candidates (I3-P40), linking guards (I4-P18, P38) and stored review states (I4-P24). Task I4-P46 measures these on the same frozen set, with the same metrics and thresholds as 4.1, so every number below can be read next to 4.2.
+
+- Commands and scope: [`ai/docs/p46_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p46_run_commands.md)
+- Results: [`ai/runs/2026-11-17_p46/p46_metrics.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-11-17_p46/p46_metrics.md) and `p46_metrics.json`, run on `184fb307`, merged in PR #193 (`3649140a`)
+
+> **The I3 frozen set (the 8 bars and 33 photos of 4.1) is no longer unseen.** In I3 it was frozen before any run, so no rule, alias, prompt or catalog entry had been made from it. The Iteration 4 rule changes were written as general rules from the dev bars (5 bars, 836 lines), but after the I3 results and their error types on this set were known. There were no new bars to collect: the team had already visited every bar in Gwanak-gu that is there to serve drinks, so the set was reused (decided 2026-11-09). The changes it shows are "these spellings are now handled", not a measured gain on new bars. After the results were seen, no code, prompt, label or gold was changed and measured again; fixes seen here are listed in Remaining Issues. Since every bar in the district is already in our data, they can only be measured on menus no rule has seen yet, such as menus that owners upload during the alpha and beta tests or menus of bars outside Gwanak-gu.
+
+#### What Was Measured
+
+| Part | Changed since I3 | In P46 |
+|---|---|---|
+| Extraction prompt v1 | Nothing (code, prompt, model) | Not rerun. The I3-P30 runs (4.2) are the baseline |
+| Extraction prompt v2 (I4-P12) | New | r1–r3, 99 Gemini calls. The CLOVA OCR answers cached by I3-P30 are reused, so v1 and v2 read the same OCR lines |
+| Matching rules (`staged.py`) | #158, I4-P18 | Once (deterministic, no API) |
+| LLM layer M3a | Nothing | r1–r3. A request identical to an I3 request reuses the I3 answer (`--seed-cache`); only lines whose rule result changed are sent again |
+| Embedding candidates, linking guards, stored status | New on the server | Measured with `--server-steps` (the "+ server steps" rows) |
+
+- **Catalogs.** `asis` and `full` are byte-identical to I3 (digests `7c65fa51…`, `633682b4…`), so they compare directly with 4.2; NFR-3 is judged on `full`. A third catalog, `ops`, is what the server loads (service catalog + the I3 additions) minus the menu-spelling aliases of the bar being measured. Its 61 added products and Korean aliases were made after seeing the I3 gold, so `ops` numbers are descriptive only. The two 연림 branches share one menu and are treated as one bar when aliases are removed.
+- **Non-whisky gold.** The I3 labels list whisky lines only. [`eval/mixed_lines_i3_v1.json`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/eval/mixed_lines_i3_v1.json) adds the 14 non-whisky lines of 2 photos (with the 6 `non_whisky` items already in the labels: 20 lines). It was written from the photos **before** prompt v2 was run on them, and `p46_extract.py` refuses to run until its `reviewed` field is filled.
+
+#### Test Command
+
+Run on the AI owner's PC from the repository root, in the order of `p46_run_commands.md` sections 1–5. Before any API call, the rules-only results had to reproduce the expected table (`asis` 472/564, `full` 500/646, `ops` 511/646, one FM each); they did.
+
+```
+# Matching, label input: rules once, then rules + M3a r = 1..3 (c = asis | full | ops)
+python ai/eval/i3_match_eval.py --set i3 --catalog {c} --server-steps --json $P/match/{c}_label_rules.json
+python ai/eval/i3_match_eval.py --set i3 --catalog {c} --llm --cache $P/cache_{c}_label_r{r} \
+    --seed-cache <I3 run>/cache_c2_{asis|full}_llm_r{r} --server-steps --max-calls 60 --json $P/match/{c}_label_llm_r{r}.json
+# Extraction, prompt v2: check (no API), three runs, score
+python ai/eval/p46_extract.py --out $P/hybrid_v2_i3 --check
+python ai/eval/p46_extract.py --out $P/hybrid_v2_i3 --runs 1 2 3 --max-calls 100
+python ai/eval/score.py --set i3 $P/hybrid_v2_i3
+# End to end: v2 extraction run r -> rules + M3a run r (full, ops); asis rules only
+python ai/eval/i3_match_eval.py --set i3 --catalog {full|ops} --extraction $P/hybrid_v2_i3 --run {r} --llm \
+    --cache $P/cache_{c}_e2e_r{r} --server-steps --max-calls 60 --json $P/match/{c}_e2e_llm_r{r}.json
+# Report
+python ai/eval/p46_report.py --out $P --extraction v2=$P/hybrid_v2_i3 --extraction v1=<I3 run>/hybrid_i3 --matching $P/match/*.json
+```
+
+`$P` is `ai/runs/2026-11-17_p46`. Models, thinking levels and the M3a prompts are those of 4.1 (`gemini-3.5-flash-lite` thinking `medium` for extraction, `gemini-3.1-flash-lite` thinking `low` for M3a). Photos, extraction records and caches are not committed (same as I3).
+
+#### Results
+
+**Verdicts (label input unless stated).**
+
+| Check | I3 (4.2) | I4 | Threshold | Result |
+|---|---|---|---|---|
+| NFR-1 name F1 (strict), r1–r3 | v1 0.931 [0.905–0.950] | **v2 0.935** [0.934–0.936] | ≥ 0.90 | **Met** |
+| NFR-2 price accuracy, r1–r3 | v1 0.966 [0.959–0.976] | **v2 0.959** [0.947–0.972] | ≥ 0.95 | **Met** (0.007 below v1) |
+| NFR-3 Top-1, `full` | 0.771 (498/646) | **0.774** (500/646), identical in every run and with server steps | ≥ 0.90 | **Not met** |
+| NFR-4 false merge, `full` and `asis` | 0.0015 (1/675) | **0.0015** (1/675), every run | ≤ 0.02 | **Met** |
+| Acceptance error, `asis`, max of r1–r3 | 0.0119 | 0.0119 | > 0.02 removes LLM marks | Not triggered |
+| Top-1 on `ops` (descriptive) | — | 0.791 (511/646) | — | — |
+
+**Owner's work: hard lines per photo** (choose + register + wrong; reference < 5; mean of r1–r3).
+
+| Catalog | I3 rules | I3 rules + M3a | I4 rules | I4 rules + M3a | **I4 + server steps** |
+|---|---|---|---|---|---|
+| `full` | 3.00 | 1.98 | 2.94 | 1.95 | **1.68** |
+| `asis` | 4.70 | 4.17 | 4.64 | 4.14 | **3.96** |
+| `ops` (descriptive) | — | — | 2.52 | 1.86 | **1.59** |
+
+**Non-whisky lines (prompt v2, I4-P12).** Over the 99 records (33 photos × 3 runs): non-whisky lines read as whisky fall from **39 of 60** (v1) to **22 of 60** (v2), and **no whisky line is sent away as non-whisky** in either prompt, so v2 cannot drop a whisky line from matching. v2 pairs slightly fewer whisky lines (2775/2916 against 2807/2916 for v1), which is inside the name F1 above.
+
+**End to end** (v2 extraction output as input, `full`, rules + M3a + server steps, r1–r3): Top-1 on paired lines **0.765** [0.764–0.766] (I3 v1: 0.760); counting a gold line that extraction missed as a failure **0.740** [0.735–0.743] (I3 v1: 0.744); FM 1 in every run; hard lines per photo 1.75.
+
+**What changed the two Top-1 lines** (498 → 500 on `full`, rules, found by comparing every line with the I3 result):
+
+| Line | I3 | I4 | Change |
+|---|---|---|---|
+| "Arran Machrie Moor CS" (014 photo 5) | Candidates, owner chooses | Auto-confirmed Arran Machrie Moor Cask Strength (correct) | #158 reads "CS" as Cask Strength |
+| "Balvenie 14y Week of Peat" (014 photo 10) | Candidates, owner chooses | Auto-confirmed The Balvenie 14 The Week of Peat (correct) | Edition words read separately from the brand and age (one of the I4 rule changes #157, #158) |
+
+A third line, "기원 Smoked CS" (`unknown`), went from no candidate to candidates; its gold has no single product, so Top-1 does not count it. No new false merge appeared.
+
+**Why NFR-3 is still not met.** The LLM layer, the embedding step and the guards only add candidates or take a confirmation away; by design nothing after the rules confirms a line, so they cannot raise Top-1. Top-1 is set by what the rules confirm on their own, and the misses are the causes of 4.2 (one-tap lines, edition ambiguity, spellings with no alias). Their effect shows up instead as fewer lines the owner must work on (1.68 per photo on `full`).
+
+#### False-Merge Safeguards
+
+A false merge (a wrong product confirmed and published without anyone seeing it) is the error this project treats as the most costly, so the pipeline is built so that only the most certain step can confirm:
+
+| Safeguard | What it does | Evidence |
+|---|---|---|
+| Only rules confirm | Only rule matches confirm a line. The LLM layer (M3a / tools) and the embedding step only add candidates, with at most a confirmation mark that the owner taps | Top-1 and FM are identical in the rules, + M3a and + server-steps rows of every run (4.2, P46) |
+| Safety rule E1 (I3-A4) | Short Hangul names and unseen editions are not confirmed | Removed 2 of the 3 false merges of C0/C1 (4.2, rules by configuration) |
+| Linking guards (I4-P18, P38) | Applied last. `unverifiedProduct` (always on): a product nobody has checked is never confirmed. `incompleteName` (measurement only): a brand-only or brand-and-age spelling shared by siblings goes to the owner | `ai/regression/guard_effect.py`: `incompleteName` would take the confirmation from 7 of 675 I3 lines and 6 of 836 dev lines, all of them correct, and from none of the false merges, so menu import does not turn it on |
+| Review states (I4-P24) | Lines with no candidate, several candidates or an uncertain match are stored as needing review and cannot be published automatically | `ai/regression/test_review_states.py` |
+| Acceptance-error action rule (4.1) | If the owner accepting every marked candidate would exceed 2% errors on `asis`, LLM candidates lose the mark | Max 0.0119 in I3 and I4: not triggered |
+| Reviewer pick check (I4-A7, #175) | When a review is submitted, the owner's pick is compared with `check_pick` (spec 8.7) | `backend/tests/test_menu_review_apply_api.py` (#175) |
+| CI regression (I4-P6, P19, P25, P30) | 15 labeled photos replayed offline through the server code (`ai/regression/regression.py`); Korean/English, age and edition name cases made from the catalog with false-merge and false-split assertions (`name_cases.py`); the mixed-menu report (`mixed_report.py`); six photo/PDF UAT inputs with a rerunnable script (`backend/scripts/run_uat_inputs.py`, #178) | The regression, name-case and report tests run in the AI CI on every PR; 376 passed, 1 skipped at the P46 commit |
+
+**The one remaining false merge** is the same line as in I3: "Ardbeg Anthology" (014, gold `unknown`) confirmed as Ardbeg Anthology 14. The menu gives no age and the series has several, but the catalog has only the 14-year edition, so neither the rules nor the `incompleteName` guard (which looks for siblings) can see a doubt. A rule "no age on the menu but the product has one → do not confirm" would catch it. It is fixed in Iteration 5 (Remaining Issues), and since it was found on this set, its effect is not measured here.
+
+#### AI Usage and Human Verification
+
+| Step | Done by AI | Checked by a person |
+|---|---|---|
+| Evaluation code (`p46_extract.py`, `p46_report.py`, `--server-steps` in `i3_match_eval.py`) and its unit tests | Claude Code wrote the code from tasks Jinwoo Park specified | Reviewed on PR #193 before merge (1.5); the rules-only numbers had to match the expected table before any API run |
+| I3 extraction labels and matching gold (reused) | Two independent Claude labelers and a judge (4.1) | Jinwoo Park reviewed every item against the photos |
+| Non-whisky gold for I4 (`mixed_lines_i3_v1.json`) | Claude wrote the 14 lines from the photos, before prompt v2 was run | Jinwoo Park checked the 14 lines and the 28 photos without a non-whisky line against the photos on 2026-11-18; nothing changed. The file records this in `reviewed`, and the extraction runner stops without it |
+| Running the evaluation | Commands from `p46_run_commands.md` | Run on Jinwoo Park's PC. Every line was compared with the I3 result by script to find what changed (the two Top-1 lines and the unchanged false merge above) |
+| Interpretation (this section) | Drafted with Claude | Reviewed by Jinwoo Park before publishing |
+
+**UAT (I4-P41).** In the class UAT of 2026-11-16 (79 rows) and the TA's session of 2026-11-18 (32 rows), no failure was traced to extraction or matching, so I4-P41 added no regression fixture. The one AI-adjacent remark, that "ardbeg10" written without a space finds nothing, is the normalization of customer search queries in the backend, not menu matching, and is handled there. The UAT results are in 5.2.
+
+#### Remaining Issues
+
+- **NFR-3 (0.774 against 0.90).** Raising it needs the rules or a later step to confirm more lines safely, a larger catalog with more spellings, or a stronger model whose answers are trusted to confirm. Any of these has to be measured on menus no rule has seen (see the note at the top of 4.4).
+- **Prompt v2 is not the server default** (`EXTRACTION_HYBRID_PROMPT=v1`). It meets NFR-1/NFR-2 and cuts the non-whisky lines sent to matching from 39 to 22 of 60, but on one handwritten menu (테일오브테일즈 photo 7) it assigns prices to the wrong lines, and it is slower than v1 (median 17.8 s → 22.4 s per photo on the 15 regression photos).
+- **Known issues found on this set.** The pipeline still has these; they are fixed in Iteration 5 together with the prompt v2 fix above, and the gain is not reported on this set: the age rule for the Anthology false merge; bare-age aliases ("글렌모렌지 14년"); the Glenmorangie Original 12-year age in the catalog; tables with 30 ml / 60 ml / bottle columns.
+- **Limits.** The set is reused (above); all labelers are Claude, reviewed by one person; `ops` is descriptive; v1 and v2 latencies were measured on different days.
 
 ## 5. Acceptance Testing (from Iteration 3)
 
