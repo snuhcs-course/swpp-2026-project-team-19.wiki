@@ -57,6 +57,7 @@
 | 1.13 | 2026-11-19 | Added 4.4, the Iteration 4 re-evaluation on the frozen I3 set (I4-P46, I4-P50): what changed and was measured, the commands, NFR-1 to NFR-4 for prompt v2 and the I4 matching with the server steps, non-whisky classification, end-to-end results, the false-merge safeguards, AI usage and human verification, the UAT check for AI failures (I4-P41), and remaining issues. Updated the status note of Section 4. |
 | 1.14 | 2026-11-20 | Corrected the UAT note in 4.4: the "ardbeg10" miss came from the Android bar-detail menu search, fixed in #188, not from backend search. |
 | 1.15 | 2026-11-20 | Rewrote the UAT plan (5.1) for Cycle 2 on 2026-11-23: the 42-row sheet, two lanes run at the same time, the test data, the mapping of each criterion to the Cycle 2 rows or to Cycle 1 alone, and the app wording changed in #188. Filled in the UAT results (5.2) for Cycle 1 (2026-11-16) and the TA's session (2026-11-18): counts per story, failures with their causes and fixes, rows not tested, criteria parts not covered by UAT, and differences from the criteria. |
+| 1.16 | 2026-11-20 | Updated the AI unit and integration tests for Iteration 4 (2.1.3, 2.2.3): the `ai/regression` component and its 90% target, the regression and integration checks of I4-P6, P12, P19, P24, P25, P30, P37 and P38 with their pass conditions, the AI-owned server tests that run in the backend CI, and the results on `main` `d490865` (381 tests, 380 passed, 1 allowed skip; coverage per component; regression, name-case and mixed-menu results). |
 
 ---
 
@@ -261,7 +262,7 @@ Database tests run against a separate PostgreSQL test database named by `POSTGRE
 
 ##### Coverage Goals by Architectural Layer
 
-Coverage is measured per module directory. The targets were set on 2026-10-20, before the new extraction tests were added.
+Coverage is measured per module directory. The first four targets were set on 2026-10-20, before the new extraction tests were added; the `ai/regression` target was added in Iteration 4 with the regression check (I4-P6).
 
 | Component | Line + branch coverage goal | Why |
 |---|---:|---|
@@ -269,15 +270,44 @@ Coverage is measured per module directory. The targets were set on 2026-10-20, b
 | `ai/ocr` (CLOVA calls, line rebuilding, hybrid extraction) | ≥ 55% | Core parsing is tested; the remaining code is the live API call path and command-line entry points. |
 | `ai/eval` (scoring and labeling tools) | ≥ 55% | The scoring functions are tested; the labeling tools are mostly interactive scripts. |
 | `ai/extract` (Gemini extraction) | ≥ 55% | Retry, timeout and parsing logic is tested with a fake client; the command-line entry point is not. |
+| `ai/regression` (regression check, name cases, mixed-menu report; Iteration 4) | ≥ 90% | It is the check that fails a pull request when a change makes a correct line wrong or adds a false merge, so its own code must be tested. |
 
 The code that runs on the server (`backend/app/extraction`, `backend/app/matching`) is covered by the backend target (98%), not by these goals.
 
 ##### Scope & Exclusions
 
-- **Included:** the four directories above and the CI check (`ai/ci`). Each directory is a coverage source root, so a new module that no test imports is reported at 0% instead of being left out.
+- **Included:** the five directories above and the CI check (`ai/ci`). Each directory is a coverage source root, so a new module that no test imports is reported at 0% instead of being left out.
 - **Excluded on purpose** (listed in `ai/ci/coveragerc`): test files, and 13 one-off experiment runners and report scripts that are run by hand (for example `ai/eval/e2e_report.py`, `ai/extract/run_experiment.py`).
 - **Covered elsewhere:** `ai/catalog` is seed data, checked by the backend seed tests.
 - **Live test:** `test_live_clova_call` calls the real CLOVA OCR API and runs only when CLOVA keys are set; CI does not set them.
+
+##### Regression and Integration Checks (Iteration 4)
+
+These checks run the server's own extraction and matching code (`backend/app/extraction`, `backend/app/matching`) offline, with recorded model answers, so they need no API key or photo and run in the `AI / unit tests` job on every pull request that touches AI or the server's matching code. The 15 photos are from the development bars (Iterations 1–2, `ai/regression/selection.json`), whose spellings the rules and aliases were made from, so they guard against regressions and are not an accuracy evaluation; the accuracy evaluation on the frozen set is in Section 4.
+
+| Check (task) | What it runs | Pass condition |
+|---|---|---|
+| Extraction replay (I4-P6, `regression.py`) | The recorded Gemini answers of the 15 labeled photos (29 records) through the server's conversion code, scored with `ai/eval/score.py`, with pour sizes compared too | Every score equals `baseline.json` exactly; a difference means the schema, the conversion or the scorer changed |
+| Rule matching (I4-P6, `regression.py`) | Every labeled line of the 15 photos through the server's rules (S1–S3) against the seed catalog, as deployed and with these bars' own menu spellings removed (`heldout`) | No correct line becomes wrong and no new false merge appears; a line may only get better |
+| Name cases (I4-P19, `name_cases.py`) | Names made from the catalog: one bottle in Korean and English, with its ages and editions as menus write them | No false merge, no false split, no lost candidate, no confirmed name for an age the brand does not have; at least 95% of the names confirmed |
+| Review states (I4-P24, `test_review_states.py`) | The stored review state of every line of the 15 photos | Only `confirmed` lines are stored as `exact_match`, and every confirmed line is the right product |
+| Non-whisky lines (I4-P12, `test_line_categories.py`) | Prompt v2 categories on the recorded answers | A non-whisky line never reaches product matching |
+| Incomplete-name guard (I4-P38, `guard_effect.py`) | The rules with and without the guard on the 836 development lines | The guard only takes confirmations away; its measured effect (6 lines, all correct, no false merge) is pinned |
+| Mixed-menu report (I4-P25, `mixed_report.py`) | Every line of the 15 photos, whisky and non-whisky, in the recorded prompt v1 and v2 runs | Reported, not enforced: line recall, extra-line rate, price accuracy, duplicate-line rate, classification errors |
+
+Two runners call the real APIs and are run by hand, not in CI: `ai/regression/run_extraction.py` makes new prompt v1/v2 records of the 15 photos (I4-P12), and `backend/scripts/run_uat_inputs.py` runs the six photo and PDF inputs of the UAT and reports name, price, latency and failure reason (I4-P30, #178).
+
+**AI-owned server code.** The Iteration 4 AI code that runs on the server is tested in the backend tests and counted in the backend results (2.2.2). Every file uses fake CLOVA and Gemini clients:
+
+| Area (task) | Test file |
+|---|---|
+| Prompt v2 categories, non-whisky lines kept out of matching (I4-P12) | `backend/tests/test_hybrid_v2_extraction.py` |
+| PDF menus: text-layer and scanned pages, rotated, encrypted and cut-short files (I4-P13) | `backend/tests/test_pdf_extraction.py` |
+| PDF limits: failed pages, model calls, retries and time per PDF (I4-P37) | `backend/tests/test_pdf_guards.py` |
+| Linking guards: unverified product, incomplete name (I4-P18, P38) | `backend/tests/test_linking_guards.py` |
+| Review states (I4-P24) | `backend/tests/test_review_state.py` |
+| Matching rules S1–S3, with the Iteration 4 spellings (#158, I4-P18, #177) | `backend/tests/test_resolve_staged.py` |
+| UAT input runner (I4-P30) | `backend/tests/test_run_uat_inputs.py` |
 
 ##### Reproducible Commands
 
@@ -439,6 +469,8 @@ Known slow runs: from PR #37 until PR #59, the test step sometimes took 5–14 m
 |---|---|---|---|---|
 | 2026-10-21 | `3690b8b` / push to `main` (PR #55, catalog seed change) | `AI / unit tests` (commands in 2.1) | 141 tests: 140 passed, 0 failed, 1 skipped (allowed); check passed | [AI CI run #52](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39471856310) |
 | 2026-11-05 | `54368b4` / `main` at the end of Iteration 3 | The CI commands in 2.1 (`pytest ai … --cov`, then `ai/ci/check_test_report.py`), run locally on Python 3.13 with no API keys | **253 tests: 252 passed, 0 failed, 1 skipped (allowed); check passed** | Local run (same commands and `min_tests` 141 as CI) |
+| 2026-11-18 | `3649140a` / push to `main` (PR #193, I4-P46) | `AI / unit tests` (commands in 2.1) | Passed; `min_tests` is 381 | [AI CI run #1856](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44262343991) |
+| 2026-11-20 | `d490865` / `main` at the end of Iteration 4 (no AI-relevant path changed since `3649140a`) | The CI commands in 2.1, run locally on Python 3.12 with no API keys | **381 tests: 380 passed, 0 failed, 1 skipped (allowed); check passed** | Local run (same commands and `min_tests` 381 as CI) |
 
 Later pushes to `main` that change no AI-relevant path (for example `15cae69`, an Android change) run only `AI / changes`, and `AI / unit tests` is skipped by design. The AI code is the same at `15cae69` as at `3690b8b`.
 
@@ -453,6 +485,19 @@ The check was also run locally against weakened tests on 2026-10-20 (not on GitH
 | Break `ai/eval/score.py` | pytest fails (4 tests) |
 
 ##### Coverage by Component
+
+**Iteration 4 (2026-11-20, `d490865`).** Same commands, local run:
+
+| Component | Frameworks | Target | Actual | Change since Iteration 3 |
+|---|---|---|---|---|
+| `ai/match_llm` | pytest, pytest-cov | 90% | 90.5% | — |
+| `ai/ocr` | pytest, pytest-cov | 55% | 62.6% | — |
+| `ai/eval` | pytest, pytest-cov | 55% | 77.8% | +3.5 points: tests for the I4-P46 tools `p46_extract.py` (94%) and `p46_report.py` (95%); `i3_match_eval.py` 62% → 67% with `--server-steps` |
+| `ai/extract` | pytest, pytest-cov | 55% | 88.2% | — |
+| `ai/regression` | pytest, pytest-cov | 90% | **96.0%** | New: `regression.py` 96%, `name_cases.py` 92%, `mixed_report.py` 98%, `guard_effect.py` 96%, `run_extraction.py` 98% |
+| **All AI code** | | | 79% (4,542 statements, 1,436 branches) | |
+
+All five meet their targets.
 
 **Iteration 3 (2026-11-05, `54368b4`).** Same commands, local run:
 
@@ -480,6 +525,33 @@ All four meet their targets. The server-side matching code (`backend/app/matchin
 All four meet their targets. `ai/eval` is close to its target; most of its uncovered code is in the labeling tools `label_ocr_check.py` and `build_labels_v1_1.py`. `ai/extract` was at 52% before retry and timeout tests were added on 2026-10-20.
 
 ##### Test Counts & Known Failures
+
+**Iteration 4 (2026-11-20, `d490865`): 381 tests in 21 files, all passing except the same allowed skip.** New since Iteration 3:
+
+| AI test area | Test file | Tests | Result |
+|---|---|---:|---|
+| Regression check: extraction replay and rule matching on 15 photos (I4-P6) | `ai/regression/test_regression.py` | 55 | Passed |
+| Mixed-menu report (I4-P25) | `ai/regression/test_mixed_report.py` | 13 | Passed |
+| Review states (I4-P24) | `ai/regression/test_review_states.py` | 10 | Passed |
+| Name cases: Korean/English, ages, editions (I4-P19) | `ai/regression/test_name_cases.py` | 9 | Passed |
+| Non-whisky lines kept out of matching (I4-P12) | `ai/regression/test_line_categories.py` | 8 | Passed |
+| Extraction runner (I4-P12) | `ai/regression/test_run_extraction.py` | 7 | Passed |
+| Incomplete-name guard effect (I4-P38) | `ai/regression/test_guard_effect.py` | 1 | Passed |
+| I4-P46 extraction runner | `ai/eval/test_p46_extract.py` | 9 | Passed |
+| I4-P46 report | `ai/eval/test_p46_report.py` | 8 | Passed |
+| Added to existing files (`test_i3_match_eval.py` +6 for `--server-steps`, `test_p30_extract.py` +2) | | 8 | Passed |
+| The 12 Iteration 3 files | | 253 | 252 passed, 1 skipped |
+| **AI total** | **21 files** | **381** | **380 passed, 0 failed, 1 skipped** |
+
+**Regression results on `d490865`** (`python ai/regression/regression.py`, `name_cases.py`, `mixed_report.py`; offline). These are the development photos, so the numbers show that nothing regressed, not accuracy on new menus:
+
+| Check | Result |
+|---|---|
+| Extraction replay | Equal to `baseline.json` for all 29 records |
+| Rule matching, catalog as deployed | 397 of 397 known lines matched to the right product; 0 false merges |
+| Rule matching, these bars' spellings removed | 313 of 397 (0.79); 0 false merges; 5 lines with wrong candidates only |
+| Name cases | 1,188 names made from the catalog, 1,174 confirmed (98.8%); 0 false merges, 0 false splits, 0 lost, 0 confirmed absent ages. 11 confirmed names say less than their product (brand only, or brand and an age that siblings share), all from one bar's menu spelling; the incomplete-name guard would send them to a person |
+| Mixed-menu report, prompt v1 → v2 (3 runs each, 542 expected rows per run) | Non-whisky line recall 25.1% → 96.3%; non-whisky lines sent to matching 61 → 20; whisky lines kept out of matching 0 → 0; whisky line recall 99.4% → 99.9%; price accuracy 99.8% → 99.6% |
 
 **Iteration 3 (2026-11-05, `54368b4`): 253 tests in 12 files, all passing except the same allowed skip.** New since Iteration 2:
 
