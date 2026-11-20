@@ -49,6 +49,7 @@
 | 1.8 | 2026-11-06 | Made the acceptance criteria of UAT stories 4.4 and 4.5 checkable as pass or fail: the photo limits, the button and screen states the app shows, and what each failure shows (I3-P29). |
 | 1.9 | 2026-11-06 | Made the acceptance criteria of UAT stories 4.1, 4.3 and 4.9 checkable as pass or fail. |
 | 1.10 | 2026-11-15 | Revised the acceptance criteria of UAT stories 4.4 (AC4) and 4.5 (AC1–AC5, AC8) for Iteration 4: the review screen changed from line-by-line steps to cards, an unfinished import is resumed or canceled from Menu Management, a menu item can be published without a catalog product and appears in whisky search only after an operator links it (PR #164), and a price chosen in the review replaces the existing price. |
+| 1.11 | 2026-11-20 | Updated the app wording in the acceptance criteria of UAT stories 4.4 (AC4) and 4.5 (AC1, AC4) to the build used in UAT Cycle 2 (#188): the review entry reads "메뉴 검수 이어서 하기", and the progress on the publish button counts every product line, including the lines confirmed automatically. |
 
 ---
 
@@ -273,7 +274,7 @@ As an approved bar owner or authorized menu operator, I want to add menu items u
 4. **Processing and Resume**
    - **Given** an import for the bar is still being analysed or is waiting for review
    - **When** the owner leaves the flow and opens "메뉴 관리" again
-   - **Then** the "사진으로 메뉴 추가" section shows "메뉴판 분석 중 · 작업 확인하기" or "추가할 메뉴 확인하기" together with "취소하기", and no entry for uploading new photos; tapping the entry opens the existing import in its current state instead of starting a new one, and "취소하기" cancels the import after a confirmation, after which "메뉴판 사진으로 추가하기" is available again.
+   - **Then** the "사진으로 메뉴 추가" section shows "메뉴판 분석 중 · 작업 확인하기" or "메뉴 검수 이어서 하기" together with "취소하기", and no entry for uploading new photos; tapping the entry opens the existing import in its current state instead of starting a new one, and "취소하기" cancels the import after a confirmation, after which "메뉴판 사진으로 추가하기" is available again.
 5. **Failure Handling**
    - **Given** the upload request fails, or the server could not read the photos
    - **When** the failure is received
@@ -289,7 +290,7 @@ As an approved bar owner or authorized menu operator, I want to inspect and corr
 
 1. **Reviewing Extracted Lines**
    - **Given** a menu-photo import is ready for review
-   - **When** the owner opens the review ("추가할 메뉴 확인하기")
+   - **When** the owner opens the review ("메뉴 검수 이어서 하기")
    - **Then** the "사진으로 메뉴 추가" screen shows the counts 게시 가능, 확인 필요 and 게시 제외, and each card that needs confirmation shows which page and line it came from, a crop of the menu photo, and the name and price that were read ("가격 미인식" when no price was read); tapping the crop opens the original photo.
 2. **Resolving Uncertain Products**
    - **Given** a line was not matched to exactly one product: BottleMap guessed one whisky, found several candidates, or found no whisky in its list
@@ -302,7 +303,7 @@ As an approved bar owner or authorized menu operator, I want to inspect and corr
 4. **Publication Confirmation**
    - **Given** the owner is reviewing an import
    - **When** they go to the publish button at the bottom
-   - **Then** while any card needs confirmation, the button is disabled, shows the progress (for example "검수 0/5 완료"), and says how many items must be reviewed first; when none remain, "모두 확인했어요." is shown and the button becomes "게시하기". Tapping it opens the "이대로 게시할까요?" dialog with the counts of whiskies, other menu items and excluded items, and the menu changes only when the owner taps "게시하기" in that dialog.
+   - **Then** while any card needs confirmation, the button is disabled, shows the progress as the product lines that are ready out of all product lines, counting the lines confirmed automatically (for example "검수 3/8 완료"), and says how many items must be reviewed first; when none remain, "모두 확인했어요." is shown and the button becomes "게시하기". Tapping it opens the "이대로 게시할까요?" dialog with the counts of whiskies, other menu items and excluded items, and the menu changes only when the owner taps "게시하기" in that dialog.
 5. **Successful Publication**
    - **Given** the owner has tapped "게시하기" in the dialog
    - **When** the server accepts the import

@@ -56,6 +56,7 @@
 | 1.12 | 2026-11-15 | Rewrote the UAT plan (5.1) for the Iteration 4 class sessions: it now follows the UAT sheet submitted on 2026-11-13 (79 rows) and [[Requirements and Specifications]] v1.10, with the devices, bars and data the sheet uses, and the run order 4.1 → 4.3 → 4.9 → 4.4 → 4.5. |
 | 1.13 | 2026-11-19 | Added 4.4, the Iteration 4 re-evaluation on the frozen I3 set (I4-P46, I4-P50): what changed and was measured, the commands, NFR-1 to NFR-4 for prompt v2 and the I4 matching with the server steps, non-whisky classification, end-to-end results, the false-merge safeguards, AI usage and human verification, the UAT check for AI failures (I4-P41), and remaining issues. Updated the status note of Section 4. |
 | 1.14 | 2026-11-20 | Corrected the UAT note in 4.4: the "ardbeg10" miss came from the Android bar-detail menu search, fixed in #188, not from backend search. |
+| 1.15 | 2026-11-20 | Rewrote the UAT plan (5.1) for Cycle 2 on 2026-11-23: the 42-row sheet, two lanes run at the same time, the test data, the mapping of each criterion to the Cycle 2 rows or to Cycle 1 alone, and the app wording changed in #188. Filled in the UAT results (5.2) for Cycle 1 (2026-11-16) and the TA's session (2026-11-18): counts per story, failures with their causes and fixes, rows not tested, criteria parts not covered by UAT, and differences from the criteria. |
 
 ---
 
@@ -1229,7 +1230,7 @@ A false merge (a wrong product confirmed and published without anyone seeing it)
 
 ### 5.1 Plan
 
-User acceptance testing checks the five key user stories against their acceptance criteria on real devices with the deployed server, in the class sessions of 2026-11-16 and 2026-11-18. The criteria are those of [[Requirements and Specifications]] version 1.10 (2026-11-15). The steps are the 79 rows of the UAT sheet (tab "UAT Document") submitted on 2026-11-13; each row there has its test data, Given, When, and Then. This section records the setup and how the steps map to the criteria.
+User acceptance testing checks the five key user stories against their acceptance criteria on real devices with the deployed server. It runs in two class sessions. Cycle 1 (2026-11-16) used the 79-row UAT sheet submitted on 2026-11-13, and the TA also ran its customer stories (4.1, 4.3) on 2026-11-18. Cycle 2 (2026-11-23) uses a 42-row sheet: the course asked for a run of about 45 minutes per tester that follows the core features and user flows, and Cycle 1 took much longer. In Cycle 2 each story walks its main flow once, end to end, and includes the rows that did not pass or did not run in Cycle 1 and the screens changed since then (#188, #191). Boundary and duplicate rows that passed in Cycle 1 were removed; the tables below show which criteria rely on Cycle 1 alone. The criteria are those of [[Requirements and Specifications]] version 1.11 (2026-11-20). Each row of the Cycle 2 sheet (tab "UAT Document") has its test data, Given, When, and Then; this section records the setup and how the rows map to the criteria.
 
 #### User Stories
 
@@ -1243,111 +1244,182 @@ User acceptance testing checks the five key user stories against their acceptanc
 
 #### Test Environment and Preparation
 
-- **Testers:** the tester teams assigned in class. Each run in 5.2 records who tested.
-- **Facilitator:** a team member. They guide the tester, turn airplane mode on and off at the steps that say so, and hold the notes the steps compare against (opening hours, menu publish date, menu list, prices). The tester operates both phones.
-- **Tester phone:** starts signed out (Guest) for 4.1 and 4.3, signs in with an account that has never applied for 4.9, and checks the customer view in 4.4 and 4.5.
-- **Owner phone:** stays signed in with the approved owner account that manages the test bar and the review bars.
-- **Devices and build:** Galaxy S22 or S23 (NFR-9) with the deployed-server debug APK built by Android CI from `main`. The devices, Android version, and build commit are recorded in 5.2.
-- **Server:** the deployed server `https://bottlemap.o-r.kr`.
+- **Lanes:** two testers run at the same time, each in a lane with a customer phone, an owner phone, and a facilitator. The two lanes never use the same bar on the owner side, so one tester's changes do not change what the other sees.
+- **Testers:** the tester teams assigned in class. 5.2 records who tested.
+- **Facilitator:** a team member per lane. They guide the tester, turn airplane mode on and off where a row says so, mark the 4.3 item sold out and back on sale on the owner phone, and hold the notes the rows compare against (opening hours, menu update date, menu size). The tester operates the phones in every other row.
+- **Customer phone:** starts signed out (Guest) for 4.1 and 4.3. For 4.9 it signs in with an account that has never started an application; an account with a started application would resume where it stopped. It also shows the customer view in 4.4 and 4.5.
+- **Owner phones:** both stay signed in with the same approved owner account, which manages the four bars below.
+- **Devices and build:** four Galaxy phones, S22 or later (NFR-9), with the deployed-server debug APK built by Android CI from `main` including #188 (2026-11-18). 5.2 records the devices, Android version, and build commit.
+- **Server:** the deployed server `https://bottlemap.o-r.kr`, including #191 (business checks raised to 30 per account per day).
 - **Network failures:** airplane mode.
+- **Run order:** 4.1 → 4.3 → 4.9 → 4.4 → 4.5 in each lane.
 
-Test data (the values that the sheet leaves open are recorded in 5.2 before each run):
+Test data:
 
-| Data | What it is | Used in |
-|---|---|---|
-| Ardbeg 10 | A product with a Korean and an English alias (`아드벡 10`, `Ardbeg 10`), on the published menu of the test bar; searched more than three times before the session so that its card appears under **요즘 많이 찾는 위스키** | 4.1, 4.3 |
-| Ardbeg | A brand with several products on sale (`아드벡`) | 4.1 |
-| `발베니 40` | A name that is not in the catalog | 4.1 |
-| A catalog whisky that no bar serves | Chosen before the session | 4.1 |
-| 100- and 101-character queries | Saved in the memo app of the tester phone | 4.1 |
-| Test bar | A bar with a published menu and weekly hours, managed by the approved owner account. Its menu has Ardbeg 10, one item the tester marks sold out, one item with a running discount, and one item whose discount ended before the session | 4.1, 4.3, 4.4, 4.9 |
-| Empty bar | A registered bar with no published menu and no managing account | 4.3 |
-| Unmanaged bar | A registered bar with no managing account | 4.9 |
-| Review bars | One bar per tester, managed by the approved owner account. Each has a menu photo uploaded in advance by the facilitator and waiting for review with five items that need confirmation: an existing item at a different price, a guessed whisky, a line with several candidates, a new menu item, and a line whose price was not read. Each also has an existing discounted item that is not in the photo | 4.5 |
-| Menu photos | For 4.4: 16 small photos, one photo over 10 MB, seven photos of about 9 MB each, and one clearly legible menu photo, in the gallery of the owner phone. For 4.9: one menu photo in the gallery of the tester phone | 4.4, 4.9 |
-| Business registration certificate | A photo of a real certificate whose details match NTS, provided by the team for the session only. Its details are not written in this document, in the sheet, or in 5.2 | 4.9 |
+| Data | What it is | Lane | Used in |
+|---|---|---|---|
+| `아드벡 10`, `Ardbeg 10` | The Korean and English aliases of Ardbeg 10, which nine bars serve, including the shared bar | Both | 4.1, 4.3 |
+| `아드벡` | A brand with several products on sale | Both | 4.1 |
+| `발베니 40` | A name that is not in the catalog | Both | 4.1 |
+| `히비키 21년` | A catalog whisky that no bar serves, checked again on the morning of the session | Both | 4.1 |
+| Shared bar | A bar with a published menu and the same opening hours every day, managed by the owner account. Both lanes open it in 4.3. Lane 1 marks Talisker 10 sold out there in 4.3 and adds a menu photo to it in 4.4 | Both (owner side: lane 1) | 4.1, 4.3, 4.4 |
+| Second owner bar | A bar with a published menu, managed by the owner account. It is the only bar serving Nikka Frontier, so when that item is sold out no bar serves it. Lane 2 marks it sold out in 4.3 and adds a menu photo to the bar in 4.4 | 2 | 4.3, 4.4 |
+| Unmanaged bar | A registered bar with no managing account | Both | 4.9 |
+| Review bars | One per lane, managed by the owner account, each with the same 11-item menu, including Glenfiddich 12 at 13,000 won for 30 ml and Monkey Shoulder with a running discount. The facilitator uploads the same menu photo to both in advance. It has 8 whisky lines: 3 confirmed automatically, including Laphroaig 10, which is not on the bar's menu, and 5 that need confirmation: Glenfiddich 12 at a new price, a guessed whisky (Talisker 10), Macallan 18 with several candidates, a house whisky that is not in the catalog, and Lagavulin 16, whose price was not read | 1 and 2 | 4.5 |
+| Menu photos | On each owner phone, one menu photo of that lane's 4.4 bar. On each customer phone, one menu photo for 4.9 | Both | 4.4, 4.9 |
+| Business registration certificate | A photo of a real certificate whose details match NTS, provided by the team for the session only. Its details are not written in this document, in the sheet, or in 5.2 | Both | 4.9 |
+| Applicant accounts | One Google account per lane that has never started an application in the app | Both | 4.9 |
 
 #### Acceptance Criteria & Test Procedures
 
-The stories run in the order of the sheet: 4.1 → 4.3 → 4.9 → 4.4 → 4.5. The tables below map each criterion of [[Requirements and Specifications]] to the steps of the sheet that check it. "Automated cases" lists the Section 3 cases that check the same criterion without a tester.
+The tables below map each criterion of [[Requirements and Specifications]] to the rows of the Cycle 2 sheet that check it. A criterion marked "Cycle 1 only" is not in Cycle 2 because its Cycle 1 steps passed; the Cycle 1 step numbers refer to the 79-row sheet. "Automated cases" lists the Section 3 cases that check the same criterion without a tester.
 
-**Story 4.1: Searching for a Specific Bottle** (tester phone, signed out)
+**Story 4.1: Searching for a Specific Bottle** (customer phone, signed out)
 
-| Criterion | Sheet steps | What the steps check | Automated cases (Section 3) |
+| Criterion | Cycle 2 rows | What the rows check | Automated cases (Section 3) |
 |---|---|---|---|
 | AC1, AC2 | 1 | `아드벡 10` lists the bars serving Ardbeg 10 right away, with no login prompt and no product choice | CS-11, CS-23, CS-13, CS-01, CS-17 |
-| AC3 | 5–7 | `아드벡` shows "어떤 아드벡인가요?" with the products listed by age and edition; choosing Ardbeg 10 shows only its bars; going back keeps the query | CS-30, CS-31 |
-| AC4 | 2, 3 | `Ardbeg 10` and ` ardbeg 10 ` (lowercase, with a leading and a trailing space) give the same product and bars as step 1 | CS-14, CS-02, CS-03, CS-04 |
-| AC5 | 12, 13 | After the app is reopened, "아드벡 10" is under **최근 검색**, and tapping it shows the result without retyping | — |
-| AC6 | 14 | The Ardbeg 10 card under **요즘 많이 찾는 위스키** shows only the bars serving Ardbeg 10 | CS-32 |
-| AC7 | 15–17 | An empty query and a spaces-only query do not run and ask for a search term; a 100-character query runs; the 101st character is not entered; `!!!` shows a message that the query has no searchable characters | CS-15, CS-05 |
-| AC8 | 10, 11 | In airplane mode, "검색하지 못했어요" with **다시 시도** and the query kept; after it is turned off, the retry shows the result | CS-12, CS-06 |
-| AC9 | 8 | `발베니 40` shows "어떤 위스키인지 알아보지 못했어요" with **검색어 고치기** | CS-09, CS-16 |
-| AC10 | 9 | The catalog whisky that no bar serves shows "아직 파는 매장이 없어요", different from step 8 | CS-08, CS-07 |
-| Free input | 4 | The tester types Ardbeg 10 in their own way. Pass if the app shows the Ardbeg 10 result, a product choice that includes it, or the unrecognized-product message, and never the bars of a different product. The typed query is recorded in Comments | — |
+| AC3 | 3, 4 | `아드벡` shows "어떤 아드벡인가요?" with the products listed by age and edition; choosing Ardbeg 10 lists only its bars, with no other Ardbeg product mixed in | CS-30, CS-31 |
+| AC4 | 2 | `Ardbeg 10` gives the same product and bars as row 1 | CS-14, CS-02, CS-03, CS-04 |
+| AC5 | — | Cycle 1 only: recent searches (steps 12, 13), passed | — |
+| AC6 | — | Cycle 1 only: the popular whisky card (step 14), passed | CS-32 |
+| AC7 | — | Cycle 1 only: empty, spaces-only, 100- and 101-character, and `!!!` queries (steps 15–17), passed | CS-15, CS-05 |
+| AC8 | — | Cycle 1 only: airplane mode and retry (steps 10, 11), passed | CS-12, CS-06 |
+| AC9 | 5 | `발베니 40` shows "어떤 위스키인지 알아보지 못했어요" with **검색어 고치기** and does not say that no bar serves it | CS-09, CS-16 |
+| AC10 | 6 | `히비키 21년` shows "아직 파는 매장이 없어요", worded differently from row 5. This row did not run in Cycle 1 because its test data was left blank | CS-08, CS-07 |
 
-**Story 4.3: Viewing Bar Details** (tester phone, signed out; the tester marks an item sold out on the owner phone)
+**Story 4.3: Viewing Bar Details** (customer phone, signed out; the facilitator uses the owner phone in row 4)
 
-| Criterion | Sheet steps | What the steps check | Automated cases (Section 3) |
+| Criterion | Cycle 2 rows | What the rows check | Automated cases (Section 3) |
 |---|---|---|---|
-| AC1 | 1 | The test bar opens from the Ardbeg 10 results without a login prompt, scrolled to Ardbeg 10 with the "찾은 메뉴" mark; every item has a name and a price | BD-01, BD-03, BD-05, BD-06, BD-09 |
-| AC2 | 2 | The weekly hours and the "최근 갱신" date match the facilitator's note | BD-11, BD-12, BD-13, BD-14, BD-33 |
-| AC3 | 3 | "메뉴 검색" keeps only the matching item, and clearing it shows the full menu again | — |
-| AC4 | 4 | After the item is marked sold out on the owner phone, it is gone from the test bar's menu and the test bar is not in the search results for it; after it is set back to on sale, it returns | BD-31 |
-| AC5 | 5 | The item with a running discount has the "할인" mark and the discounted price; the item whose discount ended shows the regular price | BD-32 |
-| AC6 | 6, 7 | "지도" unfolds the map and the address; "복사" shows a copy confirmation, and the pasted text equals the address on the screen | BD-07, BD-09 |
-| AC7 | 8 | The empty bar shows the default icon, "최근 갱신 기록 없음" and "등록된 메뉴가 없습니다", with nothing invented | BD-02, BD-10, BD-11, BD-18, BD-34 |
-| AC8 | 9 | In airplane mode, "매장을 불러오지 못했어요" with **다시 시도**; the retry loads the test bar, not another bar | BD-04, BD-08, BD-15, BD-16, BD-17, BD-30 |
+| AC1 | 1 | The shared bar opens from the Ardbeg 10 results without a login prompt, scrolled to Ardbeg 10 with the "찾은 메뉴" mark; every item has a name and a price | BD-01, BD-03, BD-05, BD-06, BD-09 |
+| AC2 | 2 | The hours for every day and the "최근 갱신" date match the facilitator's note | BD-11, BD-12, BD-13, BD-14, BD-33 |
+| AC3 | 3 | `ardbeg10`, typed without a space into "메뉴 검색", keeps only Ardbeg 10, and the bar name and open/closed status stay at the top. In Cycle 1 a query without a space found nothing (fixed in #188) | — |
+| AC4 | 4 (three rows) | After the facilitator marks the lane's item sold out, it is gone from that bar's menu and the bar is not in the search results for it; after "재개" the bar and the item return. The third row did not run in Cycle 1 or in the TA's session | BD-31 |
+| AC5 | — | Not in either cycle: the discount rows (Cycle 1 step 5) did not run on 2026-11-16 or 2026-11-18 (see 5.2) | BD-32 |
+| AC6 | 5 | "지도" unfolds the map and the address with the menu still below. Address copy: Cycle 1 only (step 7), passed | BD-07, BD-09 |
+| AC7 | — | Cycle 1 only: the bar with no menu (step 8), passed | BD-02, BD-10, BD-11, BD-18, BD-34 |
+| AC8 | — | Cycle 1 only: airplane mode and retry (step 9), passed | BD-04, BD-08, BD-15, BD-16, BD-17, BD-30 |
 
-**Story 4.9: Applying to Manage a Bar** (tester phone, an account that has never applied; step 12 on the owner phone)
+**Story 4.9: Applying to Manage a Bar** (customer phone, the lane's applicant account)
 
-| Criterion | Sheet steps | What the steps check | Automated cases (Section 3) |
+| Criterion | Cycle 2 rows | What the rows check | Automated cases (Section 3) |
 |---|---|---|---|
-| AC1 | 5, 6 | The test bar, which has a managing account, cannot be chosen as "our bar"; the unmanaged bar shows "BottleMap에 이미 등록된 매장이 있어요", and "우리 매장이에요" goes straight to the menu photo step | OW-23 |
-| AC2 | 1–3 | The certificate photo fills the business number, the representative's name and the opening date, each editable, and nothing is submitted; a 9-digit number and an opening date of tomorrow block **다음** | OW-24 |
-| AC3 | 4 | An opening date one day off shows "사업자 정보가 맞지 않아요"; the correct details show "사업자 정보가 확인됐어요" | OW-25, OW-26 |
-| AC4 | 7 | **다음** is disabled with no menu photo and enabled with one, which is previewed | OW-27 |
-| AC6 | 8–10 | "이렇게 신청할게요" lists the details; "신청하기" shows "신청을 마쳤어요"; **내 매장 관리** has one application card, "검토 중", and no bar to manage | OW-30 |
-| AC7 | 11 | "신청 취소" asks for confirmation; the card becomes "취소됨" and "다른 매장 등록하기" is available | OW-31 |
-| AC8 | 10, 12 | The applicant has no bar to manage; the approved owner account lists only its own bars | OW-22, OW-32, OW-33 |
+| AC1 | 5 | The unmanaged bar shows "BottleMap에 이미 등록된 매장이 있어요" with its name and address, and "우리 매장이에요" goes straight to the menu photo step. A bar that already has a managing account (Cycle 1 step 5, first row) passed in Cycle 1 | OW-23 |
+| AC2 | 1 | The certificate photo fills the business number, the representative's name and the opening date, each with "수정", and nothing is submitted. The 9-digit number and tomorrow's date (Cycle 1 steps 2, 3) passed in Cycle 1 | OW-24 |
+| AC3 | 2–4 | An opening date one day off shows "사업자 정보가 맞지 않아요"; leaving and resuming the application with that date still does not show "사업자 정보가 확인됐어요"; the corrected date shows it and **다음** leads to the bar-name step. Rows 3 and 4 follow the Cycle 1 failure (fixed in #188) | OW-25, OW-26 |
+| AC4 | 6 | A menu photo is picked and previewed. A disabled **다음** with no photo (Cycle 1 step 7) passed in Cycle 1 | OW-27 |
+| AC6 | 6–8 | "이렇게 신청할게요" lists the details; "신청하기" shows "신청을 마쳤어요"; **내 매장 관리** has one application card, "검토 중", and no bar to manage. Not completed in Cycle 1 (see 5.2) | OW-30 |
+| AC7 | 9 | "신청 취소" and then "취소하기" turn the card into "취소됨" with "다른 매장 등록하기". Did not run in Cycle 1 | OW-31 |
+| AC8 | 8 | The applicant has no bar to manage. The owner account listing only its own bars (Cycle 1 step 12) passed in Cycle 1 | OW-22, OW-32, OW-33 |
 
-**Story 4.4: Registering a Menu from a Photo** (owner phone, the test bar; step 8 on the tester phone)
+**Story 4.4: Registering a Menu from a Photo** (owner phone, the lane's 4.4 bar; row 7 on the customer phone)
 
-| Criterion | Sheet steps | What the steps check | Automated cases (Section 3) |
+| Criterion | Cycle 2 rows | What the rows check | Automated cases (Section 3) |
 |---|---|---|---|
-| AC1 | 2 | 15 photos appear in the order picked with "15/15"; a 16th is not added | — |
-| AC2 | 1, 8 | The photo flow offers no full-menu replacement; before publishing, the test bar's customer menu is the same as before the session | OW-09 |
-| AC3 | 3–5 | The upload button is disabled with no photo; a photo over 10 MB and photos over 60 MB in total are not added and show their messages; a valid photo uploads and opens the processing screen | OW-15, OW-01, OW-02, OW-03 |
-| AC4 | 6, 7, 9 | With an unfinished import, **메뉴 관리** shows "작업 확인하기" or "추가할 메뉴 확인하기" with "취소하기" and no entry for new photos; the entry opens the same import; "취소하기" brings back "메뉴판 사진으로 추가하기" | OW-04 |
-| AC5 | 5 | In airplane mode the upload shows an error and keeps the photo; nothing says the menu was published | OW-17, OW-05 |
+| AC1 | 1 | The photo screen says that up to 15 photos can be added. Picking 15 photos and refusing a 16th: Cycle 1 only (step 2), passed | — |
+| AC2 | 1, 7 | The photo flow offers no full-menu replacement; before publishing, the bar's customer menu matches the facilitator's note | OW-09 |
+| AC3 | 3 | A valid photo uploads and the processing screen opens. The disabled upload button and the size limits (Cycle 1 steps 3, 4) passed in Cycle 1 | OW-15, OW-01, OW-02, OW-03 |
+| AC4 | 4–6, 8 | With an unfinished import, **메뉴 관리** shows "메뉴판 분석 중 · 작업 확인하기" or "메뉴 검수 이어서 하기" with "취소하기" and no entry for new photos; the entry opens the same import with no error starting with "다른 기기에서"; leaving the review and reopening it keeps a changed price; "작업 취소하기" brings back "메뉴판 사진으로 추가하기". Rows 4–6 follow the Cycle 1 failure (fixed in #188) | OW-04 |
+| AC5 | 2 | In airplane mode the upload shows "인터넷 연결을 확인해 주세요." and keeps the photo; no English error text appears, and nothing says the menu was published | OW-17, OW-05 |
 
-**Story 4.5: Reviewing and Publishing Extracted Menu Data** (owner phone, one review bar per tester; steps 15 and 16 on the tester phone)
+**Story 4.5: Reviewing and Publishing Extracted Menu Data** (owner phone, the lane's review bar; rows 11 and 12 on the customer phone)
 
-| Criterion | Sheet steps | What the steps check | Automated cases (Section 3) |
+| Criterion | Cycle 2 rows | What the rows check | Automated cases (Section 3) |
 |---|---|---|---|
-| AC1 | 1, 2 | The review shows 게시 가능, 확인 필요 5 and 게시 제외 0; each card that needs confirmation shows its page and line, a photo crop, and the name and price read; tapping the crop opens the original photo | OW-03, OW-06 |
-| AC2 | 5–8, 10 | "맞아요" confirms a guessed whisky; with several candidates, "확인" does nothing until one is chosen; "확인" on a new menu item confirms it; "이번 게시에서 제외" moves a ready card to the excluded group | OW-06, OW-07, OW-13 |
-| AC3 | 9 | Saving without a price shows "가격을 확인해 주세요."; with a price the card becomes ready | OW-07 |
-| AC4 | 3, 11, 12 | With five items left the publish button is disabled and reads "검수 0/5 완료"; with none left it becomes "게시하기", and the "이대로 게시할까요?" dialog shows the counts before anything is published | OW-20, OW-09 |
-| AC5 | 14, 15 | "메뉴에 N개를 더했어요"; the whisky chosen in step 7 brings the review bar into the search results, and the new menu item of step 8 does not | OW-21, OW-08 |
-| AC6 | 13, 14 | In airplane mode, "게시 실패" and no completion screen; the retry publishes without reviewing again | OW-10 |
-| AC7 | 16 | The existing item that was not in the photo is still on the menu with its discount | OW-43, OW-44 |
-| AC8 | 4, 12, 16 | The card shows the current price and the menu-photo price marked "New"; the chosen price is counted in the dialog ("기존 가격 변경 1건") and shown on the bar's menu after publishing | OW-45 |
+| AC1 | 1 | The review shows 게시 가능 3, 확인 필요 5 and 게시 제외 0; each card that needs confirmation shows its page and line, a photo crop, and the name and price that were read. Opening the original photo from the crop (Cycle 1 step 2) passed in Cycle 1 | OW-03, OW-06 |
+| AC2 | 4–6, 8 | "맞아요" confirms the guessed whisky; with several candidates, one is chosen and confirmed with "확인"; "확인" confirms the house whisky as a new menu item; "이번 게시에서 제외" moves Laphroaig 10 to the excluded group | OW-06, OW-07, OW-13 |
+| AC3 | 7 | Entering the missing price and saving makes the card ready. The message for saving with no price (Cycle 1 step 9, first row) passed in Cycle 1 | OW-07 |
+| AC4 | 2, 9 | While cards need confirmation, the publish button is disabled and reads "검수 3/8 완료" (the 3 lines confirmed automatically count); when none remain, "이대로 게시할까요?" shows the counts before anything is published | OW-20, OW-09 |
+| AC5 | 10, 11 | "메뉴에 N개를 더했어요." appears with "새로 더한 메뉴 N개 · 건너뛴 줄 1개"; the Macallan 18 product chosen in row 5 brings the review bar into the search results | OW-21, OW-08 |
+| AC6 | — | Cycle 1 only: airplane mode while publishing and the retry (steps 13, 14), passed | OW-10 |
+| AC7 | 12 | Monkey Shoulder, which is not in the photo, is still on the menu with its discount | OW-43, OW-44 |
+| AC8 | 3, 9, 12 | The Glenfiddich 12 card shows the current price and the photo price marked "New"; choosing the photo price is counted as "기존 가격 변경 1건" and the bar's menu shows 15,000 won after publishing. In Cycle 1 that line was excluded instead (see 5.2) | OW-45 |
 
 #### Pass Rule and Recording
 
-- A step passes when everything in its Expected Result is seen. The sheet records Pass or Fail, the user satisfaction (1–5), the severity of a failure, and comments for every row.
-- 5.2 records for each story: pass or fail, the date, the tester, the device and build commit, and every difference from the criteria.
+- A row passes when everything in its Expected Result is seen. The sheet records Pass or Fail, the user satisfaction (1–5), the severity of a failure, and comments for every row.
+- 5.2 records for each cycle and story: the rows passed, failed and not run, the date, the tester, the device and build, and every difference from the criteria.
+- Two rows must not be skipped, because they reset shared data: the third row of 4.3 step 4 puts the sold-out item back on sale, and the last row of 4.4 cancels the unfinished upload (an unfinished upload blocks the sold-out button of that bar). A review bar cannot be reused once its menu is published, so a third tester needs another review bar.
 
 ### 5.2 Results (Iteration 4)
 
-| Story | Result | Date | Tester | Device and build | Differences from the criteria |
+#### Cycle 1 (2026-11-16)
+
+Class session. One tester per story. Build: Android `a14d0869` or later (`main`, #183) and backend `0d6133a9`, on the deployed server. The counts use the labels written in the sheet.
+
+| Story | Tester and device | Rows | Accepted | Rejected | Not tested | Mean satisfaction (answers) |
+|---|---|---|---|---|---|---|
+| 4.1 | user 1, Galaxy S22 | 19 | 18 | 0 | 1 | 4.89 (18) |
+| 4.3 | user 1, Galaxy S22 | 13 | 11 | 0 | 2 | 4.45 (11) |
+| 4.9 | user 1, Galaxy S22 | 16 | 12 | 2 | 2 | 4.43 (14) |
+| 4.4 | user 2, Galaxy S26 and S25 | 12 | 10 | 2 | 0 | 4.33 (12) |
+| 4.5 | user 2, Galaxy S26 and S25 | 19 | 17 | 1 | 1 | 4.94 (18) |
+| Total | | 79 | 68 | 5 | 6 | 4.66 (73) |
+
+68 of the 73 rows that ran were accepted (93.2%). Two labels disagree with their comments: 4.5 step 3 is labelled Rejected but says it could not run because of a data setup problem, and 4.5 step 12 is labelled Not tested but has severity 2 and a comment about a mismatch. Reading the two rows by their comments leaves the totals unchanged.
+
+Failures, with the causes found in the server logs, the production database and the code:
+
+| Row | What the tester saw | Cause | Fix and Cycle 2 check |
+|---|---|---|---|
+| 4.9 step 4 | With an opening date one day off, "사업자 정보가 확인됐어요" appeared | The server never matched that date and later rejected the application with it (422). The app most likely showed a saved "verified" screen when the tester left the registration and came back | Navigation after a re-check fixed in #188; Cycle 2 rows 4.9-2 to 4.9-4 |
+| 4.9 step 10 | "신청하기" did nothing, and no application was created | The server refused the application with 429: the session's earlier checks had used up the daily limit of 5 business checks per account. The refusal message was not in view | Limit raised to 30 per account per day (#191); Cycle 2 rows 4.9-6 to 4.9-9 |
+| 4.4 steps 6, 7 | "다른 기기에서 검수 초안이…" appeared, and the tester could not leave the review screen until the app was restarted twice | A false conflict: one account saved the draft once, and the server accepted it; the app then reloaded its own draft and flagged it | Draft recovery fixed in #188; Cycle 2 rows 4.4-4 to 4.4-6 |
+| 4.5 step 3 | Did not run because of a data setup problem (labelled Rejected) | — | Review bars set up again for Cycle 2; row 4.5-2 |
+
+A mismatch in an accepted row: 4.5 step 12 showed "기존 가격 변경 0건", and step 16 was accepted, but the price change of Glenfiddich 12 was not published. The tester had excluded that line in step 10, whose target the sheet left blank, so the app counted correctly. Cycle 2 names the line to exclude (Laphroaig 10) in row 4.5-8.
+
+Remarks on accepted rows:
+
+| Row | Severity | Remark | Follow-up |
+|---|---|---|---|
+| 4.3 (comment on step 1) | 3 | `ardbeg10` written without a space found nothing | The menu search on the Android bar detail screen, fixed in #188; Cycle 2 row 4.3-3 |
+| 4.4 step 2 | 4 | The 16th photo was refused by the system photo picker's own message, not the app's | Not changed; see the differences below |
+| 4.4 step 5 | 4 | The airplane-mode error was in English ("Cannot reach the BottleMap backend…") | Changed to "인터넷 연결을 확인해 주세요." in #188; Cycle 2 row 4.4-2 |
+
+Rows not tested: 4.1 step 9 (its test data was left blank), 4.3 step 4 third row and step 5 (no reason recorded), 4.9 step 11 (two rows; no application existed after step 10), and 4.5 step 12 (see the mismatch above).
+
+Tester suggestions: search again from the results screen; show per-bar entries instead of "파는 매장 9곳"; show sold-out bars in the results marked as sold out; let the address be tapped from the map results.
+
+#### TA Session (2026-11-18)
+
+The TA ran the customer stories of the Cycle 1 sheet (32 rows) on a Galaxy S23 Ultra and skipped 4.9, 4.4 and 4.5.
+
+| Story | Rows | Accepted | Rejected | Not tested | Mean satisfaction (answers) |
 |---|---|---|---|---|---|
-| 4.1 | | | | | |
-| 4.3 | | | | | |
-| 4.4 | | | | | |
-| 4.5 | | | | | |
-| 4.9 | | | | | |
+| 4.1 | 19 | 18 | 1 | 0 | 4.89 (18) |
+| 4.3 | 13 | 8 | 3 | 2 | 4.80 (5) |
+| Total | 32 | 26 | 4 | 2 | 4.87 (23) |
+
+- **4.1 step 9 (Rejected):** the test data was blank, so the tester had to find a whisky that no bar serves; the TA suggested dropping the row. Cycle 2 fills it in (`히비키 21년`, row 4.1-6).
+- **4.3 step 1 (Rejected):** the bar was missing from the Ardbeg 10 results (8 bars instead of 9). On 2026-11-20 Ardbeg 10 was found sold out at that bar and was put back on sale (9 bars again). The likely cause is Cycle 1 step 4, whose sold-out item was blank in the sheet and whose back-on-sale row did not run. Cycle 2 names the items and keeps that row.
+- **4.3 step 4, first and second rows (Rejected):** not completed ("not complete"); the step needs the owner phone.
+- **Not tested:** 4.3 step 4 third row and step 5, as on 2026-11-16.
+- The TA, like the Cycle 1 tester, noted that the query cannot be edited on the results screen.
+
+#### Criteria Parts Not Covered by UAT
+
+| Criterion | Part not run | Reason |
+|---|---|---|
+| 4.3 AC5 | Active and expired discounts on the bar detail screen | Did not run in either Cycle 1 session and is not in Cycle 2. Cycle 2 row 4.5-12 shows one active discount |
+| 4.3 AC7 | The message for a bar whose items are all sold out | Needs one more bar with every item sold out |
+| 4.4 AC5 | Extraction failure ("메뉴판을 읽지 못했어요") | Needs the server's extraction key changed and a restart, which affects real users |
+| 4.5 AC6 | A review changed on another device | Needs two phones to publish the same import one after the other |
+| 4.9 AC1, AC4 | The new-bar path ("아니에요", then the bar photo, address and phone screens) | One application takes one path, and the sessions use the existing-bar path |
+| 4.9 AC3 | The NTS "unavailable" result | Needs the server's NTS key removed and a restart, which affects real users |
+| 4.9 AC5 | Upload interrupted and retried | The connection must be cut during the few seconds of the upload, which a tester cannot time |
+| 4.9 AC7 | Rejected and approved status on the application card | Needs an account with a rejected application; approval is checked through AC8 |
+
+#### Differences from the Criteria
+
+- 4.1 AC7: a query over the limit is not refused with a message; the 101st character is simply not entered.
+- 4.3 AC1: the address appears only after "지도" is tapped.
+- 4.4 AC1: the 16th photo is refused by the system photo picker, with its own message.
+
+#### Cycle 2 (2026-11-23)
+
+To be added after the session: for each story and lane, the rows passed, failed and not run, the tester, the devices, and the build commit.
 
 ## 6. Alpha & Beta Testing (Iteration 5)
 
