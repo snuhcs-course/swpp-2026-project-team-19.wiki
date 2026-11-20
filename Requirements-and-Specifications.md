@@ -50,6 +50,7 @@
 | 1.9 | 2026-11-06 | Made the acceptance criteria of UAT stories 4.1, 4.3 and 4.9 checkable as pass or fail. |
 | 1.10 | 2026-11-15 | Revised the acceptance criteria of UAT stories 4.4 (AC4) and 4.5 (AC1–AC5, AC8) for Iteration 4: the review screen changed from line-by-line steps to cards, an unfinished import is resumed or canceled from Menu Management, a menu item can be published without a catalog product and appears in whisky search only after an operator links it (PR #164), and a price chosen in the review replaces the existing price. |
 | 1.11 | 2026-11-20 | Updated the app wording in the acceptance criteria of UAT stories 4.4 (AC4) and 4.5 (AC1, AC4) to the build used in UAT Cycle 2 (#188): the review entry reads "메뉴 검수 이어서 하기", and the progress on the publish button counts every product line, including the lines confirmed automatically. |
+| 1.12 | 2026-11-20 | Added the Iteration 4 status of NFR-1 to NFR-4 with the evaluation they come from (5.1); 4.6 AC3 follows the Iteration 4 review (publish without a catalog product, an operator links it). |
 
 ---
 
@@ -340,7 +341,7 @@ As a drinker, I want the same bottle to be found despite supported spelling diff
 3. **Uncertain Resolution**
    - **Given** a menu line cannot be reliably linked to one catalog product
    - **When** the line reaches owner review
-   - **Then** BottleMap presents candidate choices or a manual-registration path rather than publishing an unverified identity.
+   - **Then** BottleMap presents candidate choices, or lets the owner publish it without a catalog product for an operator to link later, rather than publishing an unverified identity.
 
 ### 4.7 Discovering Nearby Bars
 
@@ -484,14 +485,16 @@ As an approved bar owner, I want to update my bar information, operating status,
 
 ### 5.1 AI Output Quality
 
-| ID | Requirement | Target |
-|---|---|---|
-| NFR-1 | Line-level whisky-name extraction quality from menu images | F1 ≥ 0.90 by Iteration 3 |
-| NFR-2 | Price extraction accuracy from menu images | ≥ 0.95 by Iteration 3 |
-| NFR-3 | Entity-resolution Top-1 matching accuracy | ≥ 0.90 by Iteration 3 |
-| NFR-4 | Entity-resolution false-merge rate | ≤ 2% by Iteration 3 |
+| ID | Requirement | Target | Status (Iteration 4) |
+|---|---|---|---|
+| NFR-1 | Line-level whisky-name extraction quality from menu images | F1 ≥ 0.90 by Iteration 3 | **Met**: prompt v1 (server) 0.931 (I3-P30), prompt v2 0.935 (I4-P46) |
+| NFR-2 | Price extraction accuracy from menu images | ≥ 0.95 by Iteration 3 | **Met**: v1 0.966, v2 0.959 |
+| NFR-3 | Entity-resolution Top-1 matching accuracy | ≥ 0.90 by Iteration 3 | **Not met**: 0.774 (500/646 lines, `full` catalog, I4-P46) |
+| NFR-4 | Entity-resolution false-merge rate | ≤ 2% by Iteration 3 | **Met**: 0.0015 (1/675 lines) |
 
-The existing AI accuracy targets are baseline goals. In subsequent iterations, accuracy and prevention of incorrect user-facing results will receive stricter evaluation, with any higher numerical targets to be agreed upon by the team.
+The status is measured on the frozen Iteration 3 set (8 bars, 33 photos). Iteration 4 reused it because no bar in Gwanak-gu was left to collect, so the Iteration 4 numbers show which spellings are now handled rather than a gain on new menus. The methods, catalogs and limits are in [[Testing Documentation]] 4.2 and 4.4.
+
+NFR-3 is not met because only deterministic rules may confirm a line, which keeps NFR-4 safe. The LLM layer and the embedding step reduce the owner's work instead: the lines per photo the owner must choose or register fell to 1.68 on the `full` catalog (reference: fewer than 5). Raising NFR-3 is carried to Iteration 5 and has to be measured on menus that no rule has seen, such as the menus owners upload during the alpha and beta tests.
 
 ### 5.2 Reliability and Usability
 
