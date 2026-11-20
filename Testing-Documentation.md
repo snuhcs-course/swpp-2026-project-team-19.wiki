@@ -14,10 +14,12 @@
     - [2.1.1 Android](#211-android)
     - [2.1.2 Backend](#212-backend)
     - [2.1.3 AI](#213-ai)
+    - [2.1.4 Owner web](#214-owner-web)
   - [2.2 Results](#22-results)
     - [2.2.1 Android](#221-android)
     - [2.2.2 Backend](#222-backend)
     - [2.2.3 AI](#223-ai)
+    - [2.2.4 Owner web](#224-owner-web)
 - [3. Test Cases (from Iteration 2)](#3-test-cases-from-iteration-2)
   - [3.1 Test-Case Format](#31-test-case-format)
   - [3.2 Requirements-to-Test Matrix](#32-requirements-to-test-matrix)
@@ -33,9 +35,13 @@
 - [5. Acceptance Testing (from Iteration 3)](#5-acceptance-testing-from-iteration-3)
   - [5.1 Plan](#51-plan)
   - [5.2 Results (Iteration 4)](#52-results-iteration-4)
-- [6. Alpha & Beta Testing (Iteration 5)](#6-alpha--beta-testing-iteration-5)
-  - [6.1 Plan](#61-plan)
-  - [6.2 Results](#62-results)
+- [6. Usability Improvements (Iteration 4)](#6-usability-improvements-iteration-4)
+  - [6.1 Iteration 3 Heuristic Evaluation](#61-iteration-3-heuristic-evaluation)
+  - [6.2 Changes and Results](#62-changes-and-results)
+  - [6.3 Unresolved Issues](#63-unresolved-issues)
+- [7. Alpha & Beta Testing (Iteration 5)](#7-alpha--beta-testing-iteration-5)
+  - [7.1 Plan](#71-plan)
+  - [7.2 Results](#72-results)
 
 ## Document Revision History
 
@@ -59,6 +65,7 @@
 | 1.15 | 2026-11-20 | Rewrote the UAT plan (5.1) for Cycle 2 on 2026-11-23: the 42-row sheet, two lanes run at the same time, the test data, the mapping of each criterion to the Cycle 2 rows or to Cycle 1 alone, and the app wording changed in #188. Filled in the UAT results (5.2) for Cycle 1 (2026-11-16) and the TA's session (2026-11-18): counts per story, failures with their causes and fixes, rows not tested, criteria parts not covered by UAT, and differences from the criteria. |
 | 1.16 | 2026-11-20 | Updated the AI unit and integration tests for Iteration 4 (2.1.3, 2.2.3): the `ai/regression` component and its 90% target, the regression and integration checks of I4-P6, P12, P19, P24, P25, P30, P37 and P38 with their pass conditions, the AI-owned server tests that run in the backend CI, and the results on `main` `d490865` (381 tests, 380 passed, 1 allowed skip; coverage per component; regression, name-case and mixed-menu results). |
 | 1.17 | 2026-11-20 | Added the UAT analysis of Cycle 1 and the TA's session to 5.2: verdicts per story, criteria met and not met, key findings and follow-up actions. |
+| 1.18 | 2026-11-20 | Updated the test process for Iteration 4 (1.1–1.5) with the owner web: owners, test rule, CI jobs and required checks. Updated the plan (2.1): Robolectric and the owner scope for Android, NTS and the new scripts for the backend, and a new owner web part (2.1.4). Added the Iteration 4 results: Android CI runs, 699 JVM and 109 instrumentation tests, coverage with a regrouping by source file (2.2.1); backend at 3158 tests and 99.74% (2.2.2); owner web at 146 tests (2.2.4). Added Section 6, the usability improvements after the Iteration 3 heuristic evaluation (issues, changes, results and unresolved items), and renumbered Alpha & Beta Testing to Section 7. |
 
 ---
 
@@ -71,14 +78,16 @@ Each component owner writes and maintains the tests for their component.
 | Component | What is tested | Test types | Owner |
 |---|---|---|---|
 | Android app (`android/app/`) | ViewModels, mappers, repositories, and the loading, success, empty, error, and retry states of each screen | Local unit tests (JUnit 4); Compose UI tests on an API 35 emulator (from I3); manual tests on Galaxy S22 and S23 | Hojin Nam |
-| Backend (`backend/`) | API routes, services, matching, authentication and permissions, owner onboarding (applications, the NTS check, certificate OCR), bar management and bar photos, menu import recovery, database models, and migrations | Unit tests and API integration tests (pytest) against a PostgreSQL test database; Gemini, NTS, CLOVA, Supabase and S3 replaced by fakes | Haeul Yang |
-| AI pipeline (`ai/`) | Menu extraction (retries, timeouts, response parsing), CLOVA OCR line rebuilding and hybrid extraction, the LLM matching layer and its vetoes, the scoring scripts, and the AI CI check itself | Unit tests (pytest) with fake Gemini and CLOVA clients; evaluation runs on the held-out set (Section 4) | Jinwoo Park |
+| Backend (`backend/`) | API routes, services, matching, authentication and permissions, owner onboarding (applications, the NTS check, certificate OCR), bar management and bar photos, menu import recovery, review drafts, menu item checks, request limits, business number encryption, PDF reading, the operator and owner web pages, database models, and migrations | Unit tests and API integration tests (pytest) against a PostgreSQL test database; Gemini, NTS, CLOVA, Supabase and S3 replaced by fakes | Haeul Yang |
+| Owner web (`owner-web/`) | Sign-in and session handling, the API client and its error mapping, routing and access guards, shared UI states, and the bar application form (input rules, certificate OCR, the NTS check, photos, the saved draft) | Unit tests and app-level screen tests (Vitest, Testing Library on jsdom) with the API mocked by MSW and sign-in by a fake gateway; no real server or Supabase | Haeul Yang |
+| AI pipeline (`ai/`) | Menu extraction (retries, timeouts, response parsing), CLOVA OCR line rebuilding and hybrid extraction, the LLM matching layer and its vetoes, the offline regression check on 15 labeled menu photos, name cases with false-merge and false-split assertions, the mixed-menu report, the scoring scripts, and the AI CI check itself | Unit tests (pytest) with fake Gemini and CLOVA clients; evaluation runs on the held-out set (Section 4) | Jinwoo Park |
 
 Test locations and naming:
 
 - **Android JVM:** `android/app/src/test/java/com/zerotoone/bottlemap/`, mirroring the package of the code under test; files named `*Test.kt`
 - **Android Compose UI (from I3):** `android/app/src/androidTest/java/com/zerotoone/bottlemap/`, run on the API 35 emulator
 - **Backend:** `backend/tests/test_*.py`
+- **Owner web:** `owner-web/src/**/*.test.ts(x)`, next to the code under test; screen tests render the whole app with `renderOwnerWeb`
 - **AI pipeline:** `ai/<module>/test_*.py`, `ai/ci/test_*.py`
 
 ### 1.2 Policy for New Code
@@ -88,6 +97,7 @@ Test locations and naming:
 - A change to the API contract updates the API spec and the backend tests in the same PR. The PR description states what the Android side must change, and the Android owner updates the Android tests.
 - Tests never call external services: Gemini, CLOVA OCR, the NTS business check, Supabase, Google, or S3. Backend tests use the mock menu extractor and never call the Gemini API. Tests of Supabase token verification sign their own tokens with an ES256 key generated in the test and verify them against a fake JWKS, never against Supabase.
 - Android unit tests and Compose UI tests never call a real server, including the deployed one. They use fake data that follows the API spec (`docs/frontend_backend_api_spec.md`), so they also work before the backend side is built.
+- Owner web tests never call a real server or Supabase. The API is mocked with MSW, and a request with no mock fails the test (`onUnhandledFrame: "error"`); sign-in uses a fake gateway. A rule ported from the Android app names its Kotlin source in a comment, and its tests follow the Android tests where they exist.
 - A PR that deletes or skips a test lowers `min_tests` or lists the skip in `allowed_skips` of that component's `test_policy.json` in the same PR, and says why in the PR description.
 - New test cases are recorded in Section 3 in the format of Section 3.1, with the requirement they verify.
 
@@ -100,7 +110,10 @@ Test locations and naming:
 | After each deployment | `GET /health` must report the commit that was just deployed as its `version`; otherwise the deploy job fails | GitHub Actions (`Backend CI/CD`, `deploy` job) |
 | Every Android-relevant PR and `main` push (I3 current build) | `lintDebug`, JVM unit tests with JaCoCo and inventory/skip checks; a unified debug APK on PRs, or a deployed-server debug APK on `main`. No production services are called by tests | GitHub Actions (`Android CI`, same workflow) |
 | Every Android-relevant PR (I3; also manual dispatch) | Compose instrumentation on a Google APIs API 35 emulator, JaCoCo coverage and a separate test count/skip check | GitHub Actions (`Owner Compose UI CI`, `.github/workflows/owner-compose-ui-ci.yml`) |
-| Every PR open/update/reopen and `main` push (AI-relevant paths detected in-job: `ai/**`, `backend/app/matching/**`, `backend/app/core/**`, the AI workflow); manual dispatch available | All `ai/` unit tests with coverage, then a check of the test count and skips (see 2.1). Offline: no API keys or network calls | GitHub Actions (`AI CI`) |
+| Every PR open/update/reopen and `main` push (AI-relevant paths detected in-job: `ai/**`, `eval/**`, `backend/app/matching/**`, `backend/app/extraction/**`, `backend/app/core/**`, the AI workflow); manual dispatch available | All `ai/` unit tests with coverage, then a check of the test count and skips (see 2.1). Offline: no API keys or network calls | GitHub Actions (`AI CI`) |
+| Every PR open/update/reopen and `main` push (owner web paths detected in-job: `owner-web/**`, the owner web workflow); manual dispatch available | Typecheck, Vitest tests, and the production build. No real server or Supabase is called | GitHub Actions (`Owner web CI/CD`) |
+| The same events when `owner-web/**` or the backend paths that shape the OpenAPI document change (`backend/app/**`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/scripts/export_openapi.py`) | Regenerates `owner-web/src/api/schema.d.ts` from the backend and fails if it differs from the committed file | GitHub Actions (`Owner web CI/CD`, `API types up to date`) |
+| Every `main` push that changes `owner-web/` | After the backend deployment has caught up, the tested build is uploaded to the server and the deployed page is checked | GitHub Actions (`Owner web CI/CD`, `deploy` job) |
 | Before each demo | End-to-end owner flow (apply, approval, menu review and publish) and customer search and bar detail on Galaxy S22 and S23 with the build used in the demo | Manual |
 
 ### 1.4 Required Checks Before Merge
@@ -108,6 +121,7 @@ Test locations and naming:
 - Backend: for PRs that change the backend paths in 1.3, the `backend-tests` job must pass, including a total coverage of at least 98% for `backend/app`, with line and branch coverage combined into one number (`branch = true`, `fail_under = 98`). A failing run blocks deployment of `main`. It also fails when fewer tests run than `min_tests` in `backend/ci/test_policy.json` or a test is skipped that `allowed_skips` does not list. On a PR, the tests the base has but the PR does not are listed in the report but do not fail the run.
 - Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass. From I3, `Owner Compose / changes` and `owner-compose-ui` must also pass when the UI workflow is applicable. JVM and instrumentation checks reject test counts below 396 and 94 respectively, or unapproved skips (`android/ci/test_policy.json`). The `main` push instead builds `Android / deployed-server APK`.
 - AI: for AI-relevant PRs, `AI / changes` and `AI / unit tests` must pass. `AI / unit tests` fails when a test fails, when fewer tests run than `min_tests` in `ai/ci/test_policy.json`, or when a test is skipped or xfailed without being listed there. Coverage is reported against the targets in 2.1 but does not fail the run.
+- Owner web: for PRs that change `owner-web/`, `Owner web / changes` and `Owner web / typecheck, tests, build` must pass: the type check, every Vitest test, and the production build. For PRs that change `owner-web/` or the backend paths that shape the OpenAPI document (1.3), `Owner web / API types up to date` must also pass, so a backend API change cannot be merged without regenerating the owner web's types. There is no test-count or coverage gate yet.
 - These checks are not enforced by GitHub: the professor-owned repository does not let the team configure Branch Protection. The team rule is **do not merge on a failed CI check**: a PR is merged only after its checks pass, and reviewers check this.
 - Passing CI is not enough to merge: every PR also goes through the code review in 1.5.
 
@@ -140,7 +154,7 @@ A separate reviewer checklist was left out: what a reviewer checks is written on
 
 Codex reviews every PR automatically whenever commits are pushed to it. Its instructions are the "Review guidelines" section of [`AGENTS.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/AGENTS.md#review-guidelines), the same file that holds the rules for AI coding agents, so the review checks code against the rules it was written under.
 
-- **What it checks:** the PR description against the diff (the template is filled in, the "Contract and scope" block matches what the diff changes, and "After merge" lists any manual step); correctness and behavior that differs from the specs in `docs/`; the AGENTS.md rules (API conventions, Android and backend notes, files that must never be committed); and tests that are deleted, skipped, or weakened without a reason.
+- **What it checks:** the PR description against the diff (the template is filled in, the "Contract and scope" block matches what the diff changes, and "After merge" lists any manual step); correctness and behavior that differs from the specs in `docs/`; the AGENTS.md rules (API conventions, Android, owner web, and backend notes, files that must never be committed); and tests that are deleted, skipped, or weakened without a reason.
 - **What it does not check:** formatting or naming that matches the surrounding code. Lint and CI cover these.
 - **Output:** one comment per finding on `file:line`, most severe first, with a concrete failure case. Findings it could not confirm are marked uncertain.
 - **Risk areas:** when a PR touches auth and permissions, the database schema, deployment and CI, data deletion or bulk writes, matching, privacy, the FE/BE contract, or the agent and review rules, Codex also reports a P1 finding `Needs human review: <areas>`, even if the change looks correct. The paths for each area are listed in AGENTS.md.
@@ -159,9 +173,10 @@ Codex reviews every PR automatically whenever commits are pushed to it. Its inst
 
 #### Frameworks
 
-- **Android:** JUnit 4 (4.13.2) and `kotlinx-coroutines-test`, with in-memory fake sources and gateways. UI models and HTTP DTOs are checked with mapping assertions and Moshi deserialization tests; no MockK. I2 had no coverage collector. From I3, JaCoCo reports JVM and API 35 Compose instrumentation coverage separately, with inventory and skip checks (`android/ci/`).
+- **Android:** JUnit 4 (4.13.2) and `kotlinx-coroutines-test`, with in-memory fake sources and gateways. UI models and HTTP DTOs are checked with mapping assertions and Moshi deserialization tests; no MockK. From I4, Robolectric 4.17 with the Compose UI test library runs some Compose screens on the JVM (for example `UxV18ComposeTest`, at API 35 and 390 dp width). I2 had no coverage collector. From I3, JaCoCo reports JVM and API 35 Compose instrumentation coverage separately, with inventory and skip checks (`android/ci/`).
 - **Backend:** pytest 9.1.1 and pytest-cov 7.1.0, with API tests through FastAPI's `TestClient` against a PostgreSQL 18 test database. A mock menu extractor, local photo storage in a temporary directory or a fake S3 client, Supabase tokens signed in the test, NTS and CLOVA OCR responses served by httpx `MockTransport`, and fake Gemini clients for the matching layers replace the external services.
 - **AI:** pytest 9.1.1 and pytest-cov 7.1.0, with a fake Gemini client, CLOVA OCR responses from fixture files, a fake LLM for matching, and `time.sleep` replaced so retry tests do not wait.
+- **Owner web:** Vitest 5 with jsdom, Testing Library (`@testing-library/react`, `user-event`, `jest-dom`), and MSW 3 for the API (`src/test/server.ts`; an unhandled request fails the test). Sign-in is replaced by `FakeGateway`, and screen tests render the whole app with `renderOwnerWeb`. TypeScript's type check (`tsc`) runs as a separate step.
 
 No test calls a real external service (Gemini, CLOVA OCR, NTS, Supabase, Google, Kakao, S3) or the deployed backend.
 
@@ -182,8 +197,8 @@ These were proposed Android-only targets for the **next measured baseline**, pen
 
 ##### Scope & Exclusions
 
-- **Included:** customer search state and mapping, published bar-menu detail, coordinate validation for map navigation, nearby-bar cards, map discovery and map place search, Google/Supabase authentication state, and DTO contract handling. Loading, Success, Empty, Error, and Retry are covered where they apply. All test doubles are local and deterministic.
-- **Excluded from JVM tests:** generated `BuildConfig`, third-party SDK internals, UI rendering, real device permissions, and emulator end-to-end runs. A green debug APK build does not prove on-device login, map rendering, or end-to-end behavior.
+- **Included:** customer search state and mapping, published bar-menu detail, coordinate validation for map navigation, nearby-bar cards, map discovery and map place search, Google/Supabase authentication state, and DTO contract handling. From I3–I4, owner flows are included too: application input and business-verification checks, owner entry routing, bar and menu editing rules, menu-photo selection and upload retry, photo review (rules, ViewModel, local and server drafts, publication), and navigation contracts. Loading, Success, Empty, Error, and Retry are covered where they apply. All test doubles are local and deterministic.
+- **Excluded from JVM tests:** generated `BuildConfig`, third-party SDK internals, pixel-level rendering on real devices, real device permissions, and emulator end-to-end runs. `UxV18ScreenshotTest` (PNG captures for design comparison) is excluded from every run unless `-PbmUxScreenshots=true` is set. A green debug APK build does not prove on-device login, map rendering, or end-to-end behavior.
 - **Known contract discrepancy:** `SearchResultsViewModelTest.backendQueryValidationCodesReturnToInputWithoutRetry` treats `MISSING` as an editable invalid query, while API 3.10.5 treats a missing query parameter as an app bug (general error). No spec-aligned claim is made for that assertion; it is a follow-up frontend issue, not a reason to change the API contract.
 
 ##### Reproducible Commands
@@ -198,7 +213,7 @@ These were proposed Android-only targets for the **next measured baseline**, pen
 
 The two flavors introduced in PR #53 were replaced by a **unified debug build** during I3. The former single-variant tasks of 2026-10-18 (`:app:testDebugUnitTest`, etc.) also predate the I2 flavor split. The original `Android CI` workflow and historical runs remain linked in 2.2.1.
 
-**Iteration 3 commands (current as of I3-P47, merged at `42f5710`).** Use the repository root, Gradle Wrapper 9.5.1, JDK 17 and Android SDK 37. CI uses Ubuntu 24.04. The following commands are the actual steps from `.github/workflows/android-ci.yml` and `.github/workflows/owner-compose-ui-ci.yml`; the Python helpers require Python 3 and only standard-library dependencies.
+**Iteration 3 commands (current as of I3-P47, merged at `42f5710`; unchanged in Iteration 4).** Use the repository root, Gradle Wrapper 9.5.1, JDK 17 and Android SDK 37. CI uses Ubuntu 24.04. The following commands are the actual steps from `.github/workflows/android-ci.yml` and `.github/workflows/owner-compose-ui-ci.yml`; the Python helpers require Python 3 and only standard-library dependencies.
 
 ```bash
 ./gradlew :app:lintDebug --no-daemon
@@ -217,7 +232,7 @@ python3 android/ci/check_test_report.py instrumentation
 python3 android/ci/report_coverage.py --kind instrumentation android/app/build/reports/coverage/androidTest/debug/connected
 ```
 
-JVM and instrumentation JaCoCo HTML reports are generated under `android/app/build/reports/coverage/test/debug/` and `android/app/build/reports/coverage/androidTest/debug/connected/`. CI uploads `android-jvm-coverage` and `android-compose-coverage`, plus the JUnit reports. Both inventory checks use `android/ci/test_policy.json` (I3-P47 minima: 396 JVM tests and 94 instrumentation tests; no approved skips). The coverage checks require valid, nonzero reports; **no team-approved numeric Android coverage gate** is enforced. Tests use local fakes, do not need live credentials, and do not verify the deployed server. The deployed-server APK job uses repository secrets only after merge; it is a build check, not a live integration test.
+JVM and instrumentation JaCoCo HTML reports are generated under `android/app/build/reports/coverage/test/debug/` and `android/app/build/reports/coverage/androidTest/debug/connected/`. CI uploads `android-jvm-coverage` and `android-compose-coverage`, plus the JUnit reports. Both inventory checks use `android/ci/test_policy.json` (I3-P47 minima: 396 JVM tests and 94 instrumentation tests; no approved skips). The coverage checks require valid, nonzero reports; **no team-approved numeric Android coverage gate** is enforced. Tests use local fakes, do not need live credentials, and do not verify the deployed server. The deployed-server APK job uses repository secrets only after merge; it is a build check, not a live integration test. The design screenshots are opt-in and not part of CI: `./gradlew :app:testDebugUnitTest --tests '*UxV18ScreenshotTest*' -PbmUxScreenshots=true` (PNGs in `android/app/build/ux-screenshots/`).
 
 #### 2.1.2 Backend
 
@@ -235,9 +250,10 @@ CI enforces one number: line and branch coverage of `backend/app` of at least 98
 
 ##### Scope & Exclusions
 
-- **Included:** all of `backend/app`, and the scripts that have tests (`seed_catalog.py`, `reset_demo.py`, `reset_menu_imports.py`, `renormalize_aliases.py`).
+- **Included:** all of `backend/app`, and the scripts that have tests (`seed_catalog.py`, `reset_demo.py`, `reset_menu_imports.py`, `renormalize_aliases.py`, `rotate_business_number_keys.py`, `run_uat_inputs.py`).
+- **Unit and integration.** Most backend tests are integration tests: they send HTTP requests through `TestClient` to the real routes, services and a PostgreSQL database built from the migrations, with only the external services replaced. Pure functions (normalization, the menu diff, matching rules) have unit tests.
 - **Exercised on every run:** the Alembic migrations, because the test database is built from them.
-- **Not covered by automated tests:** the real Gemini, CLOVA OCR, S3, and Supabase calls (behind interfaces; checked after deployment and in manual demos) and the deploy scripts.
+- **Not covered by automated tests:** the real Gemini, CLOVA OCR, NTS, S3, and Supabase calls (behind interfaces; checked after deployment and in manual demos) and the deploy scripts.
 - **Outside the per-layer goals:** `app/db` (engine settings used only in production).
 
 ##### Reproducible Commands
@@ -323,6 +339,39 @@ uv pip install --python .venv-ai -r ai/requirements.txt
 
 The last command prints the test counts, skips, and coverage per component as Markdown, and exits with an error when tests were deleted or skipped. The output files are ignored by git.
 
+#### 2.1.4 Owner web
+
+The owner web (`owner-web/`, Iteration 4) is a React + Vite + TypeScript client of the same API as the app's owner screens.
+
+##### Coverage Goals
+
+Coverage is not collected in Iteration 4: no coverage tool is set up for the owner web yet. The merge gate is the type check, every test passing, the production build, and the API type check (1.4). Coverage measurement (`@vitest/coverage-v8`) with per-layer goals is planned for Iteration 5, declared before the first measurement.
+
+##### Scope & Exclusions
+
+- **Included:** all of `owner-web/src`.
+- **Excluded:** the generated API types (`src/api/schema.d.ts`) and the entry point (`src/main.tsx`).
+- **External dependencies:** the API is mocked with MSW and sign-in with `FakeGateway`. Tests never call a real server, Supabase or the Kakao address search.
+- **Unit and integration.** Rules ported from the app (input checks, entry routing, error mapping) have unit tests. Screen tests render the whole app with `renderOwnerWeb`, so routing, the session, the API client and the screens run together against the mocked API; this is the owner web's integration test. The contract with the real backend is kept by the API type check, which regenerates `schema.d.ts` from the backend's OpenAPI document.
+
+##### Reproducible Commands
+
+Run in `owner-web/` with Node 22 (`owner-web/.nvmrc`); no environment variables or keys are needed. These are the steps of the `Owner web CI/CD` workflow (`.github/workflows/owner-web-ci-cd.yml`):
+
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
+
+The API type check needs the backend's dependencies (`uv sync` in `backend/`):
+
+```bash
+npm run gen:api
+git diff --exit-code -- src/api/schema.d.ts
+```
+
 ### 2.2 Results
 
 #### 2.2.1 Android
@@ -340,6 +389,10 @@ All evidence below is GitHub-hosted Actions execution, not local-only YAML revie
 | 2026-11-05 | `2cff0f6` / PR #145, I3-P47 | Unified `lintDebug`, JVM JaCoCo, 396-test inventory check, debug APK | Passed; 396 JVM tests, 0 failed and 0 skipped; lint, debug build and report upload passed | [Android CI #42049735889](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735889) |
 | 2026-11-06 | `2cff0f6` / PR #145, I3-P47 | API 35 `createDebugAndroidTestCoverageReport`, 94-test inventory check | Passed; 94 Compose/instrumentation tests, 0 failed and 0 skipped; coverage and result artifacts uploaded | [Owner Compose UI CI #42049735892](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892) |
 | 2026-11-06 | `42f5710` / push to `main` (PR #145 merged) | Unified lint, JVM JaCoCo, deployed-server debug APK | Passed; 396 JVM tests, 0 failed and 0 skipped; lint and signed deployed-server APK build passed | [Android CI #42051776745](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42051776745) |
+| 2026-11-18 | `097128f` / PR #188, I4-P43 (last Android PR of I4) | API 35 `createDebugAndroidTestCoverageReport`, 94-test inventory check | Passed; 109 Compose/instrumentation tests, 0 skipped; coverage and result artifacts uploaded | [Owner Compose UI CI #44159213543](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44159213543) |
+| 2026-11-18 | `2d47082` / push to `main` (PR #188 merged) | Unified lint, JVM JaCoCo, 396-test inventory check, debug and deployed-server APK | Passed; 699 JVM tests, 0 skipped; lint and deployed-server APK build passed | [Android CI #44161124050](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44161124050) |
+
+No later Iteration 4 merge changed Android code, so `main` at the end of Iteration 4 (`d490865`) has the same Android code as `2d47082`.
 
 ##### Iteration 2 Manual Device Verification
 
@@ -370,6 +423,38 @@ Required coverage collection is not yet configured. The following values are not
 | Android Repository / network | Local fake sources | Proposed ≥70% | **Not measured** | 2026-10-18 | Same run; integration / line coverage pending |
 
 No coverage screenshots or numerical pass-against-threshold judgments can be supplied without a coverage report. This limitation must be addressed before claiming a complete coverage-goal result for Iteration 2.
+
+**Iteration 4 (2026-11-18).** JVM coverage is from merged commit `2d47082`, [Android CI #44161124050](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44161124050); Compose instrumentation is from PR #188 head `097128f`, [Owner Compose UI CI #44159213543](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44159213543), squash-merged as `2d47082`. As in I3, the two collectors are separate and their percentages must **not** be added or averaged. The figures below are the CI job summaries, with the same exploratory class-name grouping as I3.
+
+| Component | Frameworks | Target | Actual | Date | Command / Report |
+|---|---|---|---|---|---|
+| Android whole app, JVM | JUnit 4, Robolectric, JaCoCo | No whole-app JVM goal | **21.51%** lines (5,200 / 24,172); branches 23.37% | 2026-11-18 | `:app:createDebugUnitTestCoverageReport`; [main run](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44161124050) |
+| ViewModel-related, JVM | JUnit 4, JaCoCo | Proposed ≥80% | **54.50%** (1,181 / 2,167), below proposal | 2026-11-18 | Same run, exploratory class-name grouping |
+| Mapper / DTO-related, JVM | JUnit 4, Moshi, JaCoCo | Proposed ≥85% | **65.19%** (264 / 405), below proposal | 2026-11-18 | Same |
+| Repository / Source-related, JVM | Local fakes, JaCoCo | Proposed ≥70% | **30.48%** (880 / 2,887), below proposal | 2026-11-18 | Same |
+| Android whole app, Compose UI | Compose instrumentation, JaCoCo, API 35 | No approved UI percentage goal | **29.48%** lines (7,127 / 24,172); branches 19.79% | 2026-11-18 | `:app:createDebugAndroidTestCoverageReport`; [PR run](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44159213543) |
+| ViewModel-related, Compose UI | Instrumentation, JaCoCo | No UI layer target | **7.57%** (164 / 2,167) | 2026-11-18 | Same run, exploratory class-name grouping |
+| Mapper / DTO-related, Compose UI | Instrumentation, JaCoCo | No UI layer target | **0.00%** (0 / 405) | 2026-11-18 | Same |
+| Repository / Source-related, Compose UI | Instrumentation, JaCoCo | No UI layer target | **14.62%** (422 / 2,887) | 2026-11-18 | Same |
+
+None of the three proposed JVM goals is met. Reaching them would take about 550 more covered lines in the ViewModel group, 81 in the Mapper/DTO group and 1,141 in the Repository/Source group. The denominator grew from 18,690 to 24,172 lines with the I4 owner screens.
+
+**Where the lines are.** The same two runs, regrouped by source file from the `report.xml` in the `android-jvm-coverage` and `android-compose-coverage` artifacts; the totals equal the job summaries. A file that contains a `@Composable` function counts as a Compose UI file, so small rule functions inside a screen file are counted with the screens.
+
+| Code (by source file) | Files | Lines | JVM | Compose UI (API 35) |
+|---|---:|---:|---:|---:|
+| Compose UI files (contain `@Composable`) | 57 | 14,769 | 2.1% | 37.7% |
+| ViewModels | 9 | 2,093 | 59.5% | 8.7% |
+| UI logic without `@Composable` (rules, mappers, state) | 15 | 1,519 | 65.5% | 35.6% |
+| `data/owner` (including review) | 18 | 3,569 | 50.7% | 18.1% |
+| `data` (customer, map, device) | 16 | 792 | 32.5% | 0.0% |
+| `network` | 7 | 539 | 59.6% | 1.5% |
+| `navigation` | 4 | 655 | 12.4% | 11.9% |
+| Other (debug-only mock data, inlined library code, root) | | 236 | | |
+| **All code except Compose UI files** | | **9,403** | **52.1%** | 16.5% |
+| **Whole app** | | **24,172** | **21.51%** | **29.48%** |
+
+Compose UI files are 61% of the denominator. JVM tests barely render them (2.1%), while the API 35 tests cover 37.7% of them, so the low whole-app JVM figure comes mostly from what is counted. Without the UI files, JVM tests cover 52.1% of the code. The largest gap outside the UI is the two repositories that call the live API: `LiveOwnerScreenRepository.kt` (45 / 981 lines, 4.6%) and `LivePhotoReviewRepository.kt` (35 / 655 lines, 5.3%) have no direct tests, and they hold 1,556 of the 1,758 uncovered lines in `data/owner`. The owner tests exercise the local mock repository (`LocalOwnerMockRepository`, 63 tests) instead.
 
 **Iteration 3 measured baseline (I3-P47, 2026-11-06).** JaCoCo was added in PR #144 and reused in P47. JVM coverage is from merged commit `42f5710`, [Android CI #42051776745](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42051776745); Compose instrumentation is from PR #145 head `2cff0f6`, [Owner Compose UI CI #42049735892](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892), whose test changes were squash-merged at `42f5710`. The same code was tested, but the two collectors are separate and their percentages must **not** be added or averaged.
 
@@ -404,6 +489,21 @@ The images are rendered from the original JaCoCo HTML report artifacts of the ci
 
 I2-P38 demonstrates **failure detection and recovery**, but NOT automatic Merge blocking. No fixed test case was deleted to obtain the final pass. The temporary `IntentionalCiFailureTest.kt` was on isolated PR #40 only and was removed before that PR was closed.
 
+**I4 test inventory (2026-11-18).** The JVM workflow at `2d47082` ran **699 tests from 75 files** (51 files in I3) with 0 failures, errors or skips; `UxV18ScreenshotTest` (3 tests) is excluded unless `-PbmUxScreenshots=true` is set. The PR #188 API 35 workflow ran **109 instrumentation tests in 13 files** (94 tests in 10 files in I3). Both passed the inventory policy.
+
+| I4 Android JVM test area | Test files | Tests | CI result |
+|---|---:|---:|---|
+| Customer search, popular list, bar detail, map and nearby bars | 22 | 139 | Passed |
+| Sign-in, session and current user | 3 | 22 | Passed |
+| Owner application: input checks, business check, phone input, reapplication, entry routing | 11 | 53 | Passed |
+| Owner bar management and manual menu editing (rules, catalog match, local repository) | 12 | 144 | Passed |
+| Menu photo selection, camera capture and upload retry | 5 | 43 | Passed |
+| Photo review and publication (rules, ViewModel, local and server drafts, mapping) | 15 | 267 | Passed |
+| Navigation, shared components and Robolectric UX screens | 7 | 31 | Passed |
+| **Android JVM total** | **75** | **699** | **699 passed, 0 failed** |
+
+New instrumentation files in I4: `BarCopyFeedbackComposeTest` (2), `OwnerUxConsistencyComposeTest` (8) and `PhotoReviewPublicationLoadingComposeTest` (1); the owner manual menu, bar editor and photo review Compose tests grew. These tests use local fakes; they do not verify the deployed server or a real device.
+
 **I3-P47 test inventory and known limitations.** At the merged commit `42f5710`, the JVM workflow reported **396 executed tests in 51 JUnit XML files** with 0 failures, errors or skips; the PR #145 API 35 workflow reported **94 executed instrumentation tests in one JUnit XML file** with 0 failures, errors or skips. Both passed the checked-in inventory/skip policies. The instrumented count grew from 93 (PR #144) to 94 after adding one test, `OwnerPhotoStage8ComposeTest.ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess`, which verifies that completing review does not publish a menu, and that a deliberate Publish action produces the done screen and one customer-visible item in the **mock** preview. Earlier owner tests for photo selection, validation, retry, catalog and review are retained. PR #145 also raised the instrumentation inventory minimum from 93 to 94; Codex flagged the CI policy edit for human review. The PR was merged at `42f5710`; this does not establish a live server or real-device owner journey.
 
 | I3 Android test suite | Executed | Failed | Errors | Skipped | Evidence |
@@ -424,12 +524,27 @@ All runs are GitHub-hosted `Backend CI/CD` runs. The table keeps a pull-request 
 | 2026-10-21 | `50286db` / Draft PR #56 | `backend-tests` | Expected failure: all 902 tests passed, but coverage was 97.60%, under 98%; `deploy` did not run | [Run #54](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39553703145) |
 | 2026-10-23 | `9f71adc` / push to `main` (PR #60 merged) | `backend-tests`, then `deploy` | 918 passed, coverage 98.95%; deployed, and `/health` reported the new commit | [Run #62](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39949819819) |
 | 2026-11-06 | `42f5710` / manual run on `main` (after PR #145) | `backend-tests`, then `deploy` | 2503 passed, 0 failed, 0 skipped (minimum 1602), coverage 99.62%; deployed | [Run #141](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42192782080) |
+| 2026-11-20 | `d490865` / push to `main` (PR #195 merged, end of Iteration 4) | `backend-tests`, then `deploy` | 3158 passed, 0 failed, 0 skipped (minimum 2578), coverage 99.74%; deployed | [Backend CI/CD run](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44704071456) |
 
 A failing `backend-tests` job marks the PR check as failed. On `main`, the same failure would also stop the deployment, because `deploy` needs `backend-tests`. The coverage check compares the total at two decimals (PR #57).
 
 ##### Coverage by Component
 
-Measured on 2026-11-06 with the commands in 2.1 at `f123ccc5`, the latest `main`. The backend code is the same as in run #141 (`42f5710`), and the totals match it (2503 tests, 99.62%).
+**Iteration 4 (2026-11-20, `d490865`).** Measured locally with the commands in 2.1 at the commit of the I4 run above; the totals match that run (3158 tests, 99.74%).
+
+| Component | Frameworks | Target | Actual | Date | Command / Report |
+|---|---|---|---|---|---|
+| Routes (`app/api`) | pytest, pytest-cov | 100% | 100% | 2026-11-20 | `pytest --cov` |
+| Schemas and core (`app/schemas`, `app/core`) | pytest, pytest-cov | 100% | 100% | 2026-11-20 | Same |
+| Services (`app/services`) | pytest, pytest-cov | 98% | 99.96% | 2026-11-20 | Same |
+| Matching (`app/matching`) | pytest, pytest-cov | 95% | 99.18% | 2026-11-20 | Same |
+| Extraction (`app/extraction`) | pytest, pytest-cov | 95% | 99.69% | 2026-11-20 | Same |
+| Adapters (`app/adapters`) | pytest, pytest-cov | 95% | 99.79% | 2026-11-20 | Same |
+| **Whole backend (`backend/app`)** | pytest, pytest-cov | **98% (enforced)** | **99.74%** | 2026-11-20 | `pytest --cov`; CI enforces it in every `backend-tests` run |
+
+All layers meet their goals. `app/matching` is still the lowest: 19 of 2,330 lines and branches, in `staged.py`, `resolve.py` and `memory_catalog.py`. The modules added in Iteration 4 outside the layer goals, the owner web and dashboard pages (`app/owner_web`, `app/admin`, `app/web_pages.py`), are at 100%. `app/db/session.py` (70.59%) still holds only the production engine settings.
+
+**Iteration 3 (2026-11-06).** Measured with the commands in 2.1 at `f123ccc5`, the latest `main` then. The backend code is the same as in run #141 (`42f5710`), and the totals match it (2503 tests, 99.62%).
 
 | Component | Frameworks | Target | Actual | Date | Command / Report |
 |---|---|---|---|---|---|
@@ -441,11 +556,24 @@ Measured on 2026-11-06 with the commands in 2.1 at `f123ccc5`, the latest `main`
 | Adapters (`app/adapters`) | pytest, pytest-cov | 95% | 99.71% | 2026-11-06 | Same |
 | **Whole backend (`backend/app`)** | pytest, pytest-cov | **98% (enforced)** | **99.62%** | 2026-11-06 | `pytest --cov`; CI enforces it in every `backend-tests` run |
 
-All layers meet their goals. `app/matching` is still the lowest: 18 of 1,848 lines and branches, mostly rare branches in `staged.py` and `resolve.py`. Outside the goals, `app/db/session.py` (70.59%) holds the production engine settings.
+All layers met their goals. `app/matching` was the lowest: 18 of 1,848 lines and branches, mostly rare branches in `staged.py` and `resolve.py`. Outside the goals, `app/db/session.py` (70.59%) holds the production engine settings.
 
 ##### Test Counts & Known Failures
 
-2503 tests in 91 files, all passing in run #141. Since version 1.4 (918 tests), I3 added owner onboarding and bar management, menu editing and import recovery, and the LLM, tool-calling and embedding matching layers.
+**Iteration 4 (2026-11-20, `d490865`): 3158 tests in 117 files, all passing in the I4 run above.** Since Iteration 3, I4 added 26 test files: rematching after a name edit, server review drafts, unlinked menu items and their operator linking, the operator menu check list, business number encryption and key rotation, owner application warnings, the daily-limit reset API, the owner web serving at `/owner/`, PDF menus, prompt v2 extraction, the linking guards and review states, and the UAT input runner.
+
+| Backend test area | Test files | Tests | CI result |
+|---|---:|---:|---|
+| Authentication and permissions (Supabase tokens, temporary login, `/api/me` and `PATCH /api/me`, owner access, the permission table of every route) | 9 | 549 | Passed |
+| Customer search and bars (product search, aliases, nearby bars, map area, bar names, bar menu, popular products, search counts, similar products) | 14 | 421 | Passed |
+| Owner onboarding and bar management (owner applications and their review, the NTS check, certificate OCR, business number encryption, bar info, hours and closures, bar photos, owner removal, daily limits and their reset) | 23 | 663 | Passed |
+| Menu import, review, publishing, and editing (upload, processing, cancel, recovery, review, apply, draft diff, menu edit and its concurrency, menu checks, unlinked items, catalog search) | 29 | 561 | Passed |
+| Extraction and storage (Gemini, hybrid with CLOVA OCR, prompt v2, PDF menus and their limits, response parsing, photo storage) | 8 | 284 | Passed |
+| Matching and normalization (exact alias, rules S1–S3, catalog lookups, alias renormalization, the LLM layer, the tool-calling layer, embedding candidates, linking guards, review states) | 18 | 477 | Passed |
+| Platform and scripts (errors, OpenAPI, access log, health, settings, admin dashboard, owner web serving, CI test report, seed, reset, key rotation and UAT input scripts, deploy files) | 16 | 203 | Passed |
+| **Backend total** | **117** | **3158** | **3158 passed, 0 failed** |
+
+**Iteration 3 (2026-11-06):** 2503 tests in 91 files, all passing in run #141. Since version 1.4 (918 tests), I3 added owner onboarding and bar management, menu editing and import recovery, and the LLM, tool-calling and embedding matching layers.
 
 | Backend test area | Test files | Tests | CI result |
 |---|---:|---:|---|
@@ -580,6 +708,32 @@ All four meet their targets. `ai/eval` is close to its target; most of its uncov
 | **AI total** | **8 files** | **141** | **140 passed, 0 failed, 1 skipped** |
 
 Known skip: `ai/ocr/test_ocr.py::test_live_clova_call` calls the real CLOVA OCR API and needs keys, which CI does not set by design. It is the only entry in `allowed_skips`.
+
+#### 2.2.4 Owner web
+
+##### Test Run Information
+
+| Date (KST) | Revision / event | Command or check | Result | Evidence |
+|---|---|---|---|---|
+| 2026-11-20 | `d490865` / push to `main` (PR #195 merged, end of Iteration 4) | `Owner web CI/CD`: type check, tests and build; API types up to date; wait for the backend deployment; deploy | Passed; 146 tests in 12 files, 0 failed; deployed to `/owner/` | [Owner web CI/CD #15](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44704071475) |
+
+##### Coverage by Component
+
+Not collected in Iteration 4 (see 2.1.4).
+
+##### Test Counts & Known Failures
+
+**Iteration 4 (2026-11-20, `d490865`): 146 tests in 12 files, all passing.**
+
+| Owner web test area | Test files | Tests | CI result |
+|---|---:|---:|---|
+| Sign-in, session and API client (token and 401 handling, error mapping, return path, public settings) | 4 | 32 | Passed |
+| Sign-in flow, start screen and access protection (Google round trip, the owner's start screen, bars the user does not own) | 2 | 31 | Passed |
+| Application forms (screen flow, input rules, drafts, formatted input, image preparation) | 5 | 74 | Passed |
+| Shared UI components and query states (buttons, fields, sheets; loading, empty, error, retry) | 1 | 9 | Passed |
+| **Owner web total** | **12** | **146** | **146 passed, 0 failed** |
+
+No test is skipped, and no failure is known.
 
 ## 3. Test Cases (from Iteration 2)
 
@@ -1521,9 +1675,65 @@ The release decision is made after Cycle 2.
 
 To be added after the session: for each story and lane, the rows passed, failed and not run, the tester, the devices, and the build commit.
 
-## 6. Alpha & Beta Testing (Iteration 5)
+## 6. Usability Improvements (Iteration 4)
 
-### 6.1 Plan
+### 6.1 Iteration 3 Heuristic Evaluation
+
+At the end of Iteration 3, five evaluators (R1-1 to R1-3 in round 1, R2-1 and R2-2 in round 2) used the app and rated it against Nielsen's ten heuristics, on a severity scale from 0 (no problem) to 4 (catastrophe). The team took the highest rating per heuristic and wrote a response and action plan for each. Six heuristics were rated **3 (major)**, three **2 (minor)** and one **1 (cosmetic)**.
+
+| Heuristic | Severity | Main issues raised |
+|---|---:|---|
+| User control and freedom | 3 | An owner could not find how to stop managing a bar (R2-2); only one whisky can be searched at a time (R1-1) |
+| Error prevention | 3 | The same business can apply several times (R1-3); an owner can change key bar information without another approval (R2-1) |
+| Aesthetic and minimalist design | 3 | Menu text (name, price, volume) is too small (R2-2); a long menu is hard to take in at a glance (R2-1) |
+| Help users recognize, diagnose, and recover from errors | 3 | A menu-photo error gave no way forward (R1-2); adding a missed menu item by hand was hard (R2-1); a missing phone number is only shown as missing (R1-1) |
+| Help and documentation | 3 | No onboarding for first-time users (R1-3); "문의하기" says it is not available (R1-1) |
+| Visibility of system status | 2 | The owner entry is hidden behind the profile icon (R1-1); text is small and the bar cards on the map are hard to read (R1-2) |
+| Consistency and standards | 2 | No navigation bar; after a long result list the user must scroll back up to search again (R1-1) |
+| Recognition rather than recall | 2 | Same owner-entry issue as above (R1-1) |
+| Flexibility and efficiency of use | 2 | A long menu needs much scrolling (R2-2); no favorites (R1-2, R2-1); no guide to the order of steps (R1-3) |
+| Match between system and the real world | 1 | Not every drink type on the home screen has an icon (R1-1) |
+
+### 6.2 Changes and Results
+
+Status at the end of Iteration 4 (`main` `d490865`), checked against the code and confirmed with the Android owner. "Done" means the change is in the app; the owner flows are also covered by the acceptance test in 5.2.
+
+| Issue (heuristic) | Planned action | What was done in Iteration 4 | Status |
+|---|---|---|---|
+| Owner entry hidden behind the profile icon (Visibility, Recognition) | Keep one app for both roles; make My Page and "Register your bar" easy to find | The first launch shows a Welcome screen with "매장 등록하기" next to Google sign-in and guest browsing, and a "내 정보" bottom tab replaces the header account icon (#168) | Done |
+| No navigation bar (Consistency) | Bottom navigation bar (Home, Map, My Page) | A bottom bar with two tabs, "검색" and "내 정보", each keeping its own screen history (#168); no separate Map tab | Done, with two tabs |
+| Menu-photo errors and hard manual adding (Error recovery) | Error messages that say what to do; simpler manual adding | Solved by redesigning the review flow instead of rewording messages: the "메뉴 검수" screen groups lines into "확인이 필요해요", "바로 등록할 수 있어요", "그 외 메뉴도 등록돼요" and "게시에서 제외했어요", and each line that needs a decision shows its photo crop with one-tap choices (I4-P14/P32/P33, #168) | Done |
+| Long menus need much scrolling (Flexibility) | Search inside the bar page | Search within a bar's menu (#188); the bar page also has a scroll-to-top button | Done |
+| Small text (Visibility, Aesthetic) | Larger base text and menu text | Handled by the phone's font-size setting: the screens were checked to keep names, prices, volumes and buttons readable with a large system font and narrow screens (#163). The app's own sizes were not changed | Done, through the system font size |
+| Same business applying several times (Error prevention) | Block duplicate business numbers across accounts | The same account cannot open a second pending new-bar application with the same business number, or a second pending claim for the same bar (`409 OWNER_APPLICATION_EXISTS`). Other applications with the same number, from any account, are not blocked: the operator dashboard shows a `BUSINESS_NUMBER_SHARED` warning listing them, and the operator decides. The plan changed because one number does not always mean one bar: a business registered for unit taxation (사업자 단위 과세) gives all its bars the head office's registration number, so blocking would turn away real owners of a second bar | Done, as decided |
+| No onboarding (Help) | Short guide to searching, with basic whisky terms | The Welcome screen explains the three ways in; a guide to searching and whisky terms was not added | Partly done |
+| Scrolling back up to search again (Consistency) | Pinned search bar or scroll-to-top on results | Scroll-to-top exists on the bar page; a pinned search bar on the results screen is planned | Planned |
+| Missing drink-type icons (Match) | Add the remaining icons | The icons are drawn but not yet added to the app | In progress |
+
+### 6.3 Unresolved Issues
+
+**Deferred (to be considered in Iteration 5).** Iteration 4 put the five user stories of the acceptance test (UAT) first, so the items below were deferred; they will be considered in Iteration 5.
+
+| Issue (heuristic) | Decision | Reason |
+|---|---|---|
+| Owner cannot ask to stop managing a bar (User control) | Deferred | An operator can remove an owner now (API 3.11.10) |
+| Key bar information changes without approval (Error prevention) | Deferred | Needs a new review flow in both the app and the server |
+| Missing shop phone number is not prompted (Error recovery) | Deferred | The owner can add it in bar management |
+| "문의하기" is not available (Help) | Deferred | It shows a "coming soon" notice for now |
+| Favorites (Flexibility) | Planned for Iteration 5 | Not in the Iteration 4 scope |
+
+**Not planned.** The items below do not fit the product's direction, so they will not be done for now.
+
+| Issue (heuristic) | Decision | Reason |
+|---|---|---|
+| Menu summary at the top of the bar page (Aesthetic) | Not planned | A bar has no signature item to show first, and BottleMap is built to find a specific whisky: arriving from a search highlights that whisky, and the in-menu search finds any item |
+| Searching several whiskies at once (User control) | Not planned for now | Kept as an idea for group visits |
+
+Of the 16 issues above, 6 are done (one with two tabs instead of three, one through the system font size, one with a warning instead of a block), 1 is partly done, 3 are planned or in progress (including favorites in Iteration 5), 4 are deferred and 2 are not planned. The four deferred items were put off so that the UAT stories came first, and will be considered in Iteration 5.
+
+## 7. Alpha & Beta Testing (Iteration 5)
+
+### 7.1 Plan
 
 #### Alpha: Participants & Setting
 
@@ -1535,7 +1745,7 @@ To be added after the session: for each story and lane, the rows passed, failed 
 
 #### Feedback & Bug Handling
 
-### 6.2 Results
+### 7.2 Results
 
 #### Alpha Results
 
