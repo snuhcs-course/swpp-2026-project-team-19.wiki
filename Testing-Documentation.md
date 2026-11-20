@@ -58,6 +58,7 @@
 | 1.14 | 2026-11-20 | Corrected the UAT note in 4.4: the "ardbeg10" miss came from the Android bar-detail menu search, fixed in #188, not from backend search. |
 | 1.15 | 2026-11-20 | Rewrote the UAT plan (5.1) for Cycle 2 on 2026-11-23: the 42-row sheet, two lanes run at the same time, the test data, the mapping of each criterion to the Cycle 2 rows or to Cycle 1 alone, and the app wording changed in #188. Filled in the UAT results (5.2) for Cycle 1 (2026-11-16) and the TA's session (2026-11-18): counts per story, failures with their causes and fixes, rows not tested, criteria parts not covered by UAT, and differences from the criteria. |
 | 1.16 | 2026-11-20 | Updated the AI unit and integration tests for Iteration 4 (2.1.3, 2.2.3): the `ai/regression` component and its 90% target, the regression and integration checks of I4-P6, P12, P19, P24, P25, P30, P37 and P38 with their pass conditions, the AI-owned server tests that run in the backend CI, and the results on `main` `d490865` (381 tests, 380 passed, 1 allowed skip; coverage per component; regression, name-case and mixed-menu results). |
+| 1.17 | 2026-11-20 | Added the UAT analysis of Cycle 1 and the TA's session to 5.2: verdicts per story, criteria met and not met, key findings and follow-up actions. |
 
 ---
 
@@ -1488,6 +1489,33 @@ The TA ran the customer stories of the Cycle 1 sheet (32 rows) on a Galaxy S23 U
 - 4.1 AC7: a query over the limit is not refused with a message; the 101st character is simply not entered.
 - 4.3 AC1: the address appears only after "지도" is tapped.
 - 4.4 AC1: the 16th photo is refused by the system photo picker, with its own message.
+
+#### Verdict by Story and Criterion
+
+Three of the five stories are accepted after Cycle 1 and the TA's session; 4.4 and 4.9 are not, until their Cycle 2 rows pass on the fixed build. Of the 39 criteria in [[Requirements and Specifications]] v1.11, 24 were met in full, 3 were not met, and 12 were met only in part or not run: 3 because of blank test data, 3 because their rows did not run or were blocked, and 6 because a part cannot be staged in a class session without affecting real users (the table above).
+
+| Story | Verdict | Met | Not met | Met in part or not run, and why |
+|---|---|---|---|---|
+| 4.1 | **Accepted** | AC1–AC9 | — | AC10 no serving bars: the test data was blank (Cycle 2 row 4.1-6) |
+| 4.3 | **Accepted** | AC1–AC3, AC6, AC8 | — | AC4 back on sale: the row did not run (Cycle 2 keeps it) · AC5 discounts: did not run · AC7 a bar with every item sold out: needs another bar |
+| 4.9 | **Not accepted** | AC2, AC8 | AC3 a mismatch shown as verified · AC6 the application was not created | AC7 cancel: blocked by AC6 · AC1, AC4 the new-bar path, AC3 NTS unavailable, AC5 upload cut and retried: cannot be staged in class |
+| 4.4 | **Not accepted** | AC1–AC3 | AC4 resume (false draft conflict) | AC5 extraction failure: needs the server's key changed |
+| 4.5 | **Accepted** | AC1–AC3, AC5, AC7 | — | AC4 and AC8 price-change count: the line to exclude was blank in the sheet (Cycle 2 rows 4.5-2, 4.5-8) · AC6 a review changed on another device |
+
+4.5 is accepted because none of its failures came from the app; rows 4.5-2 and 4.5-8 still recheck its price-change count in Cycle 2.
+
+#### Key Findings and Follow-up Actions
+
+- **The defects are in the Android app's screen state and error display.** No UAT failure was traced to menu extraction or matching (see also 4.4).
+- **The test sheet caused more rejected rows than the app (5 against 4).** Blank test data (4.1 step 9, 4.5 step 10) and shared data that was not reset (Ardbeg 10 left sold out) changed results in both sessions.
+
+| Action | Status |
+|---|---|
+| Fix the opening-date state, the draft conflict and the English error text (Android, #188) | Done 2026-11-18 |
+| Raise the daily business-check limit from 5 to 30 per account (backend, #191) | Done 2026-11-17 |
+| Rerun every rejected row and the high-risk rows in Cycle 2, with every test item named and the reset rows kept (42 rows, two lanes; plan in 5.1) | Planned 2026-11-23 |
+
+The release decision is made after Cycle 2.
 
 #### Cycle 2 (2026-11-23)
 
