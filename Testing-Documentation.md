@@ -55,6 +55,7 @@
 | 1.11 | 2026-11-06 | Updated the test process for Iteration 3 (1.1–1.5), the backend plan and results at 2503 tests (2.1.2, 2.2.2), matched the test cases to the revised acceptance criteria and added I3 cases (3.2–3.6), and wrote the UAT plan (5.1). |
 | 1.12 | 2026-11-15 | Rewrote the UAT plan (5.1) for the Iteration 4 class sessions: it now follows the UAT sheet submitted on 2026-11-13 (79 rows) and [[Requirements and Specifications]] v1.10, with the devices, bars and data the sheet uses, and the run order 4.1 → 4.3 → 4.9 → 4.4 → 4.5. |
 | 1.13 | 2026-11-19 | Added 4.4, the Iteration 4 re-evaluation on the frozen I3 set (I4-P46, I4-P50): what changed and was measured, the commands, NFR-1 to NFR-4 for prompt v2 and the I4 matching with the server steps, non-whisky classification, end-to-end results, the false-merge safeguards, AI usage and human verification, the UAT check for AI failures (I4-P41), and remaining issues. Updated the status note of Section 4. |
+| 1.14 | 2026-11-20 | Corrected the UAT note in 4.4: the "ardbeg10" miss came from the Android bar-detail menu search, fixed in #188, not from backend search. |
 
 ---
 
@@ -1215,7 +1216,7 @@ A false merge (a wrong product confirmed and published without anyone seeing it)
 | Running the evaluation | Commands from `p46_run_commands.md` | Run on Jinwoo Park's PC. Every line was compared with the I3 result by script to find what changed (the two Top-1 lines and the unchanged false merge above) |
 | Interpretation (this section) | Drafted with Claude | Reviewed by Jinwoo Park before publishing |
 
-**UAT (I4-P41).** In the class UAT of 2026-11-16 (79 rows) and the TA's session of 2026-11-18 (32 rows), no failure was traced to extraction or matching, so I4-P41 added no regression fixture. The one AI-adjacent remark, that "ardbeg10" written without a space finds nothing, is the normalization of customer search queries in the backend, not menu matching, and is handled there. The UAT results are in 5.2.
+**UAT (I4-P41).** In the class UAT of 2026-11-16 (79 rows) and the TA's session of 2026-11-18 (32 rows), no failure was traced to extraction or matching, so I4-P41 added no regression fixture. The one AI-adjacent remark, that "ardbeg10" written without a space finds nothing, came from the menu search on the bar detail screen of the Android app, not from menu matching, and was fixed there in #188 (I4-P43). The UAT results are in 5.2.
 
 #### Remaining Issues
 
