@@ -24,12 +24,15 @@
   - [5.2 Reliability and Usability](#52-reliability-and-usability)
   - [5.3 Performance](#53-performance)
 - [6. User Interface Requirements](#6-user-interface-requirements)
-  - [6.1 Figma](#61-figma)
-  - [6.2 Wireframe Overview](#62-wireframe-overview)
-  - [6.3 Customer Flow](#63-customer-flow)
-  - [6.4 Owner / Operator Flow](#64-owner--operator-flow)
-  - [6.5 Edge and Error States](#65-edge-and-error-states)
-  - [6.6 UI Transition Summary](#66-ui-transition-summary)
+  - [6.1 Wireframes](#61-wireframes)
+  - [6.2 Welcome and Shared Navigation](#62-welcome-and-shared-navigation)
+  - [6.3 UAT 4.1 — Searching for a Specific Bottle](#63-uat-41--searching-for-a-specific-bottle)
+  - [6.4 UAT 4.3 — Viewing Bar Details](#64-uat-43--viewing-bar-details)
+  - [6.5 UAT 4.4 — Registering a Menu from Photos](#65-uat-44--registering-a-menu-from-photos)
+  - [6.6 UAT 4.5 — Reviewing and Publishing Extracted Data](#66-uat-45--reviewing-and-publishing-extracted-data)
+  - [6.7 UAT 4.9 — Applying to Manage a Bar](#67-uat-49--applying-to-manage-a-bar)
+  - [6.8 Other Journeys — Textual Requirements](#68-other-journeys--textual-requirements)
+  - [6.9 Failure and Recovery Summary](#69-failure-and-recovery-summary)
 - [7. Scope of This Specification](#7-scope-of-this-specification)
 
 ---
@@ -51,12 +54,13 @@
 | 1.10 | 2026-11-15 | Revised the acceptance criteria of UAT stories 4.4 (AC4) and 4.5 (AC1–AC5, AC8) for Iteration 4: the review screen changed from line-by-line steps to cards, an unfinished import is resumed or canceled from Menu Management, a menu item can be published without a catalog product and appears in whisky search only after an operator links it (PR #164), and a price chosen in the review replaces the existing price. |
 | 1.11 | 2026-11-20 | Updated the app wording in the acceptance criteria of UAT stories 4.4 (AC4) and 4.5 (AC1, AC4) to the build used in UAT Cycle 2 (#188): the review entry reads "메뉴 검수 이어서 하기", and the progress on the publish button counts every product line, including the lines confirmed automatically. |
 | 1.12 | 2026-11-20 | Added the Iteration 4 status of NFR-1 to NFR-4 with the evaluation they come from (5.1); 4.6 AC3 follows the Iteration 4 review (publish without a catalog product, an operator links it). |
+| 1.13 | 2026-11-20 | Preserved the Iteration 4 AI evaluation results and operator-linking clarification from v1.12; clarified evaluation scope and limitations; integrated current navigation, review/publication recovery, owner-web registration and five UAT wireflows with repository image paths. |
 
 ---
 
 ## 1. Project Abstract
 
-BottleMap is an Android application for drinkers who want to find bars serving a specific whisky. Existing map services are bar-first: users can find nearby bars, but usually cannot search by a specific bottle, while bar menus are often available only as photos, blog posts, or social-media images. BottleMap reverses this process into drink-first discovery. A user searches for a whisky and sees bars that serve it together with price, pour size, distance, and the date the menu was last updated. To make menu registration practical, a bar owner or authorized menu operator uploads a menu photo, and AI extracts product names, prices, and pour sizes. Entity resolution links different spellings of the same bottle to one canonical product while keeping different ages or editions separate. Extracted results are reviewed before publication. The MVP focuses on whisky and approximately 20 pilot bar menus in Gwanak-gu, Seoul.
+BottleMap helps drinkers find bars serving a specific whisky before deciding where to visit. Conventional map services organize discovery around places, while bar menus often remain scattered across photographs and posts. BottleMap supports bottle searches using catalog names and supported Korean or English aliases, lets customers choose among distinct products, and compares serving bars by price, serving size, menu update date, and available distance. Customers can browse active bars on a map, inspect public menus and operating information, and explore without signing in. Google authentication identifies applicants and approved owners. Owners can apply through Android or the owner website to claim an existing bar or register a new one. Operators review applications before granting management access. Approved owners use Android to maintain bar information, photos, operating settings, prices, discounts, and availability. They can add menu photos for automated extraction, review product identities and serving prices, and explicitly publish the results. Unlinked whisky entries appear on the bar menu while awaiting operator catalog linking before bottle search eligibility. Web applications preserve text drafts and support retrying required photo uploads. The pilot targets twenty bar menus in Gwanak-gu, Seoul. Extraction quality and response latency have defined evaluation targets for the current system.
 
 ---
 
@@ -135,7 +139,7 @@ As a drinker looking for a specific bottle, I want to search for bars that curre
 
 1. **Guest Search Submission**
    - **Given** the customer Search page is open with no signed-in session
-   - **When** the user submits a whisky query containing 1-100 characters after trimming leading and trailing spaces
+   - **When** the user submits a whisky query containing 1–100 characters after trimming leading and trailing spaces and at least one letter or digit
    - **Then** the search runs without a login prompt, a loading indicator appears if the response is deliberately delayed, and the app displays either a result or an explicit empty/error state rather than a blank screen.
 2. **Single Exact Product Match**
    - **Given** a query has exactly one `alias_exact` matched product with at least one available serving bar
@@ -152,15 +156,15 @@ As a drinker looking for a specific bottle, I want to search for bars that curre
 5. **Recent Search Reuse**
    - **Given** the user has submitted a valid search on the test device
    - **When** the user returns to Search Home, restarts the app, and selects that term from Recent Searches
-   - **Then** the term is still present and selecting it repeats that search without requiring the user to retype it.
+   - **Then** the term is still present and selecting it repeats that search without requiring the user to retype it. Up to eight distinct terms are retained locally; returning to Search Home clears the current text field while keeping this history until it is cleared or replaced by newer terms.
 6. **Popular Product Selection**
    - **Given** Search Home displays a popular-whisky card linked to an active catalog product ID
    - **When** the user taps the card
-   - **Then** BottleMap searches for the specified product ID, not all products sharing its brand name, and displays only that product's serving-bar results or its distinct no-serving-bars state.
+   - **Then** BottleMap searches for the specified product ID, not all products sharing its brand name, and displays only that product's serving-bar results or its distinct no-serving-bars state. Popular-list loading, empty and failure states are independent of manual search; a failed popular-list request offers Retry without disabling the rest of Home.
 7. **Invalid Search Input**
    - **Given** the Search input is available
-   - **When** the user attempts to submit an empty/whitespace-only query or a query longer than 100 characters after trimming
-   - **Then** no valid search is submitted and the interface makes the required input or length limit clear; a query such as `!!!` that the server rejects as `NOT_SEARCHABLE` shows an input-specific error rather than a serving-bar result, and the typed text can be corrected.
+   - **When** the user attempts to submit an empty/whitespace-only query, a query longer than 100 characters after trimming, or punctuation-only text such as `!!!`
+   - **Then** Search Home rejects the invalid query before submitting a normal search, explains the required input or length limit, and keeps the text available for correction. A validation error returned by the server is also shown as an input-specific error rather than a serving-bar result.
 8. **Network Error and Retry**
    - **Given** the user has submitted a valid query and the test network is disconnected before the response
    - **When** the request fails, the network is restored, and the user taps Retry
@@ -189,7 +193,7 @@ As a drinker comparing bars that serve a whisky, I want to see each bar's prices
 2. **Viewing and Sorting Results**
    - **Given** serving bars are listed
    - **When** the user opens the sorting choices or selects an available order
-   - **Then** BottleMap offers applicable price, distance, and most-recent-update ordering; the price comparison uses the price of the option actually displayed on each card, and distance ordering is omitted without usable location.
+   - **Then** BottleMap offers applicable price, distance, and most-recent-update ordering; the price comparison uses the price of the option actually displayed on each card, and distance ordering is omitted without usable location. Price is the initial order when price options are available; otherwise the first available order is used.
 3. **List and Map**
    - **Given** matching serving bars are displayed
    - **When** the user switches between list and map presentation
@@ -209,7 +213,7 @@ As a drinker comparing bars that serve a whisky, I want to see each bar's prices
 7. **Representative Serving Option**
    - **Given** a bar offers several serving sizes for the same whisky
    - **When** BottleMap displays the result card
-   - **Then** it shows the 30 ml option if present, otherwise the serving size closest to 30 ml (preferring the larger size in a tie), and does not misleadingly label the displayed price as the minimum price.
+   - **Then** it shows the 30 ml option if present, otherwise the serving size closest to 30 ml (preferring the larger size in a tie), and does not misleadingly label the displayed price as the minimum price. If none of the returned options has a numeric serving size, the first display-ordered option is used.
 
 ### 4.3 Viewing Bar Details [UAT]
 
@@ -226,11 +230,11 @@ As a drinker considering a bar, I want to inspect its current menu, operating in
 2. **Operating Information and Menu Freshness**
    - **Given** the test bar has a known `publishedAt`, `weeklyHours`, and, if applicable, `operatingException`
    - **When** the detail page loads
-   - **Then** the displayed menu-update information matches `publishedAt`, and displayed hours/temporary-closure information agrees with the stored operating data; absent values are not presented as confirmed hours or dates.
+   - **Then** the displayed menu-update information matches `publishedAt`, and displayed hours/temporary-closure information agrees with the stored operating data; absent values are not presented as confirmed hours or dates. Hours, Map/Address and Phone expand as inline panels on the same Bar Detail page; opening another panel changes the expanded panel without changing the selected bar.
 3. **Searching Within the Bar Menu**
    - **Given** the bar's public menu contains a known item and at least one unrelated item
    - **When** the user types the known item's menu name or brand into the detail-page menu search field
-   - **Then** matching menu items remain visible and unrelated ones are hidden, the bar header and address remain accessible, and clearing the search restores the full publicly available menu.
+   - **Then** matching menu items remain visible and unrelated ones are hidden, the bar header and address remain accessible, and clearing the search restores the full publicly available menu. Local name/brand matching tolerates supported spacing and hyphen differences. If no local item matches, an alias lookup can find supported product aliases sold by this bar and has distinct loading, no-result, validation and Retry states.
 4. **Sold-out Items Are Not Publicly Offered**
    - **Given** an authorized owner/operator has marked a specific published item as sold out and the public API reflects that change
    - **When** the guest refreshes that bar's detail page and searches for the same product
@@ -242,7 +246,7 @@ As a drinker considering a bar, I want to inspect its current menu, operating in
 6. **Location and Address Copy**
    - **Given** the selected bar has a valid published address and WGS84 coordinates
    - **When** the guest opens the location section and taps Copy on the address
-   - **Then** the map displays the selected bar's location, the device clipboard contains the exact displayed address, and the user receives visible confirmation of the copy action; other bar details remain accessible.
+   - **Then** the map appears in the same bar detail, the device clipboard contains the exact displayed address, and the bar details remain available. Copy feedback is supplied by Android’s clipboard behavior; a separate BottleMap toast is not required.
 7. **Missing Information and Empty Menus**
    - **Given** a test bar lacks optional phone/description/photos or has no publicly available menu
    - **When** its detail page loads successfully
@@ -263,15 +267,15 @@ As an approved bar owner or authorized menu operator, I want to add menu items u
 1. **Selecting Photos**
    - **Given** an approved owner or authorized operator has selected a bar they manage
    - **When** they choose photos from the gallery or system camera
-   - **Then** BottleMap shows the selected photos in upload order with a count out of 15, and accepts up to 15 JPEG/PNG photos of at most 10 MB each and 60 MB in total; once 15 photos are selected, no more can be added.
+   - **Then** BottleMap shows the selected photos in upload order with a count out of 15, and accepts up to 15 JPEG/PNG photos of at most 10 MiB each and 60 MiB in total; once 15 photos are selected, no more can be added. HEIC/HEIF images can be converted to JPEG when the device supports that conversion; an unreadable or unsupported image is rejected.
 2. **Protecting Existing Menu Entries**
    - **Given** a registered bar already has published menu items
    - **When** the approved owner begins the photo-add flow
    - **Then** BottleMap does not offer a full-menu replacement in this flow, and nothing on the existing menu changes before the owner publishes the reviewed import (4.5).
 3. **Validation and Upload**
-   - **Given** no photo is selected, or a selected photo is unreadable, over 10 MB, or makes the total over 60 MB
-   - **When** the owner looks at the upload button ("사진 N장 올리기")
-   - **Then** the button is disabled and, for a selected photo that cannot be used, an error message is shown under the photos; with valid photos, tapping it uploads them and opens the processing screen.
+   - **Given** no photo is selected, a retained photo is unreadable, or the owner adds a newly selected batch that exceeds the count, per-file or total size limit or contains unusable media
+   - **When** the app validates the selection and the owner checks the upload action ("사진 N장 올리기")
+   - **Then** an empty or unusable retained selection cannot be uploaded. A rejected new batch is not added, an explanation is shown, and previously selected valid photos remain available and can still be uploaded. Removing photos updates the count and eligibility. With a valid selection, tapping the action uploads it and opens processing.
 4. **Processing and Resume**
    - **Given** an import for the bar is still being analysed or is waiting for review
    - **When** the owner leaves the flow and opens "메뉴 관리" again
@@ -292,35 +296,39 @@ As an approved bar owner or authorized menu operator, I want to inspect and corr
 1. **Reviewing Extracted Lines**
    - **Given** a menu-photo import is ready for review
    - **When** the owner opens the review ("메뉴 검수 이어서 하기")
-   - **Then** the "사진으로 메뉴 추가" screen shows the counts 게시 가능, 확인 필요 and 게시 제외, and each card that needs confirmation shows which page and line it came from, a crop of the menu photo, and the name and price that were read ("가격 미인식" when no price was read); tapping the crop opens the original photo.
+   - **Then** the "메뉴 검수" screen shows the counts 게시 가능, 확인 필요 and 게시 제외, and the four expandable groups "확인이 필요해요", "바로 등록할 수 있어요", "그 외 메뉴도 등록돼요" and "게시에서 제외했어요". Each card that needs confirmation shows the available page/line information, original-photo crop, and recognized name and price ("가격 미인식" when no price was read). Tapping an available source crop opens the original photo. Missing coordinates or unavailable original photos have an explicit fallback rather than a fabricated crop.
 2. **Resolving Uncertain Products**
    - **Given** a line was not matched to exactly one product: BottleMap guessed one whisky, found several candidates, or found no whisky in its list
    - **When** the owner reviews that card
-   - **Then** the owner confirms the guess ("맞아요"), picks one candidate and taps "확인", or confirms the name that was read as a new menu item ("새로운 메뉴예요"); the card stays under "확인이 필요해요" until one of these is done, and BottleMap never confirms such a line by itself. A card that is ready to publish can be left out with "이번 게시에서 제외".
+   - **Then** the owner confirms the guess ("맞아요"), picks one candidate and taps "확인", or confirms the name that was read as a new menu item ("새로운 메뉴예요"); the card stays under "확인이 필요해요" until one of these is done, and BottleMap never confirms such a line by itself. A card that is ready to publish can be left out with "이번 게시에서 제외". The owner can also search for a different catalog whisky, edit the recognized name/category, or explicitly keep the item unlinked when no suitable catalog product exists. Excluded items can be restored; only cards with all applicable checks satisfied become publishable.
 3. **Correcting Prices and Pour Sizes**
    - **Given** a line whose price was not read ("가격 미인식"), or whose price or pour-size options are wrong
    - **When** the owner edits the options of that card
-   - **Then** the owner can enter a price for each pour-size option; saving while an option has no price shows "가격을 확인해 주세요." and the card stays under "확인이 필요해요", and once every option has a price the card moves to "바로 등록할 수 있어요" with those prices.
+   - **Then** the owner can correct prices and serving options. Prices must be whole KRW from 1 to 99,999,999; numeric serving sizes must be whole millilitres from 1 to 32,767, or the owner can choose Bottle. Duplicate serving sizes are rejected. Missing/invalid prices show "가격을 확인해 주세요." and unresolved checks keep the card under "확인이 필요해요". A whisky card moves to "바로 등록할 수 있어요" only when its name/product, price and serving checks all pass. The editor permits adding up to three options without silently discarding extra options already present in imported data.
 4. **Publication Confirmation**
    - **Given** the owner is reviewing an import
    - **When** they go to the publish button at the bottom
-   - **Then** while any card needs confirmation, the button is disabled, shows the progress as the product lines that are ready out of all product lines, counting the lines confirmed automatically (for example "검수 3/8 완료"), and says how many items must be reviewed first; when none remain, "모두 확인했어요." is shown and the button becomes "게시하기". Tapping it opens the "이대로 게시할까요?" dialog with the counts of whiskies, other menu items and excluded items, and the menu changes only when the owner taps "게시하기" in that dialog.
+   - **Then** while any card needs confirmation, the button is disabled, shows the progress as completed product lines out of all product lines, counting the lines confirmed automatically (for example "검수 3/8 완료"), and says how many items must be reviewed first. Explicitly excluded product cards count as completed; grouped secondary rows and non-product headings are not counted as additional product cards. When no required checks remain, "모두 확인했어요." is shown; "게시하기" is enabled only when at least one item can be published, the default serving size is valid and saved, and no draft error blocks submission. Tapping it opens the "이대로 게시할까요?" dialog with the counts of whiskies, other menu items and excluded items, and the menu changes only when the owner taps "게시하기" in that dialog.
 5. **Successful Publication**
    - **Given** the owner has tapped "게시하기" in the dialog
    - **When** the server accepts the import
-   - **Then** BottleMap shows "메뉴에 N개를 더했어요" with the numbers of added and excluded items, and the added items appear on the bar's menu. A whisky linked to a catalog product appears in customer search for that whisky right away; a new menu item with no catalog product appears only on the bar's menu until an operator links it ("새로 등록한 위스키는 운영자가 확인한 뒤부터 위스키 검색에 나와요").
+   - **Then** BottleMap shows the server-confirmed publication result and the items appear on the bar’s menu. A confirmed positive added count produces "메뉴에 N개를 더했어요."; zero or unavailable added counts use the applicable generic success message without inventing a positive count. Available items linked to active catalog products become eligible for customer whisky search. An unlinked whisky remains on the bar menu until an operator links it ("새로 등록한 위스키는 운영자가 확인한 뒤부터 위스키 검색에 나와요"); no fixed next-day linking schedule is promised.
 6. **Failed Publication**
-   - **Given** publication fails, for example because the device is offline
-   - **When** BottleMap receives the failure
-   - **Then** it shows "게시 실패" and no success screen, keeps the review decisions, and after the connection returns, "다시 시도" publishes them without reviewing again. A review that was changed from another device also ends in an error instead of a success.
+   - **Given** a publish request fails or its outcome is uncertain
+   - **When** BottleMap receives a network, server, unknown, validation, authentication, authorization or conflict outcome
+   - **Then** it shows the corresponding failure/recovery state without claiming success and preserves recoverable review decisions. Network "다시 시도" checks the server’s import status before any safe resend. Server/unknown outcomes require "게시 상태 확인" and block blind resubmission. Authentication offers re-login; validation returns to review; authorization returns to management; a menu conflict requires checking the latest state. A conflicting draft detected before publication reloads review instead of sending an unsafe request.
 7. **Preserving Existing Menu Items**
    - **Given** the bar already has a published menu
    - **When** a reviewed photo import is published
-   - **Then** existing items that are not in the photos stay on the menu, and their pour-size options and discounts are unchanged.
+   - **Then** existing items that are not in the photos stay on the menu, and their pour-size options and discounts are unchanged. A discount on a changed serving is retained only when its option identity and original regular price still match; changing the regular price does not preserve an incompatible old discount.
 8. **Different Price for an Existing Item**
    - **Given** a photo line matches an item already on the menu but shows a different price
    - **When** the owner reviews that card
    - **Then** the card shows "가격을 선택해 주세요" with the current price and the menu-photo price marked "New"; the price the owner chooses is the one that is published, the publish dialog counts it ("기존 가격 변경 N건"), and after publishing the bar's menu shows the chosen price.
+9. **Default Serving Size and Recoverable Review Drafts**
+   - **Given** the owner is editing a review or returns to an unfinished review
+   - **When** they change the default serving size, leave and reopen review, or encounter a draft-save problem
+   - **Then** the default serving size accepts whole values from 1 to 999 ml and its save must complete before publishing. Compatible saved edits restore automatically without a manual device-versus-server draft chooser. Offline/save failures preserve the last recoverable checkpoint and offer recovery. A newer conflicting draft is not overwritten silently, and oversized local-only edits are not presented as server-saved.
 
 ### 4.6 Resolving Different Names for the Same Whisky
 
@@ -391,7 +399,7 @@ As a BottleMap user, I want to explore bars as a guest and optionally sign in wi
 3. **Cancel, Failure, and Sign-out**
    - **Given** sign-in is cancelled, fails, or an existing member signs out
    - **When** the operation completes
-   - **Then** BottleMap returns to Guest account presentation while preserving access to public screens.
+   - **Then** canceling sign-in returns to the applicable originating screen without an authentication-error claim; a failure offers its retry or guest-continuation path, and completed sign-out restores Guest presentation. Public search, map and details remain available.
 4. **Session Restoration**
    - **Given** a valid authenticated session is available when the app restarts
    - **When** the account area is opened
@@ -400,6 +408,14 @@ As a BottleMap user, I want to explore bars as a guest and optionally sign in wi
    - **Given** a signed-in user wants to register or manage a bar
    - **When** they choose the owner entry in My Page
    - **Then** BottleMap opens the relevant application or managed-bar flow according to the user's current relationship to registered bars.
+6. **First Launch and Welcome**
+   - **Given** Android is opened for the first time
+   - **When** the user chooses Google sign-in, "로그인 없이 둘러보기", or "매장 등록하기" on Welcome
+   - **Then** guest continuation opens Search without authentication; Google sign-in follows the originating customer/account/owner intent; an owner entry requires successful authentication before owner-specific actions. Welcome itself has no bottom tabs.
+7. **Shared Bottom Navigation**
+   - **Given** the user has entered Android beyond Welcome
+   - **When** they switch between "검색" and "내 정보" and return
+   - **Then** each tab restores its own navigation state. The Search Home header has no extra account shortcut. Full-screen sign-in/error and menu-photo selection, processing and review hide the tabs; ordinary browsing and owner-management pages retain them.
 
 ### 4.9 Applying to Manage a Bar [UAT]
 
@@ -411,16 +427,16 @@ As a bar owner, I want to apply to register my bar or claim an existing register
 
 1. **Choosing the Correct Application Path**
    - **Given** a signed-in applicant opens Owner Registration
-   - **When** the applicant chooses an existing registered bar from bar-name search or chooses to register a new bar
-   - **Then** the existing-bar path retains the selected bar's identity and proceeds to its ownership application, while the new-bar path requests the proposed bar's name and address; the two choices do not silently switch to each other.
+   - **When** the applicant first enters or reviews business information, completes the business-information check, and then searches by bar name or continues as a new bar
+   - **Then** the existing-bar path retains the selected bar’s identity and proceeds to its ownership application, while the new-bar path collects the proposed name, cover photo, address and optional shop phone before menu photos; the two choices do not silently switch. Business-information checking precedes the bar-name stage in Android and on the owner website.
 2. **Business-Information Entry and Review**
    - **Given** the applicant is entering business details manually or has used business-certificate OCR
    - **When** the applicant reviews the business-registration number, representative's name and opening date
-   - **Then** all three values can be inspected and corrected before verification or submission; missing values, an invalid 10-digit business number/checksum, or an invalid/future opening date prevent continuation and identify the relevant field. OCR does not submit an application automatically.
-3. **Three Business-Verification Outcomes**
+   - **Then** all three values can be inspected and corrected before verification or submission; missing values, an invalid 10-digit business number/checksum, or an invalid/future opening date prevent continuation and identify the relevant field. OCR does not submit an application automatically. Changing these business fields invalidates the earlier verification result; a late result for older field values must not replace the current input.
+3. **Business-Verification Outcomes**
    - **Given** the pre-application verification service has been configured to return each result in a separate UAT run
    - **When** the applicant requests business verification
-   - **Then** for `matched` the app shows a verified outcome and Next proceeds; for `not_matched` it shows a mismatch explanation and returns to editable business details on Retry/Check Again; and for `unavailable` it explicitly says verification could not be completed and Continue permits filling the application without claiming approval. No application or management permission is created by this pre-check alone.
+   - **Then** for `matched` the app shows a verified outcome and Next proceeds; for `not_matched` it shows a mismatch explanation and returns to editable business details on Retry/Check Again; and for `unavailable` it explicitly says verification could not be completed and Continue permits filling the application without claiming approval. No application or management permission is created by this pre-check alone. A daily-limit outcome gives its reset/retry guidance rather than claiming a match. Pre-check and submission verification share 30 checks per applicant per KST day; a successful check for the same account and fields can be reused for 30 minutes.
 4. **Required Application Photos**
    - **Given** the applicant is completing an existing-bar or new-bar registration in the Android app
    - **When** the applicant reaches the menu-photo step with no photo selected, or (for a new bar) reaches the cover-photo step with no photo selected
@@ -430,17 +446,29 @@ As a bar owner, I want to apply to register my bar or claim an existing register
    - **When** the applicant restores the connection and retries the same registration
    - **Then** BottleMap does not show completed-registration success for the failed upload; it reuses the pending application ID, uploads the required photos to that application, and does not create a duplicate application.
 6. **Completed Registration Creates Pending, Not Approval**
-   - **Given** all required business/contact fields and application photos are present and valid, and no conflicting pending request exists
+   - **Given** the applicant uses Android, all required business/contact fields and application photos are present and valid, and no conflicting pending request exists
    - **When** the applicant taps **Apply** and both the application creation and required photo uploads complete successfully
-   - **Then** a single application is visible in My Page with status `pending`, the uploaded menu photos (and new-bar cover photo) belong to that application, and the applicant still cannot edit the bar's published data. A completed business pre-check or created application record alone does not constitute an approved owner.
+   - **Then** a single application is visible in My Page with status `pending`, the uploaded menu photos (and new-bar cover photo) belong to that application, and the applicant still cannot edit the bar's published data. A completed business pre-check or created application record alone does not constitute an approved owner. Operator approval may prepare a reviewable menu import from application photos; it does not publish unreviewed menu data.
 7. **Application Status and Next Actions**
    - **Given** separate test applications are prepared with `pending`, `approved`, `rejected` and `canceled` statuses
-   - **When** their applicants open the application list/details in My Page
+   - **When** their applicants open the application list/details in Android My Page
    - **Then** each status is displayed distinctly: `pending` offers cancellation; `approved` leads to the managed bar; `rejected` and `canceled` permit a new application rather than editing the finalized application. Canceling a pending application changes its status to `canceled` after server confirmation.
 8. **Approval and Bar-Specific Authorization**
    - **Given** one applicant's application has been approved by the operator and a second bar belongs to another account
-   - **When** the approved applicant opens Managed Bars
+   - **When** the approved applicant opens Managed Bars in Android
    - **Then** only bars they are authorized to manage appear and can be opened for editing; an applicant with only `pending` or an `unavailable` verification result cannot enter another bar's management flow. A successful business-information check alone never grants owner permissions.
+9. **Applying from the Owner Website**
+   - **Given** a signed-in applicant opens registration on the owner website
+   - **When** they enter business details manually or confirm editable certificate-OCR results, complete the check, identify the bar and review the application
+   - **Then** the website supports existing-bar claims and new-bar applications, requires at least one menu photo for either path and a cover for new bars, validates the contact number, and submits only after the required fields/checks pass. It prepares readable images as JPEG within the upload limits: up to 15 menu photos, 10 MiB each and 60 MiB total, and a cover up to 2 MiB. A missing shop phone can be skipped. The website searches bar names from one character; Android begins at two. For an exact-name bar with an owner, the website’s "우리 매장이에요" action shows an operator-contact notice while "아니에요" continues as a new bar; current Android blocks Next for that owned-bar match.
+10. **Restoring Web Drafts and Editing from Review**
+   - **Given** an applicant has entered text or selected photos in the browser
+   - **When** they revisit/reload the form, edit a field from review, switch accounts or explicitly sign out
+   - **Then** text and the last saved checkpoint resume for the same account when browser storage is available. Unsaved photo selections are held in memory and must be picked again after reload, with guidance on review. An edit opened from review returns to review, and Back remains within the form’s applicable path. Explicit sign-out clears the browser application drafts; another account does not receive the earlier account’s draft. Stale verification results and late OCR results after leaving or choosing another photo are discarded.
+11. **Web Submission and Remaining-photo Recovery**
+   - **Given** a web application has been created but one of its required photo uploads fails
+   - **When** the applicant retries or returns to the unfinished application
+   - **Then** the website reuses the saved application identity and retries the remaining uploads without recreating the application. Once the application exists, text details are locked and only supported photo corrections remain editable. A replaced cover is sent again. Completion appears only after all required uploads succeed; a pending application with unfinished photo uploads returns to the form. Business mismatch, verification limits, an already-owned/missing bar, duplicate pending applications and invalid fields receive their corresponding correction or status-check action. The web application-status and bar-management pages remain preparation screens at this version.
 
 ### 4.10 Managing Bar Information and Menus
 
@@ -461,19 +489,19 @@ As an approved bar owner, I want to update my bar information, operating status,
 3. **Managing Bar Photos**
    - **Given** the owner opens bar-photo management
    - **When** they add, remove, or reorder a supported photo
-   - **Then** BottleMap displays the updated photo collection after successful confirmation.
+   - **Then** BottleMap displays the updated photo collection after successful confirmation. Android permits up to 15 gallery photos, supports changing the cover and order, and prevents deleting the final remaining photo. Gallery preparation is separate from menu-import limits.
 4. **Manually Editing Menu Items**
    - **Given** no conflicting menu import prevents manual editing
    - **When** the owner adds, edits, or removes a product and its price/pour-size options
-   - **Then** BottleMap submits the change and updates the visible menu only after server confirmation; it explains input errors and conflicts without claiming a failed edit succeeded.
+   - **Then** BottleMap submits the change and updates the visible menu only after server confirmation; it explains input errors and conflicts without claiming a failed edit succeeded. The Android editor supports whisky, cocktail, snack and other-alcohol categories; whole KRW prices from 1 to 99,999,999; and distinct numeric serving sizes from 1 to 32,767 ml or Bottle. Whisky allows one to three options in the direct editor, while other categories use one price option. Extra existing imported options are protected from silent truncation.
 5. **Discounts and Sold-out Items**
    - **Given** the owner edits the sales information of a listed menu item
    - **When** they configure an allowed discount, mark it sold out, or restore its availability
-   - **Then** BottleMap shows the effective price or availability and does not present sold-out products as currently offered in customer search.
+   - **Then** BottleMap shows the effective price or availability and does not present sold-out products as currently offered in customer search. A discount is positive and strictly lower than its regular price, starts before it ends, and ends in the future when validated. Only its active period affects the customer price. Android blocks conflicting manual/stock edits during an unfinished photo import.
 6. **Confirming Sales Information**
    - **Given** the owner has reviewed the currently listed sales information
    - **When** they explicitly confirm its freshness
-   - **Then** BottleMap records a successful confirmation and shows the resulting status without implying that the menu content itself was edited.
+   - **Then** BottleMap records a successful confirmation and shows the resulting status without implying that the menu content itself was edited. "지금도 맞아요" updates the confirmation time, rather than publication time or menu content version; a missing or empty published menu cannot be confirmed.
 7. **Destructive Actions and Conflicts**
    - **Given** the owner requests a destructive change or a modification that conflicts with a newer menu version or active import
    - **When** BottleMap detects the risk or receives the conflict
@@ -492,9 +520,13 @@ As an approved bar owner, I want to update my bar information, operating status,
 | NFR-3 | Entity-resolution Top-1 matching accuracy | ≥ 0.90 by Iteration 3 | **Not met**: 0.774 (500/646 lines, `full` catalog, I4-P46) |
 | NFR-4 | Entity-resolution false-merge rate | ≤ 2% by Iteration 3 | **Met**: 0.0015 (1/675 lines) |
 
-The status is measured on the frozen Iteration 3 set (8 bars, 33 photos). Iteration 4 reused it because no bar in Gwanak-gu was left to collect, so the Iteration 4 numbers show which spellings are now handled rather than a gain on new menus. The methods, catalogs and limits are in [[Testing Documentation]] 4.2 and 4.4.
+The status is measured on the frozen Iteration 3 set (8 bars, 33 photos). Iteration 4 reused this set after its earlier results had informed development. These results describe performance on previously seen menus and do not establish improvement on unseen menus. The methods, catalogs and limits are in [[Testing Documentation]] 4.2 and 4.4.
 
 NFR-3 is not met because only deterministic rules may confirm a line, which keeps NFR-4 safe. The LLM layer and the embedding step reduce the owner's work instead: the lines per photo the owner must choose or register fell to 1.68 on the `full` catalog (reference: fewer than 5). Raising NFR-3 is carried to Iteration 5 and has to be measured on menus that no rule has seen, such as the menus owners upload during the alpha and beta tests.
+
+Extraction values are means of three runs; the v1 values are the historical baseline, while v2 was evaluated in Iteration 4. NFR-3 is judged on known-product label lines with the `full` catalog: only correct automatic confirmations count, not a correct candidate awaiting owner confirmation. NFR-4 divides incorrect automatic confirmations by all label lines and is assessed on both `full` and `asis`; 0.0015 is approximately 0.15%. The 1.68 hard lines per photo uses `full` label input with the LLM and server steps, rather than the end-to-end photo pipeline. These conditions bound the reported status.
+
+Source: [Iteration 4 frozen-set evaluation report](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/d490865c648d5e9bed1d80e081c3ea1bbdbc3cd7/ai/runs/2026-11-17_p46/p46_metrics.md) and [evaluation method and limitations](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/d490865c648d5e9bed1d80e081c3ea1bbdbc3cd7/ai/docs/p46_run_commands.md).
 
 ### 5.2 Reliability and Usability
 
@@ -512,9 +544,11 @@ NFR-3 is not met because only deterministic rules may confirm a line, which keep
 |---|---|---|
 | NFR-10 | Customer search response time on the deployed server (`GET /api/search/bars`), as seen by a client in Seoul | p95 < 500 ms |
 
+**Historical measurement (2026-11-03).**
+
 **Measured on 2026-11-03** (01:44 KST, deployed commit `0efb4df`, AWS EC2 t3.micro): p95 26–61 ms over three query types (brand name, exact product name, and a query with no result), p50 22–36 ms. The map-area and bar-name searches measured in the same session had p95 59 ms and 56 ms. The first (cold) request took about 200 ms.
 
-**Method.** A desktop browser on a home connection in Seoul called the public API with `fetch` and `cache: no-store`: one warm-up pass, then 30 sequential requests per query type, timed end to end (network + server, without the app's rendering). The server then held 5 bars with published menus, so the measurement is repeated after more bars are loaded. Details: [`docs/search_latency_i3.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/docs/search_latency_i3.md).
+**Method.** A desktop browser on a home connection in Seoul called the public API with `fetch` and `cache: no-store`: one warm-up pass, then 30 sequential requests per query type, timed end to end (network + server, without the app's rendering). The server held 5 bars with published menus. Repeat this evaluation on the current deployment with representative catalog size, bar coverage and request load. The historical result does not establish the current deployment’s p95.
 
 The 500 ms target leaves room for mobile networks and a larger catalog.
 
@@ -522,173 +556,99 @@ The 500 ms target leaves room for mobile networks and a larger catalog.
 
 ## 6. User Interface Requirements
 
-### 6.1 Figma
+### 6.1 Wireframes
 
-**[BottleMap UI — Iteration 3 Figma](https://www.figma.com/design/mPljj66POY7a0Yhtzu1GDx/BottleMap-UI?node-id=0-1)**
+**[BottleMap UI — I4 Wireframe](https://www.figma.com/design/mPljj66POY7a0Yhtzu1GDx/BottleMap-UI?node-id=0-1)**
 
-### 6.2 Wireframe Overview
+The wireframes cover customer and owner journeys, including navigation, validation, publication and recovery. Arrows identify user actions or system outcomes. The following five figures summarize the selected UAT journeys; other journeys are specified in text. Each figure presents significant task states rather than every screen or scroll position. Sample bars, products and prices are illustrative. Section 4 defines the functional acceptance criteria.
 
-![Customer search and serving-bar navigation](docs/images/requirements/customer_overview.png)
+### 6.2 Welcome and Shared Navigation
 
-*Figure 01A. Customer navigation from whisky search through product choice, serving bars, details, and bar location.*
+On first launch, Welcome displays the original whisky-glass map-pin artwork, “Find the bottle first, then the bar.”, “Google로 계속”, “로그인 없이 둘러보기”, and the “매장 등록하기” owner entry. Welcome has no bottom navigation. Guest continuation opens Search; Google authentication returns to the appropriate originating flow. Canceling or failing sign-in does not prevent public browsing; authentication/account failures expose their supported retry or guest-continuation action.
 
-![Owner application and bar-management navigation](docs/images/requirements/owner_overview.png)
+After entering the app, the bottom tabs are **검색** and **내 정보**. Each tab preserves its navigation state when switching. The Search Home header has no additional account shortcut. Full-screen sign-in/error screens and photo selection, processing and review hide the tabs. Returning to Search Home clears the current input while keeping locally saved recent terms.
 
-*Figure 01D. Owner navigation from business registration and approval to the managed-bar dashboard.*
+### 6.3 UAT 4.1 — Searching for a Specific Bottle
 
-These overview rows summarize the primary journeys. Map discovery and sign-in are illustrated separately in Figures 04A and 05A. Public customer features remain usable as a guest; owner management requires approved ownership. Android Back returns to the previous screen.
+![UAT 4.1 — Welcome, guest search, product choice and serving bars](docs/images/requirements/uat_4_1.png)
 
-### 6.3 Customer Flow
+*Figure 1. First launch → guest Search Home → product choice for a multi-product query → serving-bar results. An unambiguous exact product skips product choice.*
 
-The customer main flow is:
+Home supports a typed query, up to eight local recent terms, and independently loaded popular products. A popular card uses its product ID. Input validation distinguishes blank/overlong/punctuation-only input from network failures. Product choice keeps ages/editions separate and preserves the original query. An unrecognized product differs from a recognized product with no available bars. Retry retains the query. For a selected product, list/map and price/distance/update sorting preserve the current product; unavailable location does not invent a distance or offer unusable distance sorting. The representative serving is 30 ml when present, otherwise the closest numeric size (larger wins a tie), or the first display-ordered option when no numeric size exists.
 
-**Search Home (Search / Recent / Popular) -> Product Results -> Serving Bars (List or Map) -> Bar Detail -> Bar Location**
+### 6.4 UAT 4.3 — Viewing Bar Details
 
-**Search Home and Product Discovery**
+![UAT 4.3 — Select a bar, inspect its menu, search locally and view its location](docs/images/requirements/uat_4_3.png)
 
-The Search screen is available without login. A user can type a Korean or English whisky name, select a locally stored recent query, or choose a popular-whisky card. Blank queries and text over the supported length are invalid. A popular card goes directly to that product's results. A brand name or partial query may resolve to multiple distinct products; the user can choose one to see its serving bars. When the optional similar-product stage is enabled, suggested names are explicitly distinguished from exact matches. Search loading, no-match, no-serving-bars, and network-error states remain separate.
+*Figure 2. Serving bar → public Bar Detail → in-menu search → location/address. Hours, Map/Address and Phone are expandable panels within the detail journey.*
 
-![Guest whisky search to bars flow](docs/images/requirements/search_bottle.png)
+Public details show the selected bar, available photos, description/tags, hours/current exception and published menu. Categories and whisky brands organize menu entries. Menu search first filters local displayed names/brands, then uses supported product aliases when there is no local match; the alias request has loading/no-result/validation/error recovery. Clearing the query restores the menu. Sold-out items are absent from public offers; discounts use active effective prices only. Missing information, no published menu, a published menu with no available items and request failures remain distinct. The address/phone copy controls use Android clipboard feedback and do not promise an extra app toast.
 
-*Figure 02A. Guest search, input, loading, product disambiguation, and serving-bar results (UAT 4.1).*
+### 6.5 UAT 4.4 — Registering a Menu from Photos
 
-**Serving Bars and Comparison**
+![UAT 4.4 — Menu management, photo selection, AI processing and review entry](docs/images/requirements/uat_4_4.png)
 
-The selected product's serving bars appear with bar name, the representative serving size and its displayed price, menu freshness, and distance when location is available. The representative size is 30 ml when sold; otherwise it is the offered size closest to 30 ml, preferring the larger one in a tie. The sorting sheet supports price, distance, and recent menu updates as available, with price as the initial choice when price options are present. A user-chosen sort persists across location updates and list/map navigation. List and map share the selected whisky and selected bar. Distance sorting is unavailable without location; the user may still browse without granting permission.
+*Figure 3. Approved-bar Menu Management → photo selection → upload/AI processing → card review. Photo-add preserves unrelated published items.*
 
-![Search-result sorting and map transition](docs/images/requirements/result.png)
+The approved owner selects up to 15 photos, respecting 10 MiB per file and 60 MiB total. JPEG/PNG are supported; HEIC/HEIF conversion depends on device support. The photo strip preserves order and earlier valid selections when a newly chosen batch is rejected. Empty or unreadable retained photos block upload. Upload failure keeps the selection for Retry; extraction failure offers a new-photo path.
 
-*Figure 03A. Price and freshness sorting, list-to-map transition, and selection of a serving bar.*
+Menu Management reopens an existing processing job or resumes “메뉴 검수 이어서 하기”. An unfinished job blocks starting another import and conflicting manual edits. “취소하기” asks for confirmation, and the entry returns to new photo-add only after confirmed cancellation. Leaving processing or review does not publish anything.
 
-**Bar Detail**
+### 6.6 UAT 4.5 — Reviewing and Publishing Extracted Data
 
-Bar Detail includes available photos, description, tags, operating-hour or closure information, contact/address, and the currently published menu. Users can search within the displayed menu. Items marked sold out are omitted from the public menu/search; active discount prices are distinguished from expired discounts, while missing data or an unpublished menu receives an explicit explanation. A map/location action opens the selected bar's location; an address-copy action provides confirmation. Failed requests display a recovery option.
+![UAT 4.5 — Candidate review, completed checks, publication confirmation and outcome recovery](docs/images/requirements/uat_4_5.png)
 
-![Bar detail and published menu wireflow](docs/images/requirements/bar_detail.png)
+*Figure 4. Resolve card decisions → all required checks satisfied → publication confirmation → success or an uncertain-outcome status check. The cross-row arrows connect the confirmed publication to its alternative outcomes.*
 
-*Figure 03B. Bar detail, in-menu search, sale/discount information, hours, and location (UAT 4.3).*
+The publish-button progress includes automatically confirmed product cards, as well as product cards completed by explicit review or exclusion; grouped secondary rows and non-product headings do not add duplicate product cards. The four accordion groups are **확인이 필요해요**, **바로 등록할 수 있어요**, **그 외 메뉴도 등록돼요**, and **게시에서 제외했어요**. The three summary counters combine ready whisky and other-menu cards into 게시 가능. Pending cards expose recognized names/prices and available source evidence. The owner can confirm a guess, select/search a candidate, keep a new item unlinked, correct name/category, edit up to three distinct serving options, split an incorrect grouping, choose between conflicting prices, or exclude/restore an item. Missing source coordinates or inaccessible original images have explicit fallbacks.
 
-**Map Discovery**
+A card becomes publishable only after every applicable name/product/price/serving check is satisfied. The review also protects default-pour saves and recoverable versioned drafts. Compatible edits resume automatically; offline edits or recoverable save failures use the existing recovery page while preserving the last safe checkpoint. Conflicting newer drafts are not blindly overwritten, and oversized local-only input is not treated as server-saved.
 
-The customer home provides a dedicated **View Map** entry rather than the former 1 km nearby-bar carousel. The map shows registered bars inside its visible bounds with selectable markers and a synchronized list. Its search field accepts registered-bar names, addresses, stations, and place names; a matching location recenters the map, while a matching registered bar can also be opened in Bar Detail. The map gives guidance for a view that is too wide, an empty region, an unknown destination, missing permission, or an API error. Device location enables distances but is not required to browse the map.
+“게시하기” opens “이대로 게시할까요?” with counts and applicable price/unlinked summaries. Explicit confirmation precedes server publication. A successful response supplies the publication result; the added count is used only when actually confirmed. Unlinked whisky appears on the bar menu and becomes eligible for bottle search after operator linking. The implementation provides no guaranteed next-day linking schedule. Network Retry first checks import status; unknown/server outcomes require “게시 상태 확인”; validation, auth, authorization and conflict outcomes offer their specific recovery paths.
 
-![Map markers and list to bar-detail flow](docs/images/requirements/discovery.png)
+### 6.7 UAT 4.9 — Applying to Manage a Bar
 
-*Figure 04A. Entering map discovery, viewing markers and a synchronized list, and opening a bar.*
+![UAT 4.9 — Business verification, bar selection, required photos, application review and pending](docs/images/requirements/uat_4_9.png)
 
-**My Page / Optional Sign-in**
+*Figure 5. Android registration: business information/check → existing-bar claim or new-bar information → required photos/contact → application review → pending. Pending is distinct from approved ownership.*
 
-My Page distinguishes Guest and signed-in account states. Google sign-in can be canceled or retried without blocking public browsing. A signed-in user can enter owner registration or access their approved bars, while an applicant can inspect pending, rejected, approved, or canceled applications. Approval is distinct from ordinary Google login.
+The applicant enters business data manually or reviews editable certificate-OCR results before verification. Matched proceeds, mismatch returns to correction, unavailable allows continuing with that outcome, and rate limiting follows its guidance. A changed business number/name/opening date invalidates the earlier check. After checking business information, the bar-name stage preserves the selected existing bar or new-bar path. Both require menu photos; a new bar additionally requires a cover photo. Required uploads must complete before success is shown, and retries reuse the matching pending application.
 
-![Guest Google login and owner entry](docs/images/requirements/sign_in.png)
+Android My Page distinguishes pending, approved, rejected and canceled requests. Pending can be canceled after confirmation; finalized rejected/canceled requests lead to reapplication. Approval grants management for the relevant bar only. The operator's approval may prepare a menu import from application photos but does not publish unreviewed menu data.
 
-*Figure 05A. Optional Google sign-in, signed-in My Page, and the owner-application or managed-bar entry.*
+### 6.8 Other Journeys — Textual Requirements
 
-### 6.4 Owner / Operator Flow
-
-The owner/operator main flows are:
-
-**My Page -> Owner Application -> Business Details and Verification -> Submit -> Pending / Approved / Rejected**
-
-**Approved Bar -> Management Home -> Bar Information / Photos / Hours / Manual Menu / Photo Menu Import**
-
-**Photo Menu Import -> Processing -> Line-by-line Review -> Publication Confirmation -> Publish Success**
-
-**Owner Registration and Application**
-
-A signed-in applicant chooses an existing bar or a new bar, enters business registration details, and may use certificate photo recognition to prefill fields. The screen checks required inputs, provides business-verification feedback, and allows supported photo uploads. The application becomes pending until reviewed by an operator; it does not grant owner rights immediately. The account area shows pending, approved, rejected, and canceled states and the permitted retry, cancel, or reapply actions. Private business data is not shown in public bar pages.
-
-![Existing bar ownership application flow](docs/images/requirements/application.png)
-
-*Figure 06A. Existing-bar selection and ownership application with business-information review (UAT 4.9).*
-
-![New bar application and business verification](docs/images/requirements/registeration.png)
-
-*Figure 06B. New-bar application, certificate/photo input, business verification, and bar-information preparation (UAT 4.9).*
-
-**Bar Management**
-
-After approval, the owner selects a managed bar and may edit supported bar information, gallery photos, hours, temporary closures, and manual menu items. Menu changes include price/pour-size options, permitted discounts, sold-out status, and sales-information confirmation. Destructive actions require deliberate confirmation where appropriate. A failed or conflicting update must not be shown as successful; version conflicts or unfinished imports lead to a refresh or resume path.
-
-![Owner bar dashboard and settings](docs/images/requirements/bar_dashboard.png)
-
-*Figure 07A. Approved-bar dashboard, bar details, operating hours, and gallery/cover-photo management.*
-
-**Menu Capture / Upload and Review**
-
-The owner selects or captures up to 15 JPEG/PNG menu images (up to 10 MB each and 60 MB combined). The production Owner flow submits a partial-update import; it does not offer full replacement in this screen. The app shows upload and AI-processing status, supports leaving and returning to a pending task, and handles a failed import separately from an import ready for review. Extracted lines, product matches, suggested candidates, missing price/serving data, and original-photo context vary with the actual upload; the prototype's example names and counts are not fixed application data. Each line needs an explicit review decision. The owner may select/search a catalog product, create a supported new product, supply missing prices, or exclude a line before the summary and confirmation steps. Existing items are not removed by this Owner flow. Reviewed price changes for a previously listed item may be applied through the regular menu-edit action after publication; unaffected options and discounts are preserved and a failure produces a warning rather than a silent success.
-
-![Owner photo import and extraction](docs/images/requirements/menu_photo.png)
-
-*Figure 08A. Preserving existing menus, choosing up to 15 menu photos, uploading, AI processing, and entering review (UAT 4.4).*
-
-**Publish Confirmation / Success**
-
-Publishing requires an explicit owner decision. The screen shows successful publication only after the server confirms the applied review. Failed uploads, incomplete reviews, outdated data, and rejected publications have separate explanations and recovery actions.
-
-![Owner line-by-line menu review and publish](docs/images/requirements/review.png)
-
-*Figure 08B. Product creation/selection, price and pour-size review, explicit publication confirmation, and success (UAT 4.5).*
-
-**Iteration 3 verification note:** The live Owner API integration was merged into `main` on November 3, 2026 (PR #119). The PR description still says device testing was pending at merge time, but the Android frontend owner reports completing real-device verification afterward. This report supersedes the outdated verification status in the merge description; it does not establish that every possible error and concurrency scenario was tested.
-
-### 6.5 Edge and Error States
-
-![Customer search and map error states](docs/images/requirements/customer_error.png)
-
-*Figure 09A. Invalid search, unknown product, no serving bars, map failures, and sign-in failure states.*
-
-![Owner validation import and publish errors](docs/images/requirements/owner_error.png)
-
-*Figure 09B. Business mismatch, photo-limit validation,extraction failure, unfinished review, and publication error recovery.*
-
-The figures show representative states; the table below defines the remaining documented paths and recovery expectations.
-
-| Flow / State | Trigger or Input | UI Response / Recovery |
+| Journey | Inputs and transitions | Constraints and recovery |
 |---|---|---|
-| Search validation | Blank or overlength input | Prevent request; explain limits and retain valid input. |
-| Multiple products | Brand or partial name resolves to distinct products | Show product choices; selecting one opens only that product's serving bars. |
-| Similar suggestions | No alias match; optional similar-product service enabled | Label suggestions as similar rather than exact; allow selection or a new query. |
-| No canonical product / no serving bars | No product match / known product without available serving bars | Show separate states and relevant next action. |
-| Search or popular-list error | Request failure | Keep search context; Retry where relevant without blocking the rest of Home. |
-| Result sorting / location | Permission denied or location unavailable | Continue without distance or distance-based sorting; preserve the user-selected sort when location later arrives. |
-| Map discovery | Empty area, too-wide view, place not found, or network error | Offer move/zoom, a revised query, or Retry. |
-| Bar detail | Missing published menu, absent fields, sold-out items, or failed load | Explain missing or unavailable data and offer Retry as appropriate. |
-| Google sign-in | Cancelled, failed, or expired account state | Return to Guest for public features; allow reauthentication for owner actions. |
-| Business verification | Missing/mismatched fiel ds, service unavailable, or rate limit | Explain the outcome; correct inputs or retry when permitted. |
-| Owner application | Existing bar or new bar, duplicate request, rejected or canceled application | Preserve the current status and show eligible correction or reapplication. |
-| Photo selection/import | More than 15 photos, a photo over 10 MB, total over 60 MB, invalid media, upload failure, or an active import | Validate/prepare media before submission; prevent invalid uploads, retry with the original idempotency context when appropriate, or resume the existing import. |
-| Review and publication | Missing price, uncertain candidate, stale review, failed apply, or post-apply price-edit warning | Require explicit decisions or refresh; show partial price-update warnings rather than claiming all changes succeeded. |
-| Manual menu editing | Invalid price/discount, outdated version, or active import | Reject invalid changes; refresh the menu or finish the active import. |
-| Operating-hours / photo edit | Unsupported values, missing permission, or failed request | Preserve the last confirmed data; show an error or retry path. |
+| Map discovery | Search Home → visible-area map/list; pan/zoom; search a bar, address, station or place; select a marker/list entry → Bar Detail | Public use remains available without location permission. Active bars within valid bounds are shown. Overwide bounds request zoom-in; empty areas, unmatched places and request errors have distinct guidance/Retry. |
+| Account and sign-in | My Page / 내 정보 → Google sign-in or owner entry; successful account sync → member; sign-out → guest | The account checks owned bars and applications before choosing registration/status/management. Authentication alone grants no bar-management right. Cancellation/failure keeps a guest-continuation path. |
+| Managed-bar dashboard | Approved bar → information, hours/status, gallery, menu, freshness confirmation or customer preview | Server-confirmed saves; retain or explain unsaved changes. Address edits require matching location data. |
+| Gallery | Add, select cover, reorder or delete supported bar photos | At most 15 gallery photos; Android prevents deleting the final photo. Gallery preparation is separate from menu-import limits. |
+| Manual menu | Search own menu; add/edit/delete supported category entries; change serving prices, discounts or sold-out state; confirm/reset where offered | Integer price, distinct-serving and discount rules from 4.10 apply. Android blocks conflicting edits during unfinished photo imports. Destructive changes ask for confirmation and show only confirmed results. |
+| Freshness confirmation | Dashboard → “지금도 맞아요” for a confirmable published menu | Updates the confirmation time rather than menu content/publication time; absent or empty published menu is not confirmable. |
+| Operator support | Separate `/admin` dashboard → inspect/recheck/approve/reject ownership applications; resolve menu catalog checks | Operator-only actions. Catalog linking/creation requires valid current data; stale/unauthorized requests cannot claim success. |
+| Owner-web application | Google sign-in → business input or certificate OCR → check/result → bar name → existing-bar claim or new-bar cover/address/shop phone → menu photos → private contact → review → completion | Both paths require menu photos; new bars require a cover. Invalid or stale business data is corrected before submission. Shop phone may be skipped; the applicant contact number is required. |
+| Owner-web name matching | Enter a bar name; confirm an exact-name match | Web lookup starts at one character, Android at two. Web keeps the confirmation card for an owned-bar match: “우리 매장이에요” shows the operator-contact notice and “아니에요” chooses a new bar. Current Android blocks Next for that owned-bar match. |
+| Owner-web draft and upload recovery | Resume the same account’s text/checkpoint; pick missing photos again after a reload; retry remaining required uploads for the existing application | Browser photo selections are not persisted. Once created, application text is locked; supported photo correction remains available. Explicit sign-out clears drafts. Stale OCR/check results cannot overwrite newer input. |
+| Remaining owner-web pages | Application-status, managed-bar list and bar-management entries | These pages still show preparation placeholders. Completed Android status/management behavior must not be inferred for the website. |
 
-### 6.6 UI Transition Summary
+### 6.9 Failure and Recovery Summary
 
-| Flow | From | User Action / Event | To / Result |
-|---|---|---|---|
-| Customer | Search Home | Enter valid name / select recent term | Product Search / Loading |
-| Customer | Search Home | Tap popular product | That product's serving-bar results |
-| Customer | Product Search | Multiple products recognized (or optional similar candidates) | Explicit product choice, then that product's serving bars |
-| Customer | Product Search | No match / no serving bars / API failure | Distinct empty or error state with next action |
-| Customer | Serving Bars | Change sort or switch List / Map | Same product and user-selected sorting in the chosen presentation |
-| Customer | Serving Bars / Map | Select a bar | Bar Detail |
-| Customer | Bar Detail | Search within menu / expand details | Filtered menu or additional bar information |
-| Customer | Bar Detail | Tap bar location / address copy | Map or copied address with feedback |
-| Customer | Map | Search place or move map | Updated map results or a recoverable empty/error state |
-| Customer | Search Home | Tap My Page | Guest or Member account screen |
-| Customer | My Page | Sign in / sign out | Member or Guest state as appropriate |
-| Owner | My Page | Tap owner registration | New-bar or existing-bar application |
-| Owner | Registration | Complete verification and submit | Application Pending or error/correction state |
-| Owner | My Page | Open application status | Pending / Approved / Rejected / Canceled actions |
-| Owner | Approved Bar | Select manage | Bar Management Home |
-| Owner | Bar Management | Open details / hours / photos | Corresponding editor, then confirmed saved data |
-| Owner | Bar Management | Add/edit/remove menu item or change sales status | Confirmed menu update or validation/conflict state |
-| Owner | Bar Management | Choose photo menu import (up to 15 photos; no full replacement) | Photo Selection / Upload / Processing |
-| Owner | Extraction Review | Resolve candidates, correct options, reject lines | Updated review decisions |
-| Owner | Review Summary | Confirm publish | Published success, failure/reload state, or warning if an existing price adjustment needs manual follow-up |
+| State | Visible response / next action |
+|---|---|
+| Invalid search / multiple products / no matching product / no bars for known product | Correct the input, choose a product, or search again using distinct explanations. |
+| Search/popular/detail/alias network error | Retry the affected request and retain the relevant query/bar context. A popular-list failure does not disable manual search. |
+| Missing location or permission / map too wide / empty area | Keep manual browsing available; omit unavailable distance; zoom, recenter or revise the place search. |
+| Invalid business fields / mismatch / unavailable / daily limit | Correct fields, retry verification, continue with the explicit unavailable status, or follow the limit message. |
+| Missing application photo / ownership conflict / interrupted upload | Block invalid continuation, explain the conflict, and retry against the matching pending application. |
+| Invalid new menu-import photo selection / upload failure / extraction failure | Reject the new batch while preserving earlier valid photos, retry retained photos, or choose new photos. |
+| Uncertain review identity / missing or conflicting price / invalid serving | Keep the card pending until all applicable checks pass, or explicitly exclude it. |
+| Review offline/save failure/oversize/conflict | Preserve the last recoverable device checkpoint; restore or retry compatible state; never assume local-only storage is server synchronization. |
+| Publish network / server / unknown response | Check server status before any safe resend; unknown outcomes expose “게시 상태 확인” rather than blind publication. |
+| Web reload / interrupted required-photo upload | Restore the account’s text/checkpoint, reselect photos that were not uploaded, and retry for the same application; keep text locked once created. |
+| Publish auth / forbidden / validation / conflict | Reauthenticate, return to management, correct review data, or inspect the latest menu state as appropriate. |
 
 ---
 
 ## 7. Scope of This Specification
-
-The functional requirements above describe BottleMap's mandatory MVP rather than only the features developed in Iteration 3. Merged customer functionality includes whisky search, recent and popular products, product choice, result comparison, map/list discovery, richer bar details, and optional Google sign-in. Iteration 3 also adds the approved-owner application and bar-management flow, direct menu editing, and photo-based line-by-line review/publication. The owner live-backend PR was merged on November 3, and the Android frontend owner reports that subsequent real-device verification has been completed. The server's optional similar-name search stage remains disabled by default unless explicitly configured. The photo-add flow preserves existing menu rows, but follow-up existing-price edits can produce separate warnings; it is not represented as an atomic server-side add-only operation. Reviews/community, preference-based recommendations, natural-language conversational search, and expansion beyond the current whisky focus are not requirements here.
+An optional similar-name search stage remains disabled by default unless configured. Historical competitor comparisons and latency reports retain their original dates. AI quality, performance targets and Galaxy device compatibility require evaluation of the current build and deployment. Community/reviews, preference-based recommendations and conversational search remain outside this specification.
