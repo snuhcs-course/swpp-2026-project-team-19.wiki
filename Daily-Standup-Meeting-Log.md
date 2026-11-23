@@ -1,5 +1,30 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-11-22 — Iteration 5 Kick-off
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Updates:**
+- **Haeul:** Shared the Iteration 5 plan and schedule (November 21 to December 4). Before release, we need five things in place: critical paths (UAT and Alpha), observability (telemetry), in-app feedback, recovery, and a Go/No-Go decision. The app has no telemetry, feedback, or recovery yet. A privacy policy draft is mostly written.
+- **Jinwoo:** Ran the OpenRouter model comparison. The handwritten-menu failures were not a handwriting problem: when a menu has many categories, Gemini Flash-Lite cannot match prices to items from OCR alone, so extraction fails. Gemini 3.8 Flash fixes this at about $0.06 per page, so the remaining credit (about $99) covers the two weeks. Non-whisky items in mixed menus still get no category. The direct Gemini API allows 500 requests a day but rejects requests with more than about 10 photos, so a 15-photo import kept failing.
+- **Hojin:** Started the ONE store registration. Declaring that collected location is sent to the server requires a location-based service business report certificate, which needs a business registration and is hard to get.
+
+**Decisions:**
+- Finalize the app early: every app update needs another ONE store review, while the server and owner web can be redeployed anytime.
+- Telemetry: Firebase Crashlytics and Analytics. Feedback: a Google Form that replaces "Contact us". Recovery: bump `versionCode` per build, server kill switches, server auto-recovery.
+- Privacy policy at `/privacy`, linked from ONE store, the app, and the owner web.
+- Location stays on the device: the server sends bar coordinates and Android computes distances.
+- Menu extraction moves to Gemini 3.8 Flash through OpenRouter.
+- Alpha Scenario 5 searches only menu items the AI matched automatically.
+- HE follow-ups: problem report, fallback phone number, editable result search bar, drink-type icons. Later: "stop managing" request, pre-approval of key bar-info changes. Favorites likely dropped; no first-time guide.
+- Android coverage target: about 70% excluding Compose UI.
+
+**Action items:**
+- **Hojin:** Fix Android bugs, create the upload key and release signing, and upload the release AAB and screenshots to ONE store today. Then Firebase, the report button, and on-device location.
+- **Haeul:** Submit the Alpha pre-survey today, share the privacy policy draft for review, add the bar-list API without coordinates to the spec and server, finish the owner web, and add server auto-recovery.
+- **Jinwoo:** Check the UAT fixes on two phones today with the revised build, then switch server extraction to OpenRouter and re-evaluate.
+- **All:** UAT Cycle 2 on November 23; review the privacy policy.
+
 ## 2026-11-09 — Iteration 4 Kick-off
 
 **Attendees:** Hojin, Haeul, Jinwoo
