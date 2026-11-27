@@ -32,6 +32,7 @@
   - [4.2 Results](#42-results)
   - [4.3 Check on the Deployed Server](#43-check-on-the-deployed-server)
   - [4.4 Iteration 4 Re-evaluation (I4-P46)](#44-iteration-4-re-evaluation-i4-p46)
+  - [4.5 Iteration 5: Extraction Model Change and Matching Fixes (I5-P18, P19, P31, P43, P59, A2)](#45-iteration-5-extraction-model-change-and-matching-fixes-i5-p18-p19-p31-p43-p59-a2)
 - [5. Acceptance Testing (from Iteration 3)](#5-acceptance-testing-from-iteration-3)
   - [5.1 Plan](#51-plan)
   - [5.2 Results (Iteration 4)](#52-results-iteration-4)
@@ -66,6 +67,7 @@
 | 1.16 | 2026-11-20 | Updated the AI unit and integration tests for Iteration 4 (2.1.3, 2.2.3): the `ai/regression` component and its 90% target, the regression and integration checks of I4-P6, P12, P19, P24, P25, P30, P37 and P38 with their pass conditions, the AI-owned server tests that run in the backend CI, and the results on `main` `d490865` (381 tests, 380 passed, 1 allowed skip; coverage per component; regression, name-case and mixed-menu results). |
 | 1.17 | 2026-11-20 | Added the UAT analysis of Cycle 1 and the TA's session to 5.2: verdicts per story, criteria met and not met, key findings and follow-up actions. |
 | 1.18 | 2026-11-20 | Updated the test process for Iteration 4 (1.1–1.5) with the owner web: owners, test rule, CI jobs and required checks. Updated the plan (2.1): Robolectric and the owner scope for Android, NTS and the new scripts for the backend, and a new owner web part (2.1.4). Added the Iteration 4 results: Android CI runs, 699 JVM and 109 instrumentation tests, coverage with a regrouping by source file (2.2.1); backend at 3158 tests and 99.74% (2.2.2); owner web at 146 tests (2.2.4). Added Section 6, the usability improvements after the Iteration 3 heuristic evaluation (issues, changes, results and unresolved items), and renumbered Alpha & Beta Testing to Section 7. |
+| 1.19 | 2026-11-27 | Added 4.5, the Iteration 5 extraction model change and matching fixes (I5-P18, P19, P31, P43, P59, A2): the model ladder, the server code on the 17 regression photos, the fallback model and its re-check, the route checks and the check after deployment, the facing-page guard, the daily limits, the matching changes with NFR-3/NFR-4 on the I3 set, AI usage and human verification, and remaining issues. Updated the status note of Section 4. |
 
 ---
 
@@ -1041,7 +1043,7 @@ The server-side cases OW-01 to OW-13 are retained from I2. From I3, the owner sc
 
 Task I3-P30 tests the two AI steps of menu import on bars the pipeline has never seen: **extraction** (menu photo → menu lines) and **matching** (menu line → catalog product). Everything below was fixed in [`ai/docs/i3_eval_freeze.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/i3_eval_freeze.md) before the first run on these bars (section 3 for extraction, 2026-10-28; sections 4.1–4.10 for matching, 2026-10-29), and the results were not used to pick runs or change code.
 
-> **Status (2026-11-05).** Both halves are complete. Matching (P10, label input) and extraction (hybrid extraction r1–r3, NFR-1/NFR-2, run after the Heuristic Evaluation on 2026-11-04 with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md)) are reported in 4.2. A first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The end-to-end matching runs (extraction output as input instead of the labels, r1–r3) ran on 2026-11-05 and are reported in 4.2 under End-to-End Matching. The Iteration 4 re-evaluation on the same set (I4-P46, 2026-11-17) is in 4.4.
+> **Status (2026-11-05).** Both halves are complete. Matching (P10, label input) and extraction (hybrid extraction r1–r3, NFR-1/NFR-2, run after the Heuristic Evaluation on 2026-11-04 with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md)) are reported in 4.2. A first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The end-to-end matching runs (extraction output as input instead of the labels, r1–r3) ran on 2026-11-05 and are reported in 4.2 under End-to-End Matching. The Iteration 4 re-evaluation on the same set (I4-P46, 2026-11-17) is in 4.4. The Iteration 5 extraction model change and matching fixes (2026-11-21 to 11-27) are in 4.5.
 
 ### 4.1 Plan
 
@@ -1452,6 +1454,161 @@ A false merge (a wrong product confirmed and published without anyone seeing it)
 - **Prompt v2 is not the server default** (`EXTRACTION_HYBRID_PROMPT=v1`). It meets NFR-1/NFR-2 and cuts the non-whisky lines sent to matching from 39 to 22 of 60, but on one handwritten menu (테일오브테일즈 photo 7) it assigns prices to the wrong lines, and it is slower than v1 (median 17.8 s → 22.4 s per photo on the 15 regression photos).
 - **Known issues found on this set.** The pipeline still has these; they are fixed in Iteration 5 together with the prompt v2 fix above, and the gain is not reported on this set: the age rule for the Anthology false merge; bare-age aliases ("글렌모렌지 14년"); the Glenmorangie Original 12-year age in the catalog; tables with 30 ml / 60 ml / bottle columns.
 - **Limits.** The set is reused (above); all labelers are Claude, reviewed by one person; `ops` is descriptive; v1 and v2 latencies were measured on different days.
+
+### 4.5 Iteration 5: Extraction Model Change and Matching Fixes (I5-P18, P19, P31, P43, P59, A2)
+
+Iteration 5 changed the extraction model. The remaining issue of 4.4, prompt v2 putting prices on the wrong lines of a menu photographed at an angle, turned out to be a weakness of the model and not of the prompt: on the same photo `gemini-3.5-flash-lite` got between 9 and 24 of 26 cells right from one run to the next. We compared models through OpenRouter from the cheapest tier upward and moved extraction to Gemini 3.8 Flash. The server also got a fallback route for when OpenRouter does not answer, and daily limits. Matching got three rule and catalog fixes and was measured again.
+
+- Extraction: PR [#221](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/221) (`f3af49c6`). Matching: PR [#222](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/222) (`d9001c29`). Both merged and deployed on 2026-11-27.
+- Reports: [`2026-11-21_i5_row_pairing`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-11-21_i5_row_pairing/report.md) (sections 8–12), [`2026-11-25_i5_p19_server_route`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-11-25_i5_p19_server_route/report.md), [`2026-11-26_i5_a2_p43`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-11-26_i5_a2_p43/report.md), [`2026-11-26_i5_p19_followup`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-11-26_i5_p19_followup/report.md), [`2026-11-27_i5_pr_prep`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-11-27_i5_pr_prep/report.md), [`2026-11-27_i5_p31`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-11-27_i5_p31/report.md), [`2026-11-21_i5_not_whisky`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-11-21_i5_not_whisky/report.md). Run records (model answers, caches, logs) are not committed, as in I3 and I4.
+
+> **Every photo in this section has been seen before.** The I3 freeze was lifted on 2026-11-21, so the I3 photos are development data now. The five photos of the model ladder and the six of the fallback ladder were chosen among photos where prices had gone wrong, and the 17 regression photos are I1 and I2 photos. The numbers below mean "the error no longer appears on these photos", not an accuracy on unseen menus. Unseen menus are the ones owners upload during the alpha and beta tests; AI failures found there become new evaluation cases (I5-P64).
+
+#### What Changed and What Was Measured
+
+| Part | I4 | I5 | Measured with |
+|---|---|---|---|
+| Extraction model | `gemini-3.5-flash-lite` (Gemini API, free key) | `google/gemini-3.8-flash` (OpenRouter) | Model ladder, 5 photos × 3 runs; 17 regression photos |
+| Extraction prompt | v1 (server default), v2 (evaluated) | v2.1: one sentence changed, about attaching a bottler's title to its lines | One photo × 3 runs; 17 regression photos |
+| Fallback route | None | Claude Sonnet 5.5, then `gemini-3.5-flash-lite`. A direct Gemini 3.8 Flash stage exists but is off | Fallback ladder, 6 photos × 3 runs; one real call per stage |
+| Facing-page guard | None | A whisky line with no price whose name box lies wholly in the left or right 10% of the photo is dropped | 114 recorded answers (no API call) |
+| Daily limits | None | 30 photos per account, 300 photos through OpenRouter for the whole server | Tests with fake responses; the count query run once on the production database |
+| Matching | I4 rules | Accepted older ages, an article rule, a product renamed, a "not a whisky" note (off) | 5 dev bars × 2 runs, 33 I3 photos × 3 runs |
+
+#### Result 1: From Which Model Up Do Prices Hold (2026-11-21)
+
+Five photos where prices had gone wrong, three runs per condition. Condition A sends the photo alone, B the photo with the CLOVA OCR lines. Pass criterion, set before the runs: no wrong price in any of the 15 runs, and missing cells at most 5% of a photo's gold cells.
+
+| Model | Condition | Wrong prices (worst run / sum of 15) | Worst missing rate | Verdict | Cost per photo |
+|---|---|---|---|---|---|
+| `gemini-3.5-flash-lite` | A | 19 / 36 | 19.2% | Fail | free key |
+| `gemini-3.5-flash-lite` | B | 43 / 122 | 0.0% | Fail | free key |
+| `claude-haiku-5.5` | A | 28 / 65 | 1.3% | Fail | $0.0037 |
+| `claude-haiku-5.5` | B | 2 / 2 | 7.3% | Fail | $0.0078 |
+| `gemini-3.8-flash` | A | 1 / 1 | 0.0% | Fail (1 cell) | $0.021 |
+| **`gemini-3.8-flash`** | **B** | **0 / 0** | **0.0%** | **Pass** | $0.046 |
+
+- Sending the OCR lines reduced row shifts for all three models. The guess that coordinates confuse the model was wrong on these photos.
+- The Sonnet 5.5 step of this ladder was not run because Gemini 3.8 Flash had passed.
+
+#### Result 2: The Server Code on the 17 Regression Photos (2026-11-25, one run, 572 gold cells)
+
+| | `gemini-3.5-flash-lite` + prompt v2 (close to the I4 server) | **Gemini 3.8 Flash + prompt v2.1, server code** |
+|---|---|---|
+| Correct | 552 | **572** |
+| Wrong price | 6 | **0** |
+| Missing | 13 | **0** |
+| Name only not matched | 1 | **0** |
+| Latency: median / p95 / max | 11.5 s / 23.7 s / 28.2 s | 35.1 s / 55.9 s / 75.7 s |
+| Cost per photo | $0.0164 (computed from list prices; the key is free) | $0.0281 |
+
+- Accuracy went up; latency is about three times and cost about 1.7 times. p95 stayed under the 60 s reference on these 17 photos (55.9 s); over the three runs of 11/21 it was 71 s.
+- Prompt v2.1: on the photo with bottler titles, 24 of 44 cells were right with v2 and 44 of 44 in all three runs with v2.1.
+- Limit of the comparison: the left column is a prompt v2 record, because no v1 record of these photos can be scored with the same function. Both columns are single runs.
+
+#### Result 3: Fallback Model (I5-P18, 2026-11-25 to 11-27)
+
+Three models of the same tier were compared as the model to use when Gemini 3.8 Flash does not answer on OpenRouter: six hard photos, three runs each. The photos, the condition and the pass criterion were committed before any call (commit `e2fa7874` in PR #221).
+
+| Model | Wrong prices (worst run / sum of 18) | Worst missing rate | Verdict | Cost per photo |
+|---|---|---|---|---|
+| `gemini-3.7-flash` | 3 / 9 | 7.7% | Fail | $0.0348 |
+| `gpt-6.1-terra` | 8 / 24 | 0.0% | Fail | $0.0241 |
+| **`claude-sonnet-5.5`** | **0 / 0** | 2.6% | **Pass** | $0.0737 |
+
+- Sonnet 5.5 became the fallback model. Run once on the 17 regression photos afterwards, it got 557 of 572 cells right, with 6 wrong prices (every bottle price of one photo written at a tenth) and 4 bottler titles missing.
+- That photo, a menu with glass and bottle prices side by side, was read three more times under the same condition, with the verdict rule committed before the calls. In 2 of the 4 runs all six bottle prices were a tenth of the menu's; in the other 2 all 16 cells were right. Gemini 3.8 Flash has all 16 cells right in both of its records of this photo.
+- **Sonnet 5.5 stays as the fallback model.** It is used only when Gemini 3.8 Flash does not answer, and the other choice at that point, `gemini-3.5-flash-lite`, makes the same kind of error. A menu read by the fallback model can be told from its extraction record (`route.stage` 1).
+
+#### Result 4: The Route on the Server (2026-11-26 and 11-27)
+
+| Check | Result |
+|---|---|
+| Stage 1, Sonnet 5.5, one real call | 17 of 17 cells, 11.4 s, $0.042 |
+| Stage 2, Gemini 3.8 Flash on the Gemini API (free key) | 13 calls in three time slots on 11/26 and 11/27, all failed (503 "high demand" 11 times, time-out twice). At the same moments `gemini-3.5-flash-lite` answered 10 of 10 in about a second. The free quota is also 20 requests a day, so **this stage is turned off** |
+| Stage 3, `gemini-3.5-flash-lite` + prompt v2.1, one real call | 16 of 17 cells, no wrong price, 15.2 s |
+| Moving to the fallback model through OpenRouter's `models` array | Not checked: OpenRouter documents no way to force it |
+| Three imports at the same time (I5-P43), two photos each | They did not hold each other up: 144.8 s of calls finished in 69.7 s. 135 of 135 cells right, $0.125 |
+| Three UAT PDFs (5 pages) | 24 of 24 expected lines, all pages at stage 0, $0.050, 2 CLOVA calls |
+| Daily-count query on the production PostgreSQL (read-only) | Runs without error |
+| **After deployment (2026-11-27):** one test image uploaded to the production server | Read at stage 0 by `google/gemini-3.8-flash` in 8.7 s for $0.0089; 5 lines, 10 of 10 prices right. The import was canceled afterwards |
+
+#### Result 5: Facing-Page Guard (2026-11-27, no API call)
+
+On one regression photo, twelve lines of the next page, cut off at the right edge, had come out as whisky lines without a price. They cannot be published, but the owner has to remove them one by one. The server now drops a whisky line with no price whose OCR name box lies wholly in the left or right 10% of the photo, and keeps the dropped lines in the extraction record.
+
+| On 114 recorded answers (5,024 whisky rows) | |
+|---|---|
+| Facing-page lines dropped | 60 / 60 |
+| Real lines whose price the model missed, dropped | 0 / 7 |
+| Score of the 17 regression photos | 572 / 572, unchanged |
+| Other lines dropped | 0 |
+
+- Limit: the facing-page lines come from one photo, and 10% comes from that photo. At 15% three real lines of a photo taken at an angle would be dropped.
+
+#### Cost and Limits
+
+There is one OpenRouter key, issued by the course, so evaluation runs and the server spend the same credit. The course set a limit of $100 on the key; $92.36 was left on 2026-11-26, and the key expires on 2026-12-20.
+
+| Limit | Default | Over the limit |
+|---|---|---|
+| Menu photos per account per day (I5-A2) | 30 | `429`, with the number of photos still allowed today |
+| Photos through OpenRouter per day, whole server | 300 | Not refused: the photo is read by `gemini-3.5-flash-lite` (free key) |
+| Credit used up (402) | – | Read by `gemini-3.5-flash-lite` |
+
+300 a day is a ceiling: with 30 per account, ten accounts would have to fill their limit every day to reach it.
+
+#### Matching (I5-P31, P59)
+
+Input is the hand-made gold menu lines, as in I4.
+
+| Change | What it does |
+|---|---|
+| Accepted older ages | Glenmorangie raised the ages on its bottles (The Original 10 → 12, Lasanta 12 → 15, Quinta Ruban 12 → 14) and bars pour old and new bottles side by side. The product stays one, and both ages count as matching |
+| Name | Nectar D'Or is listed under its current name, The Nectar (16 years). The old name stays an alias |
+| Article rule | "더" / "the" on a menu line counts as part of the name for a product whose edition name has "The", when another word of the line fits that product too |
+| "Not a whisky" note | A line the matching LLM reads as not a whisky, and for which the rules have no candidate, gets a note. The flag is off, and the note is neither stored nor returned yet |
+| No confirmation without an age | A guard against the Ardbeg Anthology false merge. On, it stops that one line but turns 24 correct confirmations per set into one-tap recommendations, so it is **off** |
+
+**Results** (rules + M3a + server steps, label input; I3 r1–r3, dev r1–r2)
+
+| | I4 (P46) | I5 | Threshold |
+|---|---|---|---|
+| NFR-3 Top-1, I3 `full` | 0.774 (500/646) | **0.777 (502/646)** | ≥ 0.90, **not met** |
+| NFR-4 false merge, I3 `full` | 1/675 | 1/675 | ≤ 0.02, met |
+| Wrong candidate recommended, I3 `full` (per run) | 3, 3, 5 | 2, 2, 4 | – |
+| Hard lines per photo, I3 `full` (per run) | 1.67, 1.67, 1.70 | **1.55, 1.55, 1.58** | reference < 5 |
+| Top-1, I3 `ops` (descriptive) | 511/646 | 513/646 | – |
+| Top-1, 5 dev bars (11/21 → now) | 625/804 | 630/804 | – |
+| "Not a whisky" note (dev / I3) | – | Non-whisky lines noted 16/16 and 4/4; whisky lines noted by mistake 0 | – |
+
+- Every step was compared line by line with the one before: no correct confirmation lost, no false merge added. The lines that changed are Glenmorangie lines and "브룩라디 더 클래식".
+- The one false merge left is the same "Ardbeg Anthology" line as in I3 and I4.
+- **Fixed on the set it is measured on.** The Glenmorangie ages and the article rule were decided after looking at I3 lines, so the two extra lines on I3 are not a gain measured on unseen menus.
+- Calls: 32 on the Gemini free key (`gemini-3.1-flash-lite`), none on OpenRouter.
+- After merge, catalog v2.7 was loaded into the production database with the Seed catalog workflow (dry run first): 1 product added, 4 updated, 8 aliases added.
+
+#### AI Usage and Human Verification
+
+| Step | Done by AI | Checked or decided by a person |
+|---|---|---|
+| Experiment design | Claude proposed the photos, conditions and pass criteria and wrote the task documents | Jinwoo Park set the direction (model tiers from the bottom up) and the cost ceilings, and approved the criteria before the runs. The criteria of the fallback ladder and of the Sonnet re-check were committed before any call |
+| Gold labels (reused) | Written by Claude labelers in I1–I3 | Jinwoo Park reviewed them against the photos (4.1, 4.4) |
+| Running and scoring | Claude Code on Jinwoo Park's PC. Claude Code also checked that the scoring script gives the same numbers on earlier records | Jinwoo Park read the per-photo results and the wrong cells and decided the next step |
+| Server route, limits, guard, matching rules | Claude Code | Reviewed on PR #221 and PR #222 (Codex first pass, then Haeul Yang). Jinwoo Park decided what the facing-page guard applies to (lines without a price) |
+| Query on the production database | Run read-only by Claude | With Jinwoo Park's approval |
+| Choice of models and rules | Result tables | Jinwoo Park chose Gemini 3.8 Flash, kept Sonnet 5.5 as the fallback, turned the direct Gemini stage off, and chose accepted ages over splitting the products |
+
+#### Remaining Issues
+
+- **NFR-3 (0.777 against 0.90).** The reason is that of 4.4: only the rules confirm, and this iteration's fixes let them confirm a few more lines.
+- **No end-to-end run with the new extraction yet.** The I3 photos read by Gemini 3.8 Flash and then matched have not been measured; the run needs OpenRouter credit (about $0.9 for the 33 photos) and has not been scheduled.
+- **When OpenRouter does not answer, `gemini-3.5-flash-lite` reads the photo.** The free fallback of the same tier (Gemini 3.8 Flash on the Gemini API) failed 13 times of 13 and is off, so during an outage accuracy goes back to the I4 level.
+- **The fallback model (Sonnet 5.5) can write bottle prices at a tenth.** Twice in four runs on one photo. Both wrong runs were routed by OpenRouter to the same provider; four runs are too few to say that is the cause.
+- **Order of menu lines.** The prompt does not ask for the printed order, while the server stores the order of the answer as the menu order (found in the review of PR #221). Changing the prompt needs a new measurement, so it is left as it is before the alpha test.
+- **The facing-page guard rests on one photo.** Lines dropped during the alpha and beta tests (`droppedEdgeRows`) will show whether 10% holds.
+- **CLOVA OCR calls.** One per photo and per scanned PDF page, with a free quota of 100 a month; the server does not count them.
+- **Limits.** Every photo has been seen before; most results are single runs; the gold labels were written by Claude labelers and reviewed by one person.
 
 ## 5. Acceptance Testing (from Iteration 3)
 
