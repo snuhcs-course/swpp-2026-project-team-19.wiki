@@ -184,6 +184,36 @@ No test calls a real external service (Gemini, CLOVA OCR, NTS, Supabase, Google,
 
 #### 2.1.1 Android
 
+##### Iteration 5 JVM coverage criterion (I5-P29)
+
+P29 adopts a JVM source-line coverage target of **at least 70%**. This replaces the absence of a numerical JVM gate from I3–I4. The I2 per-layer proposals below remain historical, diagnostic goals rather than additional gates.
+
+| Item | I5 criterion |
+|---|---|
+| Numerator / denominator | JaCoCo `LINE` covered / (covered + missed), summed from the **sourcefile counters** in one JVM `report.xml` |
+| Required result | **≥70% before rounding**; 69.999% fails even when the displayed value rounds to 70.00% |
+| Included code | Every source file in AGP's debug JVM report except the explicit Compose presentation file list; this includes ViewModels, repositories, HTTP/auth adapters, DTOs, mappers, state, rules, persistence, debug fixtures, application entry points and theme tokens |
+| Excluded code | Only the exact package/source paths in `android/ci/coverage_policy.json` (Compose screens and their shared presentation/navigation files). Helpers co-located in these presentation files follow the same source-file treatment as the I4 diagnostic table. **No whole UI package, repository, mock, DTO or ViewModel exclusion** |
+| Mixed-file exception | `MapPlaceSearchViewModel.kt` contains a small `@Composable` factory but remains included in full because it owns ViewModel logic |
+| Historical comparison | Report the unchanged-denominator **whole-app JVM** lines, branches and instructions beside the I5 included and excluded line counts; call it “I4-style whole app”, not the I5 gate |
+| UI test evidence | Keep all existing Robolectric and API 35 Compose tests. Instrumentation remains a separate report with no numerical gate; never add or average the JVM and instrumentation percentages |
+| Integrity / failures | Missing/empty reports, unmatched exclusions and XML/HTML counter disagreement fail. A below-target result writes `coverage-summary.json` before exiting unsuccessfully; CI uploads the HTML/XML artifact even on failure |
+
+The exclusion list is explicit and reviewed in code; new screen files stay included until deliberately added. Generated/library code is handled by AGP's existing report scope, without adding a new blanket exclusion in this task. Existing minimum test counts and skip rules remain in force.
+
+**Collection correction.** JVM tests do render some Compose screens through Robolectric. JaCoCo's default omits classes without a code-source location, which can leave Robolectric-executed app classes at zero. P29 enables `JacocoTaskExtension.isIncludeNoLocationClasses` for local unit tests and excludes `jdk.internal.*` from instrumentation (JDK internals are outside the app report). This corrects collection as well as adding tests. Therefore a coverage increase must not all be attributed to new tests, and the I4 historical results are preserved verbatim. API 35 instrumentation collection is unchanged.
+
+**Reproduce the I5 check** (repository root; JDK 17 in CI, SDK 37, no live credentials):
+
+```bash
+./gradlew :app:createDebugUnitTestCoverageReport -PBOTTLEMAP_FIREBASE_ENABLED=false --no-daemon
+python3 -m unittest discover -s android/ci -p 'test_*.py'
+python3 android/ci/report_coverage.py android/app/build/reports/coverage/test/debug
+python3 android/ci/check_test_report.py jvm
+```
+
+The original JaCoCo HTML/XML is retained under `android/app/build/reports/coverage/test/debug/`; `coverage-summary.json` adds exact included/excluded source counters and the gate verdict. Branch/instruction percentages and the old class-name groupings remain diagnostic. A green JVM run does not establish device permissions, real Google/Supabase/Kakao behavior or visual parity.
+
 ##### Coverage Goals by Architectural Layer
 
 Proposed forward-looking goals as submitted in I2, not retrospectively achieved thresholds. Their I2 verification statuses are preserved below; I3 measurements are reported separately in 2.2.1.
@@ -234,7 +264,7 @@ python3 android/ci/check_test_report.py instrumentation
 python3 android/ci/report_coverage.py --kind instrumentation android/app/build/reports/coverage/androidTest/debug/connected
 ```
 
-JVM and instrumentation JaCoCo HTML reports are generated under `android/app/build/reports/coverage/test/debug/` and `android/app/build/reports/coverage/androidTest/debug/connected/`. CI uploads `android-jvm-coverage` and `android-compose-coverage`, plus the JUnit reports. Both inventory checks use `android/ci/test_policy.json` (I3-P47 minima: 396 JVM tests and 94 instrumentation tests; no approved skips). The coverage checks require valid, nonzero reports; **no team-approved numeric Android coverage gate** is enforced. Tests use local fakes, do not need live credentials, and do not verify the deployed server. The deployed-server APK job uses repository secrets only after merge; it is a build check, not a live integration test. The design screenshots are opt-in and not part of CI: `./gradlew :app:testDebugUnitTest --tests '*UxV18ScreenshotTest*' -PbmUxScreenshots=true` (PNGs in `android/app/build/ux-screenshots/`).
+JVM and instrumentation JaCoCo HTML reports are generated under `android/app/build/reports/coverage/test/debug/` and `android/app/build/reports/coverage/androidTest/debug/connected/`. CI uploads `android-jvm-coverage` and `android-compose-coverage`, plus the JUnit reports. Both inventory checks use `android/ci/test_policy.json` (I3-P47 minima: 396 JVM tests and 94 instrumentation tests; no approved skips). Through I4 the coverage checks required valid, nonzero reports and enforced no numerical Android gate. The I5 JVM criterion above supersedes that policy; instrumentation still has no numerical gate. Tests use local fakes, do not need live credentials, and do not verify the deployed server. The deployed-server APK job uses repository secrets only after merge; it is a build check, not a live integration test. The design screenshots are opt-in and not part of CI: `./gradlew :app:testDebugUnitTest --tests '*UxV18ScreenshotTest*' -PbmUxScreenshots=true` (PNGs in `android/app/build/ux-screenshots/`).
 
 #### 2.1.2 Backend
 
@@ -377,6 +407,26 @@ git diff --exit-code -- src/api/schema.d.ts
 ### 2.2 Results
 
 #### 2.2.1 Android
+
+##### Iteration 5 local verification (I5-P29, 2026-11-29 KST)
+
+Local Windows verification of the P29 changes, subsequently committed as [`0b6a9226`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/0b6a9226a92bea0336f445ce8cc9f67dfd5f4b7b) on `feature/i5-p29-android-coverage` (base `df73ec94`); JDK 21, Gradle 9.5.1, SDK 37 and `-PBOTTLEMAP_FIREBASE_ENABLED=false`. This is **local evidence**, not GitHub Actions or a device check. Historical I3/I4 evidence below is unchanged.
+
+| Scope | Covered / executable source lines | Line coverage |
+|---|---:|---:|
+| I5 JVM criterion (60 Compose presentation files excluded) | 7,324 / 9,370 | **78.16%** |
+| Excluded Compose presentation (diagnostic) | 2,038 / 15,547 | **13.11%** |
+| I4-style whole-app JVM denominator | 9,362 / 24,917 | **37.57%** |
+
+The I5 line gate passes before rounding. The exploratory Repository/Source class-name group is still below its historical I2 proposal, so this is not a claim that every layer meets 70%. **823 JVM tests passed, 0 failed/errors and 0 skipped**, including 39 new tests in six classes; the existing inventory/skip check passed. **29 Android CI Python tests passed.** `:app:assembleDebug` passed on the final code. `:app:lintDebug`: **passed**. The final Gradle invocation used `--max-workers=2`. API 35 instrumentation and physical-device checks were not re-run for P29. No UI implementation changed.
+
+**Diagnosis.** The initial local report counted 15,547 Compose presentation lines out of 24,943 total lines, with only 392 covered. Applying the explicit I5 exclusions gave **57.28% (5,382 / 9,396)**: removing UI alone was insufficient. Existing Robolectric-executed code such as `PendingReviewDraftStore` was also missing from collection. The initial build had Firebase enabled and the final build follows CI's disabled setting, so those exact denominators differ slightly. The improvement combines the new criterion, corrected collection and new tests; it is not solely a gain from adding tests.
+
+**New tests:** `OwnerRepositoryTest` (7): auth retry/cancellation, menu versions and multipart/idempotency; `LiveOwnerScreenRepositoryTest` (10): account cache isolation, committed writes after failed refresh, menu identity/options, import mapping and operating dates; `LivePhotoReviewRepositoryTest` (7): offline restore, lost ACK, foreign CAS protection and size guards; `MenuUploadViewModelTest` (7): selection persistence, upload retry, polling and terminal failures; `ExtractionReviewViewModelTest` (5): load/apply/error states; `OwnerMenuPhotoStoreTest` (3): private copies, atomic rollback and EXIF orientation. No existing tests were removed, skipped or weakened.
+
+Production constructors now accept test dependencies while keeping the same production defaults. The legacy draft cleanup also uses the injected account. Review should cover the auth/persistence seams and CI coverage policy; no FE/BE contract changed. The HTML/XML and `coverage-summary.json` remain under `android/app/build/reports/coverage/test/debug/` (ignored build artifacts).
+
+The implementation is tracked in [PR #231](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/231). Subsequent GitHub Actions results are recorded in the PR checks separately from this revision-specific local verification table.
 
 ##### Test Run Information
 
