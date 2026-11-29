@@ -1,12 +1,10 @@
 # Beta Testing Plan
 
-| | |
-|---|---|
-| App | BottleMap (Android), ONE store |
-| Beta period | December 7 to December 11, 2026 |
-| Plan written | November 29, 2026 (Iteration 5) |
-| Status | Prospective plan. Changes after this date are recorded in [Changes to This Plan](#7-changes-to-this-plan) |
-| Related | [[Testing Documentation]] (chapter 4 for the AI module, chapter 7 for alpha and beta results), [`backend/DEPLOY.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/backend/DEPLOY.md) (operations, kill switches, halt rules) |
+- **App:** BottleMap (Android), ONE store
+- **Beta period:** December 7 to December 11, 2026
+- **Plan written:** November 29, 2026 (Iteration 5)
+- **Status:** Prospective plan. Changes after this date are recorded in [Changes to This Plan](#7-changes-to-this-plan)
+- **Related:** [[Testing Documentation]] (chapter 4 for the AI module, chapter 7 for alpha and beta results), [`backend/DEPLOY.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/backend/DEPLOY.md) (operations, kill switches, halt rules)
 
 ## Table of Contents
 
