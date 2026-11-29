@@ -68,6 +68,7 @@
 | 1.17 | 2026-11-20 | Added the UAT analysis of Cycle 1 and the TA's session to 5.2: verdicts per story, criteria met and not met, key findings and follow-up actions. |
 | 1.18 | 2026-11-20 | Updated the test process for Iteration 4 (1.1–1.5) with the owner web: owners, test rule, CI jobs and required checks. Updated the plan (2.1): Robolectric and the owner scope for Android, NTS and the new scripts for the backend, and a new owner web part (2.1.4). Added the Iteration 4 results: Android CI runs, 699 JVM and 109 instrumentation tests, coverage with a regrouping by source file (2.2.1); backend at 3158 tests and 99.74% (2.2.2); owner web at 146 tests (2.2.4). Added Section 6, the usability improvements after the Iteration 3 heuristic evaluation (issues, changes, results and unresolved items), and renumbered Alpha & Beta Testing to Section 7. |
 | 1.19 | 2026-11-27 | Added 4.5, the Iteration 5 extraction model change and matching fixes (I5-P18, P19, P31, P43, P59, A2): the model ladder, the server code on the 17 regression photos, the fallback model and its re-check, the route checks and the check after deployment, the facing-page guard, the daily limits, the matching changes with NFR-3/NFR-4 on the I3 set, AI usage and human verification, and remaining issues. Updated the status note of Section 4. |
+| 1.20 | 2026-11-29 | Filled in the beta parts of 7.1 (Beta: Release, Beta: Participants & Schedule, Feedback & Bug Handling) with a summary and links to the new [[Beta Testing Plan]] page. |
 
 ---
 
@@ -1948,9 +1949,15 @@ Of the 16 issues above, 6 are done (one with two tabs instead of three, one thro
 
 #### Beta: Release
 
+The full beta plan, with its objectives, success criteria and telemetry, is on its own page: [[Beta Testing Plan]]. The beta build is the alpha build with the alpha fixes and the added telemetry, uploaded to ONE store with a higher `versionCode` on December 3, after an upgrade install over the alpha build is checked on a real phone ([Beta Testing Plan 3.2](Beta-Testing-Plan#32-distribution-and-schedule)).
+
 #### Beta: Participants & Schedule
 
+The beta runs from December 7 to December 11, 2026. Testers are about 3 in-class testers assigned by the course and out-of-class testers we invite: 2 or more customers and 1 or more bar owners in Gwanak-gu. They install from ONE store and use the app on their own phones ([Beta Testing Plan 3](Beta-Testing-Plan#3-participants-and-distribution)).
+
 #### Feedback & Bug Handling
+
+Problems are reported in the app ("문제 신고하기", a form with the app version and device filled in) and found in Crashlytics and the server request log. Every bug becomes a GitHub issue with a severity from 1 to 4, triaged daily by the PM, and is closed with the PR of a fix verified on a real phone ([Beta Testing Plan 6](Beta-Testing-Plan#6-feedback-and-bug-handling)).
 
 ### 7.2 Results
 
