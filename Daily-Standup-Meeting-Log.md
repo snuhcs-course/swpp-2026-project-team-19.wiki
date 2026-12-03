@@ -1,5 +1,50 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-12-02 — Alpha Feedback Review
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Updates:**
+- **Haeul:** Filed the Alpha feedback as GitHub issues with the `alpha` label and severity. Added Discord alerts for new owner applications and new menu items to review, and operator approval for an owner's change to the bar name, address, or location (server, `/admin`, owner web). Working on approval for phone changes and closing and reopening a bar.
+- **Hojin:** Merged the owner contact phone consent, the clearer publish notice, sold-out items in search and on the bar menu, and bar and whisky results in one search. Added HTTP tests for the owner repositories. Working on bar change requests in the app.
+- **Jinwoo:** Running experiments on menu types for non-whisky items and on reading table-format menus.
+
+**Alpha feedback:**
+- Most feedback was about the UI: the adults-only notice is easy to miss, closed bars show only "영업 종료", too much scrolling to reach the bar info, the hours box and the scroll-to-top button are hard to see, and long whisky names wrap.
+- Owner side: no way to add a line the AI missed during review, confirming a whisky replaces the typed name with the English catalog name, and the owner menu shows "21" instead of "스카치블루 21".
+
+**Decisions:**
+- Add a light mode.
+- Change how the menu is shown: keep the list view and add a back bar view.
+- Owner menu review shows only the lines that need a check first, then a final check of the whole menu shaped like the menu board before publishing.
+
+**Action items:**
+- **Haeul:** Finish phone change approval and bar closing and reopening.
+- **Hojin:** Fix the Android Alpha issues (registration, original menu names).
+- **Jinwoo:** Menu types for non-whisky items, the back bar menu view, the owner final check, and the light mode.
+
+## 2026-11-29 — Alpha Preparation Review
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Updates:**
+- **Haeul:** Finished the owner web. On the server: the all-bars API for on-device location, the privacy policy at `/privacy`, the owner's contact phone shown with consent, owners ending their own management of a bar, sold-out bars in customer search, server auto-recovery, kill switches with a rollback plan, and request timing logs.
+- **Hojin:** Finished on-device distances and map, Firebase Crashlytics and Analytics events, the "문제 신고하기" form link, the first-launch age check, increasing build versions, and the Android coverage criteria. The ONE store release is approved and goes live on the store as soon as we press the release button.
+- **Jinwoo:** Moved menu extraction to Gemini 3.8 Flash through OpenRouter, with a daily photo limit per owner and a fallback route. Fixed matching for old and new Glenmorangie bottles and edition names, and re-ran the matching evaluation.
+
+**Reviewed together:**
+- The copyright and license document for ONE store.
+- The Alpha notice for Slack and the materials testers need (sample business certificate, menu photos).
+- The Alpha scenarios S1 to S5 and their notes.
+
+**Decisions:**
+- S5 searches a whisky the tester just published. A line published without a catalog whisky shows on the bar's menu right away but appears in search only after an operator links it, so the S5 note says so.
+- We made our own menu boards for the Alpha so that S4 has no line left without a catalog whisky.
+
+**Action items:**
+- **Haeul:** Post the Alpha notice and materials on Slack.
+- **All:** In-class Alpha testing on November 30.
+
 ## 2026-11-22 — Iteration 5 Kick-off
 
 **Attendees:** Hojin, Haeul, Jinwoo
