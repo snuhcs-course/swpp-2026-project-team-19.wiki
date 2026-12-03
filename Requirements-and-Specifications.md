@@ -55,6 +55,7 @@
 | 1.11 | 2026-11-20 | Updated the app wording in the acceptance criteria of UAT stories 4.4 (AC4) and 4.5 (AC1, AC4) to the build used in UAT Cycle 2 (#188): the review entry reads "메뉴 검수 이어서 하기", and the progress on the publish button counts every product line, including the lines confirmed automatically. |
 | 1.12 | 2026-11-20 | Added the Iteration 4 status of NFR-1 to NFR-4 with the evaluation they come from (5.1); 4.6 AC3 follows the Iteration 4 review (publish without a catalog product, an operator links it). |
 | 1.13 | 2026-11-20 | Preserved the Iteration 4 AI evaluation results and operator-linking clarification from v1.12; clarified evaluation scope and limitations; integrated current navigation, review/publication recovery, owner-web registration and five UAT wireflows with repository image paths. |
+| 1.14 | 2026-12-04 | Revised two UAT criteria after the Cycle 2 comments: 4.3 AC4, a sold-out item is shown marked "품절" on the bar menu and listed after the selling bars in search (#228, #234, #235); 4.5 AC4, the publish confirmation is the "최종 확인" menu board instead of the "이대로 게시할까요?" dialog (#260), with 4.5 AC5, AC8 and the wireflow notes 6.4 and 6.6 updated to match. |
 
 ---
 
@@ -235,10 +236,10 @@ As a drinker considering a bar, I want to inspect its current menu, operating in
    - **Given** the bar's public menu contains a known item and at least one unrelated item
    - **When** the user types the known item's menu name or brand into the detail-page menu search field
    - **Then** matching menu items remain visible and unrelated ones are hidden, the bar header and address remain accessible, and clearing the search restores the full publicly available menu. Local name/brand matching tolerates supported spacing and hyphen differences. If no local item matches, an alias lookup can find supported product aliases sold by this bar and has distinct loading, no-result, validation and Retry states.
-4. **Sold-out Items Are Not Publicly Offered**
+4. **Sold-out Items Are Shown as Sold Out**
    - **Given** an authorized owner/operator has marked a specific published item as sold out and the public API reflects that change
    - **When** the guest refreshes that bar's detail page and searches for the same product
-   - **Then** the sold-out item is absent from both the public menu and serving-bar search results; unrelated available items remain visible.
+   - **Then** the item stays on the bar's menu marked "품절", and in the search results the bar is listed after the bars selling the product, marked "품절"; unrelated available items remain visible. When the item is back on sale, the mark is gone and the bar is listed among the bars selling it.
 5. **Active and Expired Discounts**
    - **Given** the test menu contains one option whose discount is currently within `startsAt <= now < endsAt` and another whose discount has expired
    - **When** the guest opens the detail page at the recorded test time
@@ -308,9 +309,9 @@ As an approved bar owner or authorized menu operator, I want to inspect and corr
 4. **Publication Confirmation**
    - **Given** the owner is reviewing an import
    - **When** they go to the publish button at the bottom
-   - **Then** while any card needs confirmation, the button is disabled, shows the progress as completed product lines out of all product lines, counting the lines confirmed automatically (for example "검수 3/8 완료"), and says how many items must be reviewed first. Explicitly excluded product cards count as completed; grouped secondary rows and non-product headings are not counted as additional product cards. When no required checks remain, "모두 확인했어요." is shown; "게시하기" is enabled only when at least one item can be published, the default serving size is valid and saved, and no draft error blocks submission. Tapping it opens the "이대로 게시할까요?" dialog with the counts of whiskies, other menu items and excluded items, and the menu changes only when the owner taps "게시하기" in that dialog.
+   - **Then** while any card needs confirmation, the button is disabled, shows the progress as completed product lines out of all product lines, counting the lines confirmed automatically (for example "검수 3/8 완료"), and says how many items must be reviewed first. Explicitly excluded product cards count as completed; grouped secondary rows and non-product headings are not counted as additional product cards. When no required checks remain, "모두 확인했어요." is shown; "게시하기" is enabled only when at least one item can be published, the default serving size is valid and saved, and no draft error blocks submission. Tapping it opens the "최종 확인" screen, which shows the whole menu laid out like the menu board, one board per photo, with each line marked as matched automatically or edited by the owner, and the counts "기존 가격 변경 N건" and "연결 없이 등록할 메뉴 N건". Tapping a line returns to its card, and the menu changes only when the owner taps "메뉴 N개 게시하기" on that screen.
 5. **Successful Publication**
-   - **Given** the owner has tapped "게시하기" in the dialog
+   - **Given** the owner has tapped "메뉴 N개 게시하기" on the "최종 확인" screen
    - **When** the server accepts the import
    - **Then** BottleMap shows the server-confirmed publication result and the items appear on the bar’s menu. A confirmed positive added count produces "메뉴에 N개를 더했어요."; zero or unavailable added counts use the applicable generic success message without inventing a positive count. Available items linked to active catalog products become eligible for customer whisky search. An unlinked whisky remains on the bar menu until an operator links it ("새로 등록한 위스키는 운영자가 확인한 뒤부터 위스키 검색에 나와요"); no fixed next-day linking schedule is promised.
 6. **Failed Publication**
@@ -324,7 +325,7 @@ As an approved bar owner or authorized menu operator, I want to inspect and corr
 8. **Different Price for an Existing Item**
    - **Given** a photo line matches an item already on the menu but shows a different price
    - **When** the owner reviews that card
-   - **Then** the card shows "가격을 선택해 주세요" with the current price and the menu-photo price marked "New"; the price the owner chooses is the one that is published, the publish dialog counts it ("기존 가격 변경 N건"), and after publishing the bar's menu shows the chosen price.
+   - **Then** the card shows "가격을 선택해 주세요" with the current price and the menu-photo price marked "New"; the price the owner chooses is the one that is published, the "최종 확인" screen counts it ("기존 가격 변경 N건"), and after publishing the bar's menu shows the chosen price.
 9. **Default Serving Size and Recoverable Review Drafts**
    - **Given** the owner is editing a review or returns to an unfinished review
    - **When** they change the default serving size, leave and reopen review, or encounter a draft-save problem
@@ -582,7 +583,7 @@ Home supports a typed query, up to eight local recent terms, and independently l
 
 *Figure 2. Serving bar → public Bar Detail → in-menu search → location/address. Hours, Map/Address and Phone are expandable panels within the detail journey.*
 
-Public details show the selected bar, available photos, description/tags, hours/current exception and published menu. Categories and whisky brands organize menu entries. Menu search first filters local displayed names/brands, then uses supported product aliases when there is no local match; the alias request has loading/no-result/validation/error recovery. Clearing the query restores the menu. Sold-out items are absent from public offers; discounts use active effective prices only. Missing information, no published menu, a published menu with no available items and request failures remain distinct. The address/phone copy controls use Android clipboard feedback and do not promise an extra app toast.
+Public details show the selected bar, available photos, description/tags, hours/current exception and published menu. Categories and whisky brands organize menu entries. Menu search first filters local displayed names/brands, then uses supported product aliases when there is no local match; the alias request has loading/no-result/validation/error recovery. Clearing the query restores the menu. Sold-out items stay on the menu marked “품절” and are listed after the selling bars in search; discounts use active effective prices only. Missing information, no published menu, a published menu with no available items and request failures remain distinct. The address/phone copy controls use Android clipboard feedback and do not promise an extra app toast.
 
 ### 6.5 UAT 4.4 — Registering a Menu from Photos
 
@@ -604,7 +605,7 @@ The publish-button progress includes automatically confirmed product cards, as w
 
 A card becomes publishable only after every applicable name/product/price/serving check is satisfied. The review also protects default-pour saves and recoverable versioned drafts. Compatible edits resume automatically; offline edits or recoverable save failures use the existing recovery page while preserving the last safe checkpoint. Conflicting newer drafts are not blindly overwritten, and oversized local-only input is not treated as server-saved.
 
-“게시하기” opens “이대로 게시할까요?” with counts and applicable price/unlinked summaries. Explicit confirmation precedes server publication. A successful response supplies the publication result; the added count is used only when actually confirmed. Unlinked whisky appears on the bar menu and becomes eligible for bottle search after operator linking. The implementation provides no guaranteed next-day linking schedule. Network Retry first checks import status; unknown/server outcomes require “게시 상태 확인”; validation, auth, authorization and conflict outcomes offer their specific recovery paths.
+“게시하기” opens the “최종 확인” menu board with the applicable price/unlinked summaries; tapping a line returns to its card. Explicit confirmation (“메뉴 N개 게시하기”) precedes server publication. A successful response supplies the publication result; the added count is used only when actually confirmed. Unlinked whisky appears on the bar menu and becomes eligible for bottle search after operator linking. The implementation provides no guaranteed next-day linking schedule. Network Retry first checks import status; unknown/server outcomes require “게시 상태 확인”; validation, auth, authorization and conflict outcomes offer their specific recovery paths.
 
 ### 6.7 UAT 4.9 — Applying to Manage a Bar
 

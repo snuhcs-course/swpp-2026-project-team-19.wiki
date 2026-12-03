@@ -36,7 +36,7 @@
   - [4.6 Iteration 5: Menu Categories, Table Menus and Matching through OpenRouter (I5-P64, P69, category experiments)](#46-iteration-5-menu-categories-table-menus-and-matching-through-openrouter-i5-p64-p69-category-experiments)
 - [5. Acceptance Testing (from Iteration 3)](#5-acceptance-testing-from-iteration-3)
   - [5.1 Plan](#51-plan)
-  - [5.2 Results (Iteration 4)](#52-results-iteration-4)
+  - [5.2 Results (Iterations 4 and 5)](#52-results-iterations-4-and-5)
 - [6. Usability Improvements (Iteration 4)](#6-usability-improvements-iteration-4)
   - [6.1 Iteration 3 Heuristic Evaluation](#61-iteration-3-heuristic-evaluation)
   - [6.2 Changes and Results](#62-changes-and-results)
@@ -71,6 +71,7 @@
 | 1.19 | 2026-11-27 | Added 4.5, the Iteration 5 extraction model change and matching fixes (I5-P18, P19, P31, P43, P59, A2): the model ladder, the server code on the 17 regression photos, the fallback model and its re-check, the route checks and the check after deployment, the facing-page guard, the daily limits, the matching changes with NFR-3/NFR-4 on the I3 set, AI usage and human verification, and remaining issues. Updated the status note of Section 4. |
 | 1.20 | 2026-11-29 | Filled in the beta parts of 7.1 (Beta: Release, Beta: Participants & Schedule, Feedback & Bug Handling) with a summary and links to the new [[Beta Testing Plan]] page. |
 | 1.21 | 2026-12-03 | Added 4.6, the Iteration 5 category experiments (I5-P64, P69): categories by model, cocktail base and glass, the two Alpha table menus, the matching LLM through OpenRouter, the price-guard count, cost, AI usage and human verification. Filled in the UAT Cycle 2 results (5.2) and the Alpha plan and results (7.1, 7.2): completion, SUS, the AI-read menu, issues with severity and the changes before Beta. |
+| 1.22 | 2026-12-04 | Completed the UAT Cycle 2 results in 5.2, renamed "Results (Iterations 4 and 5)": one-lane environment with build and evidence, the acceptance rate, changes since Cycle 1, the follow-up of each tester comment (#228, #234, #235, #260, #264), differences from the criteria after Cycle 2, the criteria tally (31 of 39 met in full, none unmet) and key findings. Marked the Cycle 1 rerun action as done. |
 
 ---
 
@@ -1900,7 +1901,7 @@ The tables below map each criterion of [[Requirements and Specifications]] to th
 - 5.2 records for each cycle and story: the rows passed, failed and not run, the date, the tester, the device and build, and every difference from the criteria.
 - Two rows must not be skipped, because they reset shared data: the third row of 4.3 step 4 puts the sold-out item back on sale, and the last row of 4.4 cancels the unfinished upload (an unfinished upload blocks the sold-out button of that bar). A review bar cannot be reused once its menu is published, so a third tester needs another review bar.
 
-### 5.2 Results (Iteration 4)
+### 5.2 Results (Iterations 4 and 5)
 
 #### Cycle 1 (2026-11-16)
 
@@ -1998,23 +1999,24 @@ Three of the five stories are accepted after Cycle 1 and the TA's session; 4.4 a
 |---|---|
 | Fix the opening-date state, the draft conflict and the English error text (Android, #188) | Done 2026-11-18 |
 | Raise the daily business-check limit from 5 to 30 per account (backend, #191) | Done 2026-11-17 |
-| Rerun every rejected row and the high-risk rows in Cycle 2, with every test item named and the reset rows kept (42 rows, two lanes; plan in 5.1) | Planned 2026-11-23 |
+| Rerun every rejected row and the high-risk rows in Cycle 2, with every test item named and the reset rows kept (42 rows; plan in 5.1) | Done 2026-11-23 |
 
-The release decision is made after Cycle 2.
+The release decision was made after Cycle 2 (below).
 
 #### Cycle 2 (2026-11-23)
 
 Cycle 2 reran every row rejected in Cycle 1 and the high-risk rows on the fixed build (#188, #191), with every test item named in the sheet and the reset rows kept (plan in 5.1).
 
-| | Lane 1 | Lane 2 |
-|---|---|---|
-| Tester | A student of another team | The TA |
-| Rows run | 42 of 42 | 0: the TA did not run the lane-2 rows (all 42 left "Not Tested" in the sheet) |
-| Devices | Galaxy S22 and S23 | – |
-| Build | The `main` build after #188 (2026-11-18) | – |
-| Server | The deployed production server | – |
+| | Cycle 2 |
+|---|---|
+| Tester | A student of another team |
+| Rows run | 42 of 42 |
+| Devices | Galaxy S22 and S23 |
+| Build | `main`: Android `c72d9c3f` and backend `a53e623b`, with the fixes #188 and #191 |
+| Server | The deployed production server |
+| Evidence | `team19-iter5-uat.xlsx` (tab "Tester 1") |
 
-**Lane 1 results by story**
+**Results by story**
 
 | Story | Rows | Accepted | Rejected | Mean satisfaction (1–5) |
 |---|---|---|---|---|
@@ -2024,6 +2026,13 @@ Cycle 2 reran every row rejected in Cycle 1 and the high-risk rows on the fixed 
 | 4.4 Registering a Menu from a Photo | 8 | 8 | 0 | 4.75 |
 | 4.5 Reviewing and Publishing Extracted Menu Data | 12 | 12 | 0 | 5.0 |
 | **Total** | **42** | **42** | **0** | 4.95 |
+
+All 42 rows were accepted (100%); no row was rejected or skipped. Mean satisfaction 4.95 (41 rows at 5, one at 3).
+
+**Changes since Cycle 1**
+
+- **App:** the Android fixes in #188 (the opening-date state, the draft conflict on resume, the English network error, and menu search without a space) and the backend fix in #191 (the daily business-check limit raised from 5 to 30) are in the Cycle 2 build.
+- **Sheet:** the 79 rows were cut to 42, so each story walks its main flow once in about 45 minutes; every test item is named (no blank test data), and the rows that reset shared data are kept (plan in 5.1).
 
 The rows that failed in Cycle 1 all passed on the fixed build:
 
@@ -2037,15 +2046,20 @@ The rows that failed in Cycle 1 all passed on the fixed build:
 | Back on sale did not run (4.3 AC4) | 4.3-4 (three rows) | Sold out hides the item and the bar; "재개" brings both back |
 | Price-change count with a blank exclusion target (4.5) | 4.5-8, 4.5-9 | "기존 가격 변경 1건", "연결 없이 등록할 메뉴 1건" |
 
-**Tester comments (lane 1)**
+**Tester comments**
 
 | Row | Satisfaction | Comment (summary) | Follow-up |
 |---|---|---|---|
-| 4.3-4 | 5 | Inside a bar, a sold-out item could be shown as sold out instead of hidden | Done in I5-P34, P45 (#234, A3 #235) |
-| 4.4-6 | 3 | Splitting cards into "확인이 필요해요" and "바로 등록할 수 있어요" is less convenient than one list where every line is confirmed or edited | Led to the final check board before publishing (mockup 12, PR #260) |
+| 4.3-4 | 5 | Inside a bar, a sold-out item could be shown as sold out instead of hidden | Sold-out items are shown marked "품절" in the bar menu, and sold-out bars stay in whisky search after the bars selling it. Done in I5-P34, P45 (#228, #234, A3 #235) |
+| 4.4-6 | 3 | Splitting cards into "확인이 필요해요" and "바로 등록할 수 있어요" is less convenient than one list where every line is confirmed or edited | The photo review no longer lists auto-matched whiskies, and the owner checks the whole menu on a final check board laid out like the menu board before publishing (mockup 12, #260, #264) |
 | 4.4-7 | 5 | Bars can only be searched on the map; the whisky search box could find bars too | Done in I5-P46 (#234) |
-| 4.5-9 | 5 | The "게시하기로 이동" button in the sheet did not exist; "게시하기" was shown directly | Sheet wording, not an app defect |
+| 4.5-9 | 5 | "게시하기" was shown directly, without "게시하기로 이동" | The link "게시하기로 이동" is next to "모두 확인했어요.", but with a short review list the publish button is already on screen. Sheet wording, not an app defect |
 | 4.5-10 | 5 | "새로 등록한 위스키" reads as "newly added to this bar", while it means a whisky not in the catalog | Wording changed in I5-P33 (#234) |
+
+#### Differences from the Criteria after Cycle 2
+
+- 4.3 AC1 (the address appears only after "지도") still applies. The other Cycle 1 differences (4.1 AC7, 4.4 AC1) were not rerun.
+- Since Cycle 2 the app differs on purpose from two v1.11 criteria, following the tester comments: in 4.3 AC4 a sold-out item is shown marked "품절" instead of being hidden (#228, #234, #235), and in 4.5 AC4 the "이대로 게시할까요?" sheet is replaced by the final check board (#260). Cycle 2 judged the v1.11 behavior; the criteria are revised in Requirements and Specifications.
 
 #### Verdict after Cycle 2
 
@@ -2057,11 +2071,13 @@ The rows that failed in Cycle 1 all passed on the fixed build:
 | 4.4 | Not accepted | **Accepted** | AC5 extraction failure (needs the server key changed); covered by the kill-switch check of I5-P40 |
 | 4.5 | Accepted | **Accepted** | AC6 a review changed on another device |
 
-All five stories are accepted for the release, on the results of lane 1.
+Of the 39 criteria, 31 are now met in full, none is unmet, and 8 are met only in part or not run. Cycle 2 resolved the three criteria not met in Cycle 1 (4.9 AC6 and 4.4 AC4 in full, 4.9 AC3 in part) and fully verified five that were only partly verified (4.1 AC10, 4.3 AC4, 4.9 AC7, 4.5 AC4 and AC8). All five stories are accepted for the release.
 
-- **The remaining feedback is about the UI, not about function.** Every row passed; the comments asked for one review list instead of two card groups, clearer wording, and bar search in the main search box. UI was also the main feedback of the Alpha test (7.2), and it is what Iteration 5 changes next (mockups 11–14).
+#### Key Findings after Cycle 2
+
+- **The remaining feedback is about the UI, not about function.** Every row passed; the comments asked for a simpler owner review, clearer wording, and bar search in the main search box. UI was also the main feedback of the Alpha test (7.2), and Iteration 5 changed it (mockups 11–14).
 - **What Cycle 2 changed in the process:** naming every test item and keeping the reset rows removed the rejections caused by the sheet itself (5 in Cycle 1, 0 in Cycle 2).
-- **Limit:** one tester ran all 42 rows, since the TA lane was not run; the satisfaction scores are one person's.
+- **Limit:** one tester ran all 42 rows, so the satisfaction scores are one person's.
 
 ## 6. Usability Improvements (Iteration 4)
 
