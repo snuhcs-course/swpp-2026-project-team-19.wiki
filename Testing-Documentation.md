@@ -33,6 +33,7 @@
   - [4.3 Check on the Deployed Server](#43-check-on-the-deployed-server)
   - [4.4 Iteration 4 Re-evaluation (I4-P46)](#44-iteration-4-re-evaluation-i4-p46)
   - [4.5 Iteration 5: Extraction Model Change and Matching Fixes (I5-P18, P19, P31, P43, P59, A2)](#45-iteration-5-extraction-model-change-and-matching-fixes-i5-p18-p19-p31-p43-p59-a2)
+  - [4.6 Iteration 5: Menu Categories, Table Menus and Matching through OpenRouter (I5-P64, P69, category experiments)](#46-iteration-5-menu-categories-table-menus-and-matching-through-openrouter-i5-p64-p69-category-experiments)
 - [5. Acceptance Testing (from Iteration 3)](#5-acceptance-testing-from-iteration-3)
   - [5.1 Plan](#51-plan)
   - [5.2 Results (Iteration 4)](#52-results-iteration-4)
@@ -69,6 +70,7 @@
 | 1.18 | 2026-11-20 | Updated the test process for Iteration 4 (1.1–1.5) with the owner web: owners, test rule, CI jobs and required checks. Updated the plan (2.1): Robolectric and the owner scope for Android, NTS and the new scripts for the backend, and a new owner web part (2.1.4). Added the Iteration 4 results: Android CI runs, 699 JVM and 109 instrumentation tests, coverage with a regrouping by source file (2.2.1); backend at 3158 tests and 99.74% (2.2.2); owner web at 146 tests (2.2.4). Added Section 6, the usability improvements after the Iteration 3 heuristic evaluation (issues, changes, results and unresolved items), and renumbered Alpha & Beta Testing to Section 7. |
 | 1.19 | 2026-11-27 | Added 4.5, the Iteration 5 extraction model change and matching fixes (I5-P18, P19, P31, P43, P59, A2): the model ladder, the server code on the 17 regression photos, the fallback model and its re-check, the route checks and the check after deployment, the facing-page guard, the daily limits, the matching changes with NFR-3/NFR-4 on the I3 set, AI usage and human verification, and remaining issues. Updated the status note of Section 4. |
 | 1.20 | 2026-11-29 | Filled in the beta parts of 7.1 (Beta: Release, Beta: Participants & Schedule, Feedback & Bug Handling) with a summary and links to the new [[Beta Testing Plan]] page. |
+| 1.21 | 2026-12-03 | Added 4.6, the Iteration 5 category experiments (I5-P64, P69): categories by model, cocktail base and glass, the two Alpha table menus, the matching LLM through OpenRouter, the price-guard count, cost, AI usage and human verification. Filled in the UAT Cycle 2 results (5.2) and the Alpha plan and results (7.1, 7.2): completion, SUS, the AI-read menu, issues with severity and the changes before Beta. |
 
 ---
 
@@ -1661,6 +1663,127 @@ Input is the hand-made gold menu lines, as in I4.
 - **CLOVA OCR calls.** One per photo and per scanned PDF page, with a free quota of 100 a month; the server does not count them.
 - **Limits.** Every photo has been seen before; most results are single runs; the gold labels were written by Claude labelers and reviewed by one person.
 
+### 4.6 Iteration 5: Menu Categories, Table Menus and Matching through OpenRouter (I5-P64, P69, category experiments)
+
+The customer bar page of Iteration 5 (mockup 14) splits a bar's menu into tabs: whisky, other spirits, cocktails and food, with an icon per drink type. Until now extraction only kept whisky lines apart from the rest, and the other lines were sorted by their section title alone. Before building the tabs we measured whether extraction can give every menu line its category, which models can do it at a reasonable cost, and whether cocktail details (base spirit, glass) are reliable enough to show. The same runs covered the two Alpha failure cases (P64) and table menus with 30 ml / 60 ml / bottle columns (P69), and the move of the matching LLM to OpenRouter.
+
+- Report: [`2026-12-02_i5_category_experiments`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/runs/2026-12-02_i5_category_experiments/report.md), PR [#254](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/254) (`0a01e08`, merged 2026-12-03). The category fields in the API and the bar page tabs followed in PR [#260](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/260) (`39b951a`).
+- Each configuration was run once before any prompt change; nothing was re-run after looking at the results. The labels were changed once after the results (two lines, see below), and the change is reported with the numbers before and after it.
+
+> **What these numbers mean.** The 52 E1 photos are the I1–I3 photos, seen before. The 12 E2 photos are new: real menus of bars, cocktail bars, pubs and wine and sake bars, found on public web posts and used only for evaluation (kept in `data/`, not committed). Most non-whisky lines (241 of 332) are in E2. The category and glass labels of E1 and E2 were written by two Claude labelers independently and are still DRAFT: Jinwoo Park reviewed the lines that change a result (lemon and lime slices); 19 category lines of the review sample are not reviewed yet.
+
+#### What Was Measured
+
+| Experiment | Question | Conditions |
+|---|---|---|
+| B: categories | Can extraction give every line one of 8 categories (whisky, spirit, beer, wine, sake, cocktail, food, unknown) and 12 subtypes, without losing a whisky line? | B1: prompt v2.2, one call (extraction + category). B2: v2.1 lines, then a second text-only call to classify. B3: a brand dictionary (built from the MFDS imported-food data) alone, and over B1 |
+| Models (B1) | Which model, at what cost? | Gemini 3.8 Flash (current), Gemini 3.7 Flash, GPT 6.1 Terra, Gemini 3.5 Flash-Lite, Claude Sonnet 5.5 |
+| C: cocktail base | Can the base spirit of a cocktail be shown? | v2.2: only a base written on the menu. C2: also infer the base of classic cocktails |
+| D1: glass | Which of 8 glass icons fits a cocktail? | The `glass` field of the same call |
+| P64 / P69 | Do the two Alpha web-sample menus (table with ABV / Glass / 200 ml / Bottle columns) read correctly? | v2.1 and v2.2, 3 runs; other models once |
+| A: matching | Can the matching LLM move from the free Gemini key to OpenRouter without more false merges? | A0 current (`gemini-3.1-flash-lite`, Gemini API) against A1 same model, A2 Gemini 3.8 Flash, A3 GPT 6.1 Terra, all through OpenRouter |
+
+Pass criteria, set before the runs:
+
+| Use in the app | Criterion |
+|---|---|
+| Category tabs filled from extraction | No whisky line lost to another category, and category accuracy ≥ 95% |
+| Drink-type icons on the "other spirits" shelf | Subtype accuracy ≥ 90% |
+| Cocktail base shown on the cocktail block | Written base ≥ 95% right, and a base invented for ≤ 2% of cocktails whose base cannot be known |
+| Matching moved to OpenRouter | No increase in false merges (FM) |
+
+#### Result 1: Categories (64 photos, 1,143 whisky lines, 332 non-whisky lines)
+
+| Configuration | Whisky lines lost | Non-whisky read as whisky | Category | Subtype | Cost per photo | Latency median / p95 |
+|---|---|---|---|---|---|---|
+| v2.1 × 3.8 Flash (server before) | 0 | 33 | 56.1% | 57.9% | $0.0306 | 36.3 s / 110.8 s |
+| B3 dictionary alone | 4 | 23 | 72.9% | 73.8% | – | – |
+| B2 (second call, Flash-Lite) | 0 | 3 | 98.2% | 98.2% | +$0.0037 | +2.9 s |
+| **B1 v2.2 × Gemini 3.8 Flash** | **0** | **0** | **100% (328/328)** | **100%** | **$0.0405** | 37.4 s / 199.7 s |
+| B1 v2.2 × Gemini 3.7 Flash | 0 | 0 | 100% (327/327) | 100% | $0.0282 | 28.6 s / 51.7 s |
+| B1 v2.2 × GPT 6.1 Terra | 0 | 0 | 100% (328/328) | 100% | $0.0265 | 31.8 s / 62.0 s |
+| B1 v2.2 × Gemini 3.5 Flash-Lite | 0 | 0 | 98.1% (306/312) | 98.1% | $0.0196 | 17.3 s / 32.1 s |
+| B1 v2.2 × Claude Sonnet 5.5 | 1 | 1 | 97.9% (319/326) | 97.9% | $0.0644 | 18.2 s / 40.4 s |
+| B1 + B3 dictionary over it (3.8 Flash) | 4 | 6 | 96.0% | 96.0% | $0.0405 | – |
+
+- Accuracy is over the non-whisky lines that were found in the answer (328 of 332). The 4 not found are set and flight lines ("… 세트", "샘플러") that no model, v2.1 included, lists as an item.
+- **Gold changed after the results.** Before 2026-12-03 B1 × 3.8 Flash had 326/328 (99.4%): "레몬슬라이스" and "라임슬라이스" were labeled unknown and read as food. Jinwoo Park decided they are food, and all records were scored again (no new call). Both numbers are in the report.
+- Repeated runs: 3.7 Flash, Terra and 3.8 Flash stayed at 100% with no whisky line lost in all three runs (3.8 Flash runs 2 and 3 on the 24 photos with non-whisky lines plus the 2 web samples).
+- v2.1 sends lines of menus without whisky to whisky (21 lines on two E2 menus: cocktails, 화요, draft beer, cola). v2.2 sends none.
+- The dictionary hurts when laid over the answer: it turns 4 whisky lines into other drinks (`잭다니엘 애플` → liqueur, `기원 Tiger` → beer, two Amarone-cask whiskies → wine) and 7 Kahlúa cocktails into liqueur. It is not used.
+- The 3.8 Flash p95 is high because 6 of 64 photos took over 2 minutes (10k–30k reasoning tokens, up to $0.32 for one photo). v2.1 and C2 had the same on 3 photos each; the 24 photos run again had none.
+
+**Verdict:** category tabs and drink-type icons **met** with B1. The server uses prompt v2.2 with Gemini 3.8 Flash unchanged (PR #254); the categories are stored and returned as `menuCategory`, `menuSubtype` and `glass` (PR #260); Gemini 3.7 Flash is the cheaper alternative (30% less, shorter latency tail).
+
+#### Result 2: Cocktail Base and Glass
+
+| Configuration | Written base right | Base invented (no base knowable) | Glass |
+|---|---|---|---|
+| B1 v2.2 × 3.8 Flash | 93.6% (44/47) | 3.4% (1/29) | 96.9% (95/98) |
+| C2 (infer classic bases) × 3.8 Flash | 100% (47/47) | **31.0% (9/29)** | 99.0% |
+
+- B1 misses the 95% criterion by leaving 3 bases empty, all where a flavor word in the name may mean a liqueur (`카카오피즈`, `피치크러쉬`); it got no base wrong. The invented one is `올드파`, which both labelers thought may be the Old Pal cocktail and 4 of 5 models read as whisky.
+- **Decision (Jinwoo Park, 2026-12-03): the cocktail base is not shown.** The cocktail block shows a glass icon from the extracted `glass` (a default icon when it is empty); the base is not stored in the API. The two open labeling rules were left undecided, and the base and glass labels are out of the review.
+- Glass is also unreliable for signature cocktails: on 25 lines whose glass cannot be known, 3.8 Flash filled 9 and 3.7 Flash 14–18.
+
+#### Result 3: Table Menus and the Alpha Cases (P64, P69)
+
+The two web-sample menus a tester uploaded during the Alpha test (ABV / Glass / 200 ml / Bottle columns; 50 price cells, 18 matching lines) were labeled (reviewed by Jinwoo Park on 12/1) and added to the gold set and to the offline regression set (15 → 17 photos).
+
+| Check | Result |
+|---|---|
+| v2.1 × 3.8 Flash, 3 runs × 2 photos | 5 of 6 runs 50/50 cells; one run read the 7 cells of the 200 ml column as glass prices (prices right, unit wrong) |
+| v2.2 × 3.8 Flash, 3 runs × 2 photos | 6 of 6 runs 50/50 |
+| v2.2 × the other four models, 1 run | All 50/50 |
+| ABV read as a price / empty cell filled | 0 / 0 |
+| Matching rules on the 18 lines | 13 confirmed, 2 correct recommendations, 3 with no candidate (new products not in the catalog), **0 false confirmations** |
+
+v2.2 adds the rule "up to 60 ml is a glass; a larger size (e.g. 200 ml) is a bottle with `pour_ml`", so the 200 ml column becomes the option `{"optionLabel": "병", "pourMl": 200}`.
+
+#### Result 4: Matching LLM through OpenRouter (dev 5 bars and I3 33 photos, 2 runs each)
+
+| Condition | Model (route) | FM increase | Wrong recommendations r1, r2 (dev / I3 full / I3 ops) | Cost per photo | Latency median / p95 |
+|---|---|---|---|---|---|
+| A0 (current) | `gemini-3.1-flash-lite` (Gemini API, free key; 11/27 cache) | baseline | 3, 3 / 2, 2 / 2, 2 | free key | 4.0 s / 68.9 s |
+| A1 | same model, OpenRouter | 0 | 3, 3 / 3, 2 / 2, 3 | $0.0018 | 2.4 s / 5.9 s |
+| A2 | `gemini-3.8-flash`, OpenRouter | 0 | 3, 3 / 2, 3 / 2, 3 | $0.0033 | 4.3 s / 10.7 s |
+| A3 | `gpt-6.1-terra`, OpenRouter | 0 | 3, 3 / 2, 2 / 3, 3 | $0.0021 | 6.1 s / 13.4 s |
+
+- No condition added a false merge. This is by design and not evidence that the models are equal: the LLM layer only proposes candidates, so Top-1 and FM are set by the rules (dev 630/804, I3 502/646 as in 4.5).
+- The differences that can be seen (one more wrong recommendation in some runs) are within run-to-run variation over two runs.
+- **Price guard (counted, not built).** On the 2,085 gold matching rows, 122 lines were confirmed from brand + age alone to a product with siblings; none was another product. The 12 confirmations whose price is more than twice or less than half the median of their age group are all correct. A guard would only block correct lines on this data, so it was not added.
+- **Decision:** moving the matching LLM is not urgent; if moved, A1 (same model through OpenRouter). The "not a whisky" note of 4.5 (M3a, off) is no longer needed, since v2.2 already sends no non-whisky line to matching; it can be removed.
+
+#### Cost
+
+| Item | Value |
+|---|---|
+| OpenRouter key before / after | $9.01 / $35.25 used (limit $100, expires 2026-12-20) |
+| This work | $26.24 against a ceiling of $30 (extraction and classification $24.88, matching $1.36) |
+| CLOVA OCR | 14 calls (2 web samples + 12 E2), ceiling 15 |
+| MFDS imported-food API (dictionary) | 138 calls, no error |
+
+The run scripts counted calls and the worst-case cost with `--check` before every run and stopped a run that would cross the ceiling. No stop condition was hit.
+
+#### AI Usage and Human Verification
+
+| Step | Done by AI | Checked or decided by a person |
+|---|---|---|
+| Design | Claude proposed the experiments, the label guide, the pass criteria and the cost ceiling | Jinwoo Park chose the scope (GPT 6.1 Terra added, E2 photos from the web, icon generation dropped) and the $30 ceiling, and approved the criteria before the runs |
+| Labels | Two Claude labelers, independently, from the guide and the photos only; disagreements settled against the photo | Jinwoo Park reviews the category lines (19 left) and decided the lemon/lime-slice rule |
+| Running and scoring | Claude Code on Jinwoo Park's PC; the matching baseline A0 was rescored from the 11/27 cache and checked line by line against the 11/27 result | Jinwoo Park read the result tables and the lines that went wrong |
+| Product decisions | Result tables | Jinwoo Park: B1 × 3.8 Flash, no cocktail base in mockup 14, glass icons kept as decoration |
+
+#### Remaining Issues
+
+- **Labels are DRAFT**: 19 category lines of the review sample are not reviewed.
+- **v2.2 on the server was checked by replay only:** 64 of 64 recorded answers accepted by the server's parser with no line dropped (PR #254). A photo uploaded after deployment is the first live check.
+- **Small denominators.** Gin 3, rum 4, tequila 9, wine 14, sake 15 lines; no vodka line. One line is 2–3 points of the cocktail-base rate.
+- **Preview only:** when a photo is uploaded again for a non-whisky item already on the menu and not linked to a product, the final check shows the newly read name and type, while publishing keeps the stored ones (follow-up from #260; the published menu is right).
+- **Names keep the ABV** when it is printed next to the name ("피치크러쉬 10%"); the prompt has no rule for it yet.
+- **E2 is mostly images the bars posted**, not camera photos, and has a single whisky line, so it cannot show whisky lines lost on mixed menus.
+- **End to end with the new extraction** (I3 photos read by 3.8 Flash and then matched) is still not measured (4.5).
+
 ## 5. Acceptance Testing (from Iteration 3)
 
 ### 5.1 Plan
@@ -1881,7 +2004,64 @@ The release decision is made after Cycle 2.
 
 #### Cycle 2 (2026-11-23)
 
-To be added after the session: for each story and lane, the rows passed, failed and not run, the tester, the devices, and the build commit.
+Cycle 2 reran every row rejected in Cycle 1 and the high-risk rows on the fixed build (#188, #191), with every test item named in the sheet and the reset rows kept (plan in 5.1).
+
+| | Lane 1 | Lane 2 |
+|---|---|---|
+| Tester | A student of another team | The TA |
+| Rows run | 42 of 42 | 0: the TA did not run the lane-2 rows (all 42 left "Not Tested" in the sheet) |
+| Devices | Galaxy S26 and the course-issued Galaxy S22 (customer and owner phone) | – |
+| Build | The `main` build after #188 (2026-11-18) | – |
+| Server | The deployed production server | – |
+
+**Lane 1 results by story**
+
+| Story | Rows | Accepted | Rejected | Mean satisfaction (1–5) |
+|---|---|---|---|---|
+| 4.1 Searching for a Specific Bottle | 6 | 6 | 0 | 5.0 |
+| 4.3 Viewing Bar Details | 7 | 7 | 0 | 5.0 |
+| 4.9 Applying to Manage a Bar | 9 | 9 | 0 | 5.0 |
+| 4.4 Registering a Menu from a Photo | 8 | 8 | 0 | 4.75 |
+| 4.5 Reviewing and Publishing Extracted Menu Data | 12 | 12 | 0 | 5.0 |
+| **Total** | **42** | **42** | **0** | 4.95 |
+
+The rows that failed in Cycle 1 all passed on the fixed build:
+
+| Cycle 1 failure | Cycle 2 row | Result |
+|---|---|---|
+| A wrong opening date shown as verified (4.9) | 4.9-2, 4.9-3 | "사업자 정보가 맞지 않아요" shown; back never reached the verified screen |
+| "신청하기" did nothing (daily check limit, 4.9) | 4.9-7, 4.9-8 | Application created, one card "검토 중" |
+| False draft conflict on resume (4.4) | 4.4-5, 4.4-6 | Review reopened without the "다른 기기에서" error, with the changed price kept |
+| English network error (4.4) | 4.4-2 | "인터넷 연결을 확인해 주세요." and the photo stayed selected |
+| No-serving-bar row with blank data (4.1) | 4.1-6 | "아직 파는 매장이 없어요", worded differently from an unknown whisky |
+| Back on sale did not run (4.3 AC4) | 4.3-4 (three rows) | Sold out hides the item and the bar; "재개" brings both back |
+| Price-change count with a blank exclusion target (4.5) | 4.5-8, 4.5-9 | "기존 가격 변경 1건", "연결 없이 등록할 메뉴 1건" |
+
+**Tester comments (lane 1)**
+
+| Row | Satisfaction | Comment (summary) | Follow-up |
+|---|---|---|---|
+| 4.3-4 | 5 | Inside a bar, a sold-out item could be shown as sold out instead of hidden | Done in I5-P34, P45 (#234, A3 #235) |
+| 4.4-6 | 3 | Splitting cards into "확인이 필요해요" and "바로 등록할 수 있어요" is less convenient than one list where every line is confirmed or edited | Led to the final check board before publishing (mockup 12, PR #260) |
+| 4.4-7 | 5 | Bars can only be searched on the map; the whisky search box could find bars too | Done in I5-P46 (#234) |
+| 4.5-9 | 5 | The "게시하기로 이동" button in the sheet did not exist; "게시하기" was shown directly | Sheet wording, not an app defect |
+| 4.5-10 | 5 | "새로 등록한 위스키" reads as "newly added to this bar", while it means a whisky not in the catalog | Wording changed in I5-P33 (#234) |
+
+#### Verdict after Cycle 2
+
+| Story | After Cycle 1 | After Cycle 2 | Criteria still not covered |
+|---|---|---|---|
+| 4.1 | Accepted | **Accepted** | — (AC10 now run) |
+| 4.3 | Accepted | **Accepted** | AC5 discounts (shown in 4.5-12 only), AC7 a bar with every item sold out |
+| 4.9 | Not accepted | **Accepted** | AC1, AC4 new-bar path; AC3 NTS unavailable; AC5 upload cut — cannot be staged in class |
+| 4.4 | Not accepted | **Accepted** | AC5 extraction failure (needs the server key changed); covered by the kill-switch check of I5-P40 |
+| 4.5 | Accepted | **Accepted** | AC6 a review changed on another device |
+
+All five stories are accepted for the release, on the results of lane 1.
+
+- **The remaining feedback is about the UI, not about function.** Every row passed; the comments asked for one review list instead of two card groups, clearer wording, and bar search in the main search box. UI was also the main feedback of the Alpha test (7.2), and it is what Iteration 5 changes next (mockups 11–14).
+- **What Cycle 2 changed in the process:** naming every test item and keeping the reset rows removed the rejections caused by the sheet itself (5 in Cycle 1, 0 in Cycle 2).
+- **Limit:** one tester ran all 42 rows, since the TA lane was not run; the satisfaction scores are one person's.
 
 ## 6. Usability Improvements (Iteration 4)
 
@@ -1945,7 +2125,22 @@ Of the 16 issues above, 6 are done (one with two tabs instead of three, one thro
 
 #### Alpha: Participants & Setting
 
+- **Date:** 2026-11-30, in class (I5-P60).
+- **Testers:** 4 students of other teams (T1–T4), assigned by the course. None had used an app of this kind before. Self-rated match with our target user (1–5): 4, 2, 3, 3.
+- **Build:** ONE store release candidate `v1.0.0-rc1` (I5-P48) on the testers' own phones, production server.
+- **Team roles:** Haeul Yang approved applications in the operator dashboard during class (I5-A5 notified the team on Discord), and the team answered in the class Slack channel. Test data (sample business certificate, bar photo, menu photo) was posted on Slack beforehand (I5-P57). Bar names followed "테스트 + name", and testers used the dummy phone 010-0000-0000.
+
 #### Alpha: Scenarios
+
+| ID | Scenario | Story | Target |
+|---|---|---|---|
+| S1 | Find where to drink a rare whisky (Springbank 10) and the price of a glass, without signing in | 4.1, 4.3 | 3 min |
+| S2 | Knowing only the brand (Ardbeg), pick a bottle, open a bar, and check its price, hours and map | 4.1, 4.3 | 4 min |
+| S3 | Register a bar: fill the business details from the certificate photo, add bar and menu photos, submit ("검토 중") | 4.9 | 8 min |
+| S4 | After approval, check only the lines the AI is unsure about and publish the menu | 4.4, 4.5 | 6 min |
+| S5 | As a customer, find a whisky just published and see the bar's price | 4.1, 4.3 | 3 min |
+
+Each tester also filled in the SUS questionnaire and three questions about the AI-read menu.
 
 #### Beta: Release
 
@@ -1962,6 +2157,54 @@ Problems are reported in the app ("문제 신고하기", a form with the app ver
 ### 7.2 Results
 
 #### Alpha Results
+
+**Task completion**
+
+| Scenario | Success, unaided | With help | Failed |
+|---|---|---|---|
+| S1 | 4 / 4 | 0 | 0 |
+| S2 | 4 / 4 | 0 | 0 |
+| S3 | 4 / 4 | 0 | 0 |
+| S4 | 4 / 4 | 0 | 0 |
+| S5 | 4 / 4 | 0 | 0 |
+
+- 20 of 20 scenario runs succeeded without help. One tester (T1) had not finished setup before testing started.
+- Time on task was not measured: the sheet has no time column, and telemetry results are not part of this report.
+
+**SUS:** 85.0, 92.5, 75.0, 85.0 (mean **84.4**, n = 4). The lowest scores were on "use frequently" and "functions well integrated" (T3: 3 = neutral on "felt confident" and "cumbersome").
+
+**The AI-read menu (S4).** All four testers said the menu was read correctly; T3 checked the 6 cards the app asked about and all six were right. T4 noted that "잭다니엘 싱글배럴" was linked to the right catalog product, and asked whether same-age releases (Glenfiddich 12 vs 12 Sherry) and old vs new bottlings are told apart. No AI extraction failure was reported in the sheet. Two web-sample menus a tester uploaded (a table with a 200 ml column) became new evaluation cases (I5-P64, 4.6 Result 3).
+
+**What testers liked:** search that understands differently written whisky names (T1, T2), opening a bar straight at the searched whisky (T3), how fast the menu was read (T4), and that the app could be used without help (T3).
+
+**Issues found** (triaged by the PM into GitHub issues with severity 1–4, I5-P61)
+
+| Issue | Severity | Area | Problem | Status |
+|---|---|---|---|---|
+| [#239](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/239) | 2 | Android | The adults-only notice on the first screen is easy to miss |  |
+| [#242](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/242) | 3 | Android | Confirming a whisky in manual add replaces the typed Korean name with the English catalog name | Fixed in [#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258), checked on a Galaxy S23 |
+| [#241](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/241) | 3 | Android | Too much scrolling to reach the bar info; the scroll-to-top button has the background color (2 testers) | Open; the bar page of [#260](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/260) moves bar info to its own tab |
+| [#244](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/244) | 3 | Android, backend | Owners cannot add a missed item during menu review (2 testers); needs an API change | Closed as completed by Hojin Nam on 2026-12-03 (no linked PR) |
+| [#247](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/247) | 3 | Android | The owner menu shows "21" for "스카치블루 21" (brand removed); found by the team | Fixed in [#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258), checked on a Galaxy S23 |
+| [#240](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/240) | 4 | Android | A closed bar shows only "영업 종료", not the next opening time | Open |
+| [#243](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/243) | 4 | Android | Scroll position resets after editing an item on the application review step | Closed 2026-12-02 |
+| [#245](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/245) | 4 | Android | The opening-hours box on bar detail does not stand out | Open |
+| [#246](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/246) | 4 | Android | Long names wrap in "요즘 많이 찾는 위스키"; general UI polish | Open; the light theme ([#259](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/259)) and the new bar page are part of the UI work |
+
+No severity 1 issue and no crash was reported by the testers. Crashlytics and Analytics data were not analysed for this report.
+
+
+**Alpha exit criteria** (Week 11-2, p.24)
+
+| Criterion | Result |
+|---|---|
+| No open severity 1 or 2 defect |  |
+| Core stories pass on classmates' phones | Met: 20 of 20 scenario runs unaided |
+| Every key event reaches the dashboard | Not measured in this report |
+| Every crash classified with its exposure | No crash reported by testers; Crashlytics not analysed |
+| The fix release installs cleanly over the previous version | Not checked yet: planned with the Beta upload (I5-P72) |
+
+**Changes before the Beta.** UI was the main Alpha feedback, so the bar page was rebuilt: the menu is split into tabs by drink type with bar info in its own tab (mockup 14), the owner sees the whole menu as a board before publishing (mockup 12), and a light theme follows the phone's setting ([#260](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/260), [#259](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/259)). Every menu line now gets its type from extraction with prompt v2.2 ([#254](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/254), 4.6). Manual entry keeps the owner's wording and the owner menu shows full names ([#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258)).
 
 #### Beta Results
 

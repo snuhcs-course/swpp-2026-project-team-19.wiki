@@ -45,6 +45,7 @@
 | 1.17 | 2026-11-06 | Updated the backend parts for Iteration 3 against `main`: the architecture diagram (operator web dashboard, NTS API, photos, matching steps) and the public APIs, background processing and photo storage in 1.1; the Backend API, operator web dashboard, pipeline, AI modules and data storage rows in 1.2; the search step and the owner application review in 1.3; the operator web, backend libraries and CI checks in 1.4; decisions 3 and 8 in 1.5; the introduction, Service row, layer diagram, package layout, class diagram (the five Iteration 3 interfaces) and request handling in 2.2; the eight new tables and new columns, enums and constraints in 2.3; the endpoints, common rules, examples and error codes in 2.4; canceling, restart recovery, imports created on approval and the upload limits in 2.5; and the temporary login, restart gap, upload limits, public routes and manual menu edits in 2.7. |
 | 1.18 | 2026-11-20 | Updated the whole document for Iteration 4 against `main`: the owner web in the architecture text and diagram, components, data flows, technology stack and CI (1.1–1.4); decision 12 corrected and decisions 15 (whiskies the catalog lacks are published without a product; only operators change the catalog) and 16 (the owner web) added, with the upload key in decision 9 (1.5); the new photo review classes, server review drafts, publishing without a product and no edits after publishing, with the Android layer diagram redrawn in draw.io (2.1); the owner web, new routes, services and settings, the review request classes, and operator-only catalog changes (2.2); encrypted business registration numbers, items without a product, menu item checks and review drafts in the data model (2.3); the new endpoints, error codes and rate limits, and a review example that follows the current schema (2.4); review drafts, review states, rematching, line merging and menu item checks in the pipeline (2.5); the Iteration 4 AI status: prompt v2 (built, not the server default), PDF reading (not yet connected to upload), rule changes, linking guards, review states and the reviewer pick check (2.6); and review drafts, the owner web deploy and sign-in, number encryption, check limits and the pages' Content-Security-Policy (2.7). |
 | 1.19 | 2026-11-20 | AI parts after the Iteration 4 re-evaluation (I4-P46): the re-evaluation and the known issues carried to Iteration 5 in the Iteration 4 status table, the stale plan to measure prompt v2 on a new set, the catalog behind the Iteration 3 Top-1, the `other` lines of prompt v2 in the common item format, operator-only alias changes in search, and exact alias lookup in decision 5 (1.5, 2.6). |
+| 1.20 | 2026-12-03 | Iteration 5 AI parts (I5-P58): extraction through OpenRouter with the fallback route, prompt v2.2 with menu categories, the category fields in the API, the matching changes and an Iteration 5 status table in 2.6. Section 3 Design Patterns started with the AI patterns (the pipeline of matching stages, and the extraction route as a chain of responsibility with a circuit breaker); the patterns of Haeul Yang and Hojin Nam to be added. |
 
 ---
 
@@ -1659,14 +1660,17 @@ AI components never read or write the database directly. The backend sends them 
 flowchart LR
     IMG["Menu photo"] --> OCR["CLOVA OCR<br/>(lines + boxes)"]
     IMG --> EXT
-    OCR --> EXT["Extraction<br/>(Gemini: photo + OCR lines)"]
-    EXT --> VAL["Format validation<br/>(rules)"]
-    VAL --> NORM["Normalization<br/>(rules)"]
+    OCR --> EXT["Extraction, prompt v2.2<br/>(OpenRouter: Gemini 3.8 Flash;<br/>fallback Sonnet 5.5, then Gemini lite)"]
+    EXT --> VAL["Format validation<br/>+ facing-page guard (rules)"]
+    VAL --> CAT{"category"}
+    CAT -- "whisky" --> NORM["Normalization<br/>(rules)"]
+    CAT -- "spirit, beer, wine, sake,<br/>cocktail, food, unknown" --> OTH["Stored as other items<br/>with category / subtype"]
     NORM --> RULES["Matching rules S1–S3<br/>(rules)"]
     RULES --> LLM["LLM matching layer<br/>(Gemini, tools mode)"]
     LLM --> EMB["Embedding candidates<br/>(TF-IDF, no model call)"]
     EMB --> GRD["Linking guards and<br/>review states (rules)"]
     GRD --> REV["Review<br/>(human)"]
+    OTH --> REV
     REV --> PUB["Published menu"]
 ```
 
@@ -1699,6 +1703,23 @@ flowchart LR
 > | Re-evaluation (I4-P46) | On the reused Iteration 3 set (Testing Documentation 4.4): NFR-1, NFR-2 and NFR-4 met; NFR-3 not met (Top-1 0.774 on `full`). The LLM layer was measured in M3a mode. Tools mode, on the server, also only proposes candidates, so Top-1 and false merges do not depend on the mode. |
 > | Known issues (to Iteration 5) | The "Ardbeg Anthology" false merge (no age on the menu, one aged product in the catalog), bare-age aliases such as `글렌모렌지 14년`, prompt v2 prices on one handwritten menu, and tables with 30 ml / 60 ml / bottle columns. |
 
+> **Iteration 5 status (2026-12-03)**
+>
+> | Part | Status |
+> |---|---|
+> | Extraction model (I5-P19, P18) | On the server since 2026-11-27 (`MENU_EXTRACTOR=openrouter`, PR #221): CLOVA OCR lines + photo → `google/gemini-3.8-flash` through OpenRouter. Fallback route: Claude Sonnet 5.5 on OpenRouter, then `gemini-3.5-flash-lite` on the Gemini API; a direct Gemini 3.8 Flash stage exists and is off. A circuit breaker skips OpenRouter after 3 failures in a row for 10 minutes. Every run records its stage and model (`raw_output.route`). On the 17 regression photos: 572/572 cells, no wrong price (Testing Documentation 4.5). |
+> | Prompt v2.1 → v2.2 | v2.1 (bottler titles attached to their lines) on the server since 11/27. v2.2 (every line gets a category and subtype; size columns over 60 ml are bottles) is the default since PR #254 (merged 2026-12-03). Category and subtype 100% (328/328) on 64 photos, no whisky line lost (Testing Documentation 4.6). |
+> | Limits (I5-A2) | 30 menu photos per account per day (`429`), 300 photos a day through OpenRouter for the whole server (over it, the lite model reads the photo). |
+> | Kill switch (I5-P40) | `MENU_EXTRACTOR=off`: no photo reaches an AI service, uploads answer `503 MENU_IMPORT_DISABLED`, direct menu entry keeps working. |
+> | Facing-page guard | On the server: a whisky line with no price whose OCR name box lies wholly in the left or right 10% of the photo is dropped and kept in `droppedEdgeRows`. |
+> | Matching rules (I5-P31, P59) | On the server since 11/27 (PR #222): accepted older ages (Glenmorangie), the article rule ("더 / The"), The Nectar renamed; catalog v2.7 loaded. Top-1 on the I3 `full` set 0.777, false merges 1/675. |
+> | "Not a whisky" note (M3a flag) | Built and off. Not needed once v2.2 is on the server, since non-whisky lines no longer reach matching; to be removed. |
+> | Matching LLM through OpenRouter | Measured, not moved: no false merge added on any model (Testing Documentation 4.6). The server keeps `gemini-3.1-flash-lite` on the Gemini API. |
+> | Price guard | Counted on 2,085 gold rows and not built: it would only have blocked correct confirmations. |
+> | Cocktail base spirit | Measured and not shown: written bases 93.6% (criterion 95%). Not in the API; only the glass is. |
+> | Category in the API and app | On `main` since PR #260 (2026-12-03, migration `8d5f2b0c4e61`). `kind` stays whisky / other; menu items get `menuCategory` (spirit, beer, wine, sake, cocktail, food, unknown), `menuSubtype` (brandy, gin, rum, vodka, tequila, other; only for spirit) and `glass` (only for cocktail). Review items carry the AI's first guess as `extractedMenuCategory`, `extractedMenuSubtype`, `extractedGlass`; the owner can change them. The server keeps the three values consistent and drops a subtype or glass sent with another category. The customer bar page splits the menu into tabs (whisky, other spirits, cocktails, food; mockup 14) and the owner sees a final check board before publishing (mockup 12). Spec: `docs/frontend_backend_api_spec.md` 2.3, 3.14, 5.4, 8.10. |
+>
+
 #### Menu Extraction
 
 Three approaches were compared on the same Iteration 2 test set (14 photos, 575 items, 3 runs each, `ai/runs/2026-10-14_e2e`):
@@ -1716,6 +1737,20 @@ The vision LLM alone and OCR text alone both lost lines, mostly lines under a bo
 **Iteration 3 test (P30).** On the eight Iteration 3 bars, held out until the test (33 photos, 978 items, three runs; Testing Documentation 4.2), the same hybrid reached name F1 (strict) 0.931 [0.905–0.950] and price accuracy 0.966 [0.959–0.976], above the targets NFR-1 (≥ 0.90) and NFR-2 (≥ 0.95). Item accuracy was 0.868 (P47: 0.945): five bars were at 0.945 or above, and two bars account for most errors, one with a table of 30 ml, 60 ml and bottle columns (0.75; one of its photos went wrong as a whole in one run) and one with two-column printed lists where prices were taken from the neighbouring line (0.79). Cognac and tequila sections were again extracted on one photo. Gemini took 11.0 s per photo on average and CLOVA 3.3 s. Prompt v2, which tags non-whisky lines instead of skipping them, was measured in Iteration 4 (below); an instruction for multi-column tables is planned for Iteration 5.
 
 **Iteration 4 (P46, prompt v2).** No new bars were left to collect, so prompt v2 was measured on the Iteration 3 set again (three runs; Testing Documentation 4.4). It met both targets (name F1 0.935, price accuracy 0.959) and cut the non-whisky lines read as whisky from 39 to 22 of 60, with no whisky line sent away as non-whisky. It stays off on the server because it assigned prices to the wrong lines on one handwritten menu and is slower (median 17.8 s → 22.4 s per photo on the 15 regression photos); the fix is planned for Iteration 5.
+
+**Iteration 5 (model change, I5-P18, P19, P43).** Prompt v2's price errors on photos taken at an angle turned out to come from the model: on the same photo `gemini-3.5-flash-lite` got between 9 and 24 of 26 cells right from one run to the next. Models were compared through OpenRouter from the cheapest tier upward, with the photo and the OCR lines; Gemini 3.8 Flash was the first with no wrong price in 15 runs of 5 hard photos, and it now reads every photo (about $0.03 and 35 s per photo on the regression photos). The server tries the models in order and records which one answered (see the status block). OpenRouter is reached through its chat completions API with a JSON schema for the answer, so a prompt version comes with its own answer model (`routed.SCHEMAS`).
+
+**Iteration 5 (categories, prompt v2.2).** Prompt v2.2 asks for every printed line, not only whisky, and gives each a `category` (whisky, spirit, beer, wine, sake, cocktail, food, unknown) and a `subtype` (whisky, brandy, gin, rum, vodka, tequila, cocktail, beer, wine, sake, food, other) in the same call. The order of evidence is the name, then the section title, then the neighbouring lines; when none decides, the line is `unknown`. The prompt states that a whisky line must never be put in another category, since such a line would skip matching and disappear from search. A second classification call and a brand dictionary over the answer were measured and not used (Testing Documentation 4.6). Size columns are read with one rule: up to 60 ml is a glass price, anything larger (e.g. 200 ml) a bottle with its `pour_ml`.
+
+```json
+{ "items": [
+  { "raw_name": "네그로니", "price_krw": 15000, "unit": "glass", "pour_ml": null,
+    "category": "cocktail", "subtype": "cocktail", "base": null, "base_source": null, "glass": "rock",
+    "source_lines": { "name": ["L031"], "price": ["L031"] } }
+] }
+```
+
+Whisky lines go to normalization and matching as before. Every other category is stored with `kind = other`, and its `category`, `subtype` and `glass` are kept in `raw_output.otherItems` and offered to the owner as `extractedMenuCategory`, `extractedMenuSubtype`, `extractedGlass`; what the owner publishes is stored as `menuCategory`, `menuSubtype` and `glass`. The cocktail base is asked for but not shown; it stays in the run record.
 
 **PDF menus (I4-P13, P37, `backend/app/adapters/pdf_extraction.py`).** A PDF is turned into one image per page. A page with a text layer takes its lines from that layer instead of CLOVA OCR, and a scanned page goes through the hybrid like a photo. Encrypted, corrupt, empty, or too long files are rejected, and the calls and time of one PDF are bounded. The upload API does not accept PDFs yet.
 
@@ -1817,6 +1852,8 @@ The LLM layer does not raise Top-1; it turns lines the owner would register by h
 
 **Owner decision.** On the review screen the owner can accept the top candidate, choose another candidate, search the catalog, or publish a whisky the catalog does not have without a product, which an operator later links (menu item checks). Only operators create a new product (choosing an existing brand or defining a new one). Accepting the top candidate keeps its `method`; any other choice is recorded as `manual`. On submission the backend compares the owner's pick with the line's age and brand (`check_pick`) and matches a renamed line again; a conflict or a changed link opens a menu item check instead of blocking the review. Right before creating a new brand or product, the backend checks again for an existing duplicate, because another review may have created it in the meantime.
 
+**Iteration 5.** The rules accept both the old and the new age of a product whose bottle age changed (Glenmorangie The Original 10/12, Lasanta 12/15, Quinta Ruban 12/14), read "더 / the" as part of a name whose edition starts with "The", and list Nectar D'Or as The Nectar with the old name as an alias (PR #222). A guard against confirming a line with no age to the catalog's one aged product (the Ardbeg Anthology false merge) was built and left off, since it turned 24 correct confirmations per set into recommendations. Running the matching LLM through OpenRouter (same model, Gemini 3.8 Flash, or GPT 6.1 Terra) added no false merge, as expected from a layer that only proposes candidates; the server keeps the Gemini API for now.
+
 #### Business Registration Certificate Reading
 
 An owner applying to manage a bar may upload a photo of the business registration certificate to fill in the registration number, representative name, and opening date (spec 3.11.12, `backend/app/services/business_certificate.py`). The applicant sees the values in the form, can correct them, and the application is checked against the National Tax Service afterwards as before.
@@ -1887,4 +1924,72 @@ No outbox table is used. A restart between the commit and the background task is
 
 ## 3. Design Patterns
 
-TBD (To be completed in Iteration 5. This section will list the design patterns applied in the codebase and document at least two in detail: where each is implemented, the problem that motivated it and why it was chosen over alternatives, its benefit, a short code snippet of the core logic, and the roles of the key components.)
+### 3.1 Patterns in the Code
+
+| Pattern | Where | Role |
+|---|---|---|
+| **Pipeline of matching stages** (Chain of Responsibility) | `backend/app/services/menu_import_processing.py` `_resolve_and_draft()`, `backend/app/matching/` | Each menu line goes through rules S1–S3, the LLM layer, embedding candidates and the linking guards; a later stage acts only on what the earlier ones left open |
+| **Chain of Responsibility** with a **Circuit Breaker** | `backend/app/extraction/routed.py` `extract_menu_routed()`, `CircuitBreaker` | The extraction route tries OpenRouter, its fallback model, then the Gemini API until one answers; repeated OpenRouter failures pause that link |
+| [TODO Haeul: Adapter, Strategy] | | |
+| [TODO Hojin: Repository, Observer] | | |
+
+### 3.2 Pipeline of Matching Stages (Chain of Responsibility)
+
+**Problem.** A menu line must be linked to one catalog product, and a false merge (linking to the wrong product) is worse than no link, because customers would find a bar that does not serve the bottle. Cheap deterministic rules settle most lines; a model is slower, costs money and can be wrong, and a person is the most expensive step. Each technique had to be addable, measurable and switchable on its own, without the others changing.
+
+**Solution.** Every whisky line goes through a fixed sequence of stages. Each stage receives the line and the result so far and may only act on what is still open: a line confirmed by the rules is never sent to the model, and the last stage can only make a result weaker, never stronger.
+
+```python
+# app/services/menu_import_processing.py, _resolve_and_draft()
+results = {item.id: resolve_product_staged(product_of(item), catalog, MATCHING_STAGES)  # rules S1, S2, S2b, S3
+           for item in whisky_items}
+if llm_layer is not None and any(r.status not in CONFIRMED for r in results.values()):
+    results = _apply_llm_layer(session, menu_import.id, items, results, llm_layer)       # proposes, never confirms
+if (embedding := get_embedding_step()) is not None:
+    results = _apply_embedding(session, menu_import.id, items, results, embedding)       # TF-IDF candidates, no model
+for item in items:
+    result = apply_linking_guards(item.extracted_product_name, results[item.id], catalog, ...)  # can only weaken
+    item.initial_resolution_status = ResolutionStatus(stored_status(result))            # what the review shows
+```
+
+| Stage | Component | Handles | Hands on |
+|---|---|---|---|
+| Rules S1–S3 | `matching/staged.py` `resolve_product_staged()` | Exact aliases, name variants ("제목(English)"), brand + age + edition, accepted older ages | Lines with no or several candidates |
+| LLM layer | `matching/llm_layer.py`, `tool_layer.py` behind the `MatchingLLM` protocol | Proposes candidates for the open lines; capped by `MATCHING_LLM_MAX_CALLS` | Its candidates, never a confirmation |
+| Embedding candidates | `matching/embedding.py` | Similar product names for lines still without a candidate | Candidates |
+| Linking guards | `matching/linking_guards.py` | Turns a confirmation to an unchecked product into a recommendation (I4-P18); optional missing-age guard (I5-P59, off) | — |
+| Review state | `matching/review_state.py` | Decides which lines a person must check | The review screen |
+
+**Alternatives.** Scoring weights that combine rule, model and embedding signals into one number were planned in Iteration 1 and not implemented (Design Documentation 2.6): one score cannot guarantee that a model never confirms on its own, and every weight change would move every result at once. Sending every line to the model would spend calls on lines the rules already settle.
+
+**Benefit.** Each stage is turned on or off by a setting (`MATCHING_LLM_ENABLED`, `EMBEDDING_ENABLED`, `MATCHING_MISSING_AGE_GUARD`) and measured alone. Because the LLM layer only proposes, moving it to OpenRouter or to another model in I5 changed no confirmation and added no false merge (Testing Documentation 4.6); false merges stayed at 1 of 675 on the I3 set while the rules improved Top-1 (4.5). A new rule is added to one stage with its own regression cases, without touching the model or the guards.
+
+### 3.3 Chain of Responsibility with a Circuit Breaker: the Extraction Route
+
+**Problem.** The course gives the team one OpenRouter key. If OpenRouter is down, slow or out of credit, owners must still be able to register a menu, and a run of failures must not make every upload wait for time-outs.
+
+**Solution.** `extract_menu_routed()` passes the photo along a fixed chain of stages; each stage either answers or hands the photo on, and the run records which stage answered and why the others were skipped.
+
+| Stage | Route | Taken when |
+|---|---|---|
+| 0 | OpenRouter, `google/gemini-3.8-flash` | Normally |
+| 1 | OpenRouter, fallback model (Claude Sonnet 5.5) | Stage 0 failed |
+| 2 | Gemini API, direct model | Stage 1 failed (off on the server) |
+| 3 | Gemini API, `gemini-3.5-flash-lite` | Stage 2 failed or is off |
+| 4 | none: `AllRoutesFailedError`, the import fails with its route record | Every stage failed |
+
+```python
+class CircuitBreaker:
+    """Pauses a route after `threshold` failures in a row, for `cooldown_s` seconds."""
+    def allows(self) -> bool: ...          # closed: yes; paused: no; after the cooldown: one probe
+    def record_success(self) -> None: ...  # closes the breaker
+    def record_failure(self) -> bool: ...  # True when the route is now paused
+
+if not breaker.allows():           skipped.append({"stage": 0, "reason": "circuit_open"})
+elif budget.try_reserve() is None: skipped.append({"stage": 0, "reason": "daily_paid_limit"})
+else: ...                          # call OpenRouter; on ModelCallError fall through to stages 2, 3
+```
+
+**Alternatives.** Retrying OpenRouter alone would block uploads during an outage. OpenRouter's own `models` array can also fall back, but it does not document a way to force it, so the route could not be tested; the chain on our side can be tested stage by stage with fakes.
+
+**Benefit.** Uploads keep working when OpenRouter does not answer, and the stage of each photo is in `raw_output.route`, so a menu read by a weaker model can be found afterwards (`extraction route stage=3` in the log). The same chain carries the server-wide daily limit (300 photos through OpenRouter): over it the photo starts at stage 2 instead of being refused.
