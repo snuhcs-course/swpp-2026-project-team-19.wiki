@@ -2010,7 +2010,7 @@ Cycle 2 reran every row rejected in Cycle 1 and the high-risk rows on the fixed 
 |---|---|---|
 | Tester | A student of another team | The TA |
 | Rows run | 42 of 42 | 0: the TA did not run the lane-2 rows (all 42 left "Not Tested" in the sheet) |
-| Devices | Galaxy S26 and the course-issued Galaxy S22 (customer and owner phone) | – |
+| Devices | Galaxy S22 and S23 | – |
 | Build | The `main` build after #188 (2026-11-18) | – |
 | Server | The deployed production server | – |
 
@@ -2052,7 +2052,7 @@ The rows that failed in Cycle 1 all passed on the fixed build:
 | Story | After Cycle 1 | After Cycle 2 | Criteria still not covered |
 |---|---|---|---|
 | 4.1 | Accepted | **Accepted** | — (AC10 now run) |
-| 4.3 | Accepted | **Accepted** | AC5 discounts (shown in 4.5-12 only), AC7 a bar with every item sold out |
+| 4.3 | Accepted | **Accepted** | AC5 discounts (did not run in either cycle; covered by BD-32), AC7 a bar with every item sold out |
 | 4.9 | Not accepted | **Accepted** | AC1, AC4 new-bar path; AC3 NTS unavailable; AC5 upload cut — cannot be staged in class |
 | 4.4 | Not accepted | **Accepted** | AC5 extraction failure (needs the server key changed); covered by the kill-switch check of I5-P40 |
 | 4.5 | Accepted | **Accepted** | AC6 a review changed on another device |
