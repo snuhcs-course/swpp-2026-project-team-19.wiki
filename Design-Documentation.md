@@ -18,6 +18,13 @@
   - [2.6 AI Components](#26-ai-components)
   - [2.7 Implementation-Level Decisions](#27-implementation-level-decisions)
 - [3. Design Patterns](#3-design-patterns)
+  - [3.1 Patterns in the Code](#31-patterns-in-the-code)
+  - [3.2 Pipeline of Matching Stages (Chain of Responsibility)](#32-pipeline-of-matching-stages-chain-of-responsibility)
+  - [3.3 Chain of Responsibility with a Circuit Breaker: the Extraction Route](#33-chain-of-responsibility-with-a-circuit-breaker-the-extraction-route)
+  - [3.4 Adapter: External Systems Behind Interfaces of Our Own](#34-adapter-external-systems-behind-interfaces-of-our-own)
+  - [3.5 Strategy: Choosing the Menu Extractor](#35-strategy-choosing-the-menu-extractor)
+  - [3.6 Repository: Data Access in the Android App](#36-repository-data-access-in-the-android-app)
+  - [3.7 Observer: Screen State Through StateFlow](#37-observer-screen-state-through-stateflow)
 
 ---
 
@@ -46,6 +53,7 @@
 | 1.18 | 2026-11-20 | Updated the whole document for Iteration 4 against `main`: the owner web in the architecture text and diagram, components, data flows, technology stack and CI (1.1–1.4); decision 12 corrected and decisions 15 (whiskies the catalog lacks are published without a product; only operators change the catalog) and 16 (the owner web) added, with the upload key in decision 9 (1.5); the new photo review classes, server review drafts, publishing without a product and no edits after publishing, with the Android layer diagram redrawn in draw.io (2.1); the owner web, new routes, services and settings, the review request classes, and operator-only catalog changes (2.2); encrypted business registration numbers, items without a product, menu item checks and review drafts in the data model (2.3); the new endpoints, error codes and rate limits, and a review example that follows the current schema (2.4); review drafts, review states, rematching, line merging and menu item checks in the pipeline (2.5); the Iteration 4 AI status: prompt v2 (built, not the server default), PDF reading (not yet connected to upload), rule changes, linking guards, review states and the reviewer pick check (2.6); and review drafts, the owner web deploy and sign-in, number encryption, check limits and the pages' Content-Security-Policy (2.7). |
 | 1.19 | 2026-11-20 | AI parts after the Iteration 4 re-evaluation (I4-P46): the re-evaluation and the known issues carried to Iteration 5 in the Iteration 4 status table, the stale plan to measure prompt v2 on a new set, the catalog behind the Iteration 3 Top-1, the `other` lines of prompt v2 in the common item format, operator-only alias changes in search, and exact alias lookup in decision 5 (1.5, 2.6). |
 | 1.20 | 2026-12-03 | Iteration 5 AI parts (I5-P58): extraction through OpenRouter with the fallback route, prompt v2.2 with menu categories, the category fields in the API, the matching changes and an Iteration 5 status table in 2.6. Section 3 Design Patterns started with the AI patterns (the pipeline of matching stages, and the extraction route as a chain of responsibility with a circuit breaker); the patterns of Haeul Yang and Hojin Nam to be added. |
+| 1.21 | 2026-12-04 | Updated the whole document for Iteration 5 against `main`: Firebase telemetry, the problem report form, the Discord notices, OpenRouter, server self-recovery and monitoring, the AI kill switch and ONE store in the architecture text and diagram, and the owner web kept outside the project scope with minimal features for owners on iOS (1.1, 1.2); the customer, change-request, closure and owner menu flows (1.3); Firebase, monitoring and the new test tools (1.4); decisions 4, 14 and 16 corrected, and decisions 17 (changes to name, address, location and phone need approval), 18 (sold-out items are shown) and 19 (AI can be switched off, with daily limits) added (1.5); the I5 Android screens, theme, telemetry and release channel, with the Android layer diagram redrawn (2.1); the new routes, adapters (OpenRouter, Discord) and settings, with the backend layer diagram redrawn (2.2); bar change requests, bar closure, phone visibility and menu categories in the data model (2.3); the new endpoints, error codes, the menu photo limit and the AI switch (2.4); the OpenRouter route, the photo limits and non-whisky lines in the pipeline (2.5); change requests, closure, Discord notices, AI cost limits, telemetry and three Android decisions (upload retries, review drafts, expired tokens) (2.7); and the Adapter, Strategy, Repository and Observer patterns (3.1, 3.4–3.7), with the section 3 entries in the table of contents. |
 
 ---
 
@@ -53,31 +61,35 @@
 
 ### 1.1 High-Level Architecture
 
-BottleMap is a client-server system made of an Android app, an owner web app, a FastAPI backend, and a PostgreSQL database. The app calls the backend API over HTTPS for all data. The owner web, a browser app that the backend serves at `/owner/`, gives owners without an Android device the app's owner features through the same API and signs in with Supabase Auth in the same way. Besides the backend, it talks only to Supabase Auth for Google sign-in and to the Kakao Maps SDK for map tiles. The server does all AI work: it reads each menu photo with CLOVA OCR and sends the photo and the OCR lines to Gemini, asks Gemini (tool calling) for candidates on the lines the matching rules could not confirm, and reads business registration certificate photos with CLOVA OCR. The app never calls these services directly.
+BottleMap is a client-server system made of an Android app, an owner web app, a FastAPI backend, and a PostgreSQL database. The app calls the backend API over HTTPS for all data. The owner web, a browser app that the backend serves at `/owner/`, gives owners without an Android device the app's owner features through the same API and signs in with Supabase Auth in the same way. It is outside the project scope and is kept with minimal features for owners on iOS. Besides the backend, it talks only to Supabase Auth for Google sign-in and to the Kakao Maps SDK for map tiles. The app also sends usage events and crash reports to Firebase (Analytics and Crashlytics), only when the user turns on "사용 기록 보내기", and opens the problem report form (Google Forms) in the browser. The server does all AI work: it reads each menu photo with CLOVA OCR and sends the photo and the OCR lines to Gemini 3.8 Flash through OpenRouter (with a fallback route), asks Gemini (tool calling) for candidates on the lines the matching rules could not confirm, and reads business registration certificate photos with CLOVA OCR. The app never calls these services directly.
 
 ![High-level architecture](docs/images/design/architecture.svg)
 
 - After an upload the app gets a response right away and checks the result by polling.
 - Menu processing runs as a background task inside the API process, not on a separate worker. When an operator approves an owner application, its menu photos start processing automatically, and the server resumes unfinished imports after a restart.
 - The server verifies Supabase access tokens with the project's public keys (JWKS). The token only proves who the user is; the role is read from the database.
-- Customer search, nearby bars, map bars, bar-name search, popular whiskies, bar menus, and bar photos are public; guests use them without signing in.
+- Customer search, nearby bars, map bars, all bars, bar-name search, popular whiskies, bar menus, and bar photos are public; guests use them without signing in. The app now finds nearby bars and the bars in the map area on the device, from the all-bars list. The privacy policy is a public page at `/privacy`.
 - The database has no public access; only the EC2 server can connect to it.
 - Menu photos and bar photos are kept in a private S3 bucket. The server hands out menu photos only as presigned URLs that expire after 15 minutes; bar photos are sent by the API itself.
 - Caddy receives HTTPS requests, handles the certificate, and forwards them to the API on the same server.
+- The server recovers on its own: systemd restarts the API when it stops, a watchdog restarts it after 3 failed readiness checks (`/health/ready`, which also queries the database), and a deployment that is not ready is rolled back. UptimeRobot checks `/health/ready` from outside, and a CloudWatch alarm moves the instance to other hardware when its host fails.
+- When there is new work for operators (a new owner application or a new menu item check), the server posts a message to the team's Discord channel through a webhook.
+- AI menu extraction can be switched off on the server (`MENU_EXTRACTOR=off`); owners can still enter menus by hand.
 - GitHub Actions deploys `main` to EC2 after the tests pass, then builds the owner web and uploads it to the same server.
+- The Android app is distributed on ONE store, with a build version that increases with every release.
 
 ### 1.2 Component Overview
 
 | Component | Responsibility | Owner |
 |---|---|---|
-| [Android app](#21-android-app-design) | Customer: recent and popular whisky search, product selection, serving-bar results (list/map), bar details, and map discovery; guest use or Google sign-in <br>Owner (in the same APK, from My Page): new/existing bar application, approved-bar management, manual menu editing, photo upload, line review, and publishing <br>API calls and Android UI state | Hojin Nam |
-| [Backend API](#22-backend-design) ([endpoints](#24-api-specification)) | Auth: token verification and permissions <br>Customer: search, popular whiskies, and bar APIs <br>Owner: bar applications (business check, cover photo), bar info, photos, and hours, manual menu editing, menu upload/review/publish <br>Operator: application approval, catalog, menu item checks, and resetting the daily business-check counts | Haeul Yang |
-| Owner web | Web app at `/owner/` served by the API, for owners without an Android device: the app's owner features through the same API. Built so far: Google sign-in, session recovery, access checks, and the new/existing bar application (business check, certificate reading, photos) | Haeul Yang |
-| Operator web dashboard | Web page at `/admin` served by the API: list owner applications with their verification results and other applications with the same business number, approve or reject; resolve menu item checks; reset the daily NTS check and certificate OCR counts | Haeul Yang |
-| [Menu import pipeline](#25-menu-import-pipeline) | Background processing after upload or application approval: extraction → matching (rules S1–S3, LLM matching layer, embedding candidates) → draft menu diff | Haeul Yang <br>(extraction and matching modules: Jinwoo Park) |
-| [AI modules](#26-ai-components) | Menu extraction (CLOVA OCR + Gemini, prompt v2 with line kinds, built but not the server default; PDF reading built but not yet connected to upload), business registration certificate reading (CLOVA OCR), name normalization, matching rules, LLM matching layer and embedding candidates, similar-products search step, evaluation set, regression fixtures | Jinwoo Park |
-| [Data storage](#23-data-model) | PostgreSQL: users, bars (with photos, hours, and operating exceptions), owner applications and bar owners, catalog (brands, products, aliases), published menus, upload and extraction records, review drafts, and operator checks on menu items <br>S3: menu photos and bar photos | Haeul Yang <br>(catalog content: Jinwoo Park) |
-| Deployment & CI | EC2 with Caddy (HTTPS) <br>GitHub Actions: backend tests and deployment, the owner web build and upload, the catalog seed, Android checks, and AI unit tests and the regression check | Haeul Yang (backend, owner web) <br>Hojin Nam (Android) <br>Jinwoo Park (AI) |
+| [Android app](#21-android-app-design) | Customer: recent and popular whisky search, bar-name search, product selection, serving-bar results (list/map, sold-out bars after the selling ones), bar details (menu tabs by drink type, sold-out items marked), and map and nearby discovery computed on the device; guest use or Google sign-in <br>Owner (in the same APK, from My Page): new/existing bar application, approved-bar management (bar info change requests, contact phone consent, hiding the bar for a while, closing it), manual menu editing (sale switches), photo upload, line review, a final check of the whole menu, and publishing <br>All users: optional usage data and crash reports (Firebase), the problem report form, and light and dark themes <br>API calls and Android UI state | Hojin Nam |
+| [Backend API](#22-backend-design) ([endpoints](#24-api-specification)) | Auth: token verification and permissions <br>Customer: search (with sold-out bars), popular whiskies, all bars, and bar APIs (menu categories, sold-out items) <br>Owner: bar applications (business check, cover photo), bar info, photos, and hours, bar info change requests, hiding the bar for a while, closing it (which ends their management), contact phone consent, manual menu editing (sold out, confirming the menu is current), menu upload/review/publish <br>Operator: application approval, bar info and contact phone change approval, catalog, menu item checks, and resetting the daily business-check counts <br>Public pages: the privacy policy (`/privacy`) and health checks (`/health`, `/health/ready`) | Haeul Yang |
+| Owner web | Web app at `/owner/` served by the API, for owners without an Android device: the app's owner features through the same API. Built: Google sign-in, session recovery, access checks, the new/existing bar application (business check, certificate reading, photos), bar info, photos, opening status, change requests and closing, manual menu editing, photo import, review, and publishing. Outside the project scope: it is kept only so that owners on iOS can use the minimum features, and since 2026-12-03 new owner features are added to the Android app only | Haeul Yang |
+| Operator web dashboard | Web page at `/admin` served by the API: list owner applications with their verification results and other applications with the same business number, approve or reject; resolve menu item checks; approve or reject owners' bar info and contact phone changes; deactivate or reactivate a bar, remove its owner, or close and reopen it; reset the daily NTS check and certificate OCR counts. New applications and menu item checks are announced on Discord | Haeul Yang |
+| [Menu import pipeline](#25-menu-import-pipeline) | Background processing after upload or application approval: extraction (with a menu category for every line) → matching (rules S1–S3, LLM matching layer, embedding candidates) → draft menu diff; daily photo limits per account and for the server | Haeul Yang <br>(extraction and matching modules: Jinwoo Park) |
+| [AI modules](#26-ai-components) | Menu extraction (CLOVA OCR + Gemini 3.8 Flash through OpenRouter with a fallback route, prompt v2.2 with menu categories; PDF reading built but not yet connected to upload), business registration certificate reading (CLOVA OCR), name normalization, matching rules, LLM matching layer and embedding candidates, similar-products search step, evaluation set, regression fixtures | Jinwoo Park |
+| [Data storage](#23-data-model) | PostgreSQL: users, bars (with photos, hours, and operating exceptions), owner applications and bar owners, catalog (brands, products, aliases), published menus (with menu categories, sold-out marks and the last menu confirmation), bar change requests and closures, upload and extraction records, review drafts, and operator checks on menu items <br>S3: menu photos and bar photos | Haeul Yang <br>(catalog content: Jinwoo Park) |
+| Deployment & CI | EC2 with Caddy (HTTPS); systemd and a watchdog restart the API; UptimeRobot and a CloudWatch recovery alarm <br>GitHub Actions: backend tests and deployment (rolled back when not ready), the owner web build and upload, the owner web browser E2E test, the catalog seed, Android checks (lint, JVM tests with coverage, Compose UI tests on an emulator), and AI unit tests and the regression check <br>ONE store: Android releases | Haeul Yang (backend, owner web) <br>Hojin Nam (Android) <br>Jinwoo Park (AI) |
 
 ### 1.3 Key Data Flows
 
@@ -90,49 +102,50 @@ This section summarizes the main flows. The full sequence for menu import is in 
 
 **Whisky search (customer)**
 
-3. The app sends the search term, and the location if available, to `GET /api/search/bars`.
-4. The server normalizes the term and resolves it to catalog products (brand alias → product alias → partial match, stopping at the first step that finds a product). It returns the bars whose published menu includes those products, with price and pour-size options, the menu update date, and the distance. A popular-whisky card searches by `productId` instead of a term, and each search adds to the daily counts behind the popular-whisky list. When no alias matches, an optional similar-products step (TF-IDF embeddings, off on the deployed server) can suggest products for the user to choose. Search does not use an LLM.
+3. The app sends the search term to `GET /api/search/bars` with `includeSoldOut=true`. It does not send the user's location to the server.
+4. The server normalizes the term and resolves it to catalog products (brand alias → product alias → partial match, stopping at the first step that finds a product). It returns the bars whose published menu includes those products, with price and pour-size options and the menu update date. Bars where the whisky is sold out come after the bars selling it, marked as sold out. A popular-whisky card searches by `productId` instead of a term, and each search adds to the daily counts behind the popular-whisky list. When no alias matches, an optional similar-products step (TF-IDF embeddings, off on the deployed server) can suggest products for the user to choose. Search does not use an LLM.
 
 **Customer discovery (Android)**
 
-5. The search home offers locally stored recent queries and products from the popular-products API. An exact single product match can open its serving bars directly; other matched products are selected explicitly, keeping distinct ages and editions separate.
-6. Serving-bar results show the representative price and pour size, menu update date, and distance when available. The app offers price, distance (only with location), and latest-update sorting; the user's selection survives list/map switches and location changes. The selected bar opens its public detail and published menu.
-7. Home's **View Map** opens viewport-based discovery (`GET /api/search/map-bars`), not the old 1 km home carousel. The map searches registered names and addresses (`GET /api/search/bar-names`) and uses the device geocoder for other places. Map and bar-detail browsing work without location permission; a selected detail can open the single-bar map and copy its address.
+5. The search home offers locally stored recent queries and products from the popular-products API. The same search box also finds registered bars by name (`GET /api/search/bar-names`), shown in their own section; a bar opens its detail page. An exact single product match can open its serving bars directly; other matched products are selected explicitly, keeping distinct ages and editions separate.
+6. Serving-bar results show the representative price and pour size, menu update date, and distance when available; the app computes the distance on the device. The app offers price, distance (only with location), and latest-update sorting; the user's selection survives list/map switches and location changes. The selected bar opens its public detail and published menu: the menu in tabs by drink type, as a shelf of bottle illustrations (the default) or a list, with the searched whisky marked, and the bar info (hours with the next opening time, and the owner's contact phone if the owner agreed) in its own tab.
+7. Home's **View Map** opens viewport-based discovery. The app loads every active bar once (`GET /api/search/all-bars`) and finds the bars in the map area and the nearby bars on the device. The map searches registered names and addresses (`GET /api/search/bar-names`) and uses the device geocoder for other places. Map and bar-detail browsing work without location permission; a selected detail can open the single-bar map and copy its address.
 
 **Owner application and management (Android, owner web)**
 
-8. A signed-in user enters Owner from My Page, selects a new or an existing bar, and enters the business-registration number, representative name, and opening date, optionally prefilling them from a certificate photo. The applicant checks the values and submits an application; business verification alone does not grant management access. The owner web offers the same application to owners without an Android device.
+8. A signed-in user enters Owner from My Page, selects a new or an existing bar, and enters the business-registration number, representative name, and opening date, optionally prefilling them from a certificate photo. The applicant checks the values and submits an application; business verification alone does not grant management access. The owner web offers the same application to owners without an Android device (outside the project scope, with minimal features for owners on iOS).
 
 **Owner application review (server and operator web)**
 
-The server checks the business details with the NTS API before the applicant submits (an optional pre-check) and again on submission; an unavailable check leaves the application pending instead of rejecting it. An operator approves or rejects the application on the web dashboard at `/admin`. Approving a new-bar application creates the bar (its cover photo becomes the first bar photo), every approval links the applicant to the bar as its owner, and the menu photos attached to the application start processing right away.
+The server checks the business details with the NTS API before the applicant submits (an optional pre-check) and again on submission; an unavailable check leaves the application pending instead of rejecting it. An operator approves or rejects the application on the web dashboard at `/admin`. Approving a new-bar application creates the bar (its cover photo becomes the first bar photo), every approval links the applicant to the bar as its owner, and the menu photos attached to the application start processing right away. A new application or menu item check is announced to the team on Discord. On the same dashboard, operators approve or reject owners' changes to the bar name, address, location, and contact phone.
 
-9. The Owner account flow displays pending, approved, rejected, and canceled applications. Only approved bars appear in the management path, where the owner edits supported bar details, photos, operating hours and exceptions, and individual menu items including discounts and sold-out status.
-10. For photo-based menu additions, the Android picker validates up to 15 JPEG/PNG photos (10 MB each, 60 MB combined). The live Owner adapter uses the existing import API in `partial_update` mode, preserves the current menu, and can return to an unfinished import rather than submitting a duplicate.
-11. The app polls the import status; `ready_for_review` opens the line-review UI. The owner can select a catalog candidate, search the catalog, publish a whisky the catalog does not have without a product, mark a line as not a whisky, correct options, or exclude a line. The review in progress is saved on the server as a draft, so it can be resumed later. Before publishing, the app shows a review summary and requires explicit confirmation.
+9. The Owner account flow displays pending, approved, rejected, and canceled applications. Only approved bars appear in the management path, where the owner edits supported bar details, photos, operating hours and exceptions, and individual menu items including discounts and sold-out status (sale switches). A change to the bar name, address, or location is sent as a change request and applied after an operator approves it. The owner can also choose whether customers see the contact phone, hide the bar from customers for a while, close it (only an operator reopens a closed bar), and confirm that the menu is still current.
+10. For photo-based menu additions, the Android picker validates up to 15 JPEG/PNG photos (10 MB each, 60 MB combined); the server accepts up to 30 menu photos per account per day (`429` after that). The live Owner adapter uses the existing import API in `partial_update` mode, preserves the current menu, and can return to an unfinished import rather than submitting a duplicate.
+11. The app polls the import status; `ready_for_review` opens the line-review UI, which lists only the lines that need a check; lines the matching confirmed are not listed. The owner can select a catalog candidate, search the catalog, publish a whisky the catalog does not have without a product, mark a line as not a whisky, correct options, or exclude a line. The review in progress is saved on the server as a draft, so it can be resumed later. Before publishing, the app shows the whole menu once as a final check, laid out like the menu board; the owner can tap a line to fix it and then publishes.
 12. Android sends the decisions with `reviewVersion` through `POST /api/menu-imports/{id}/review-and-apply` and shows success only after server confirmation. The full option lists go in the same request, so no menu edits follow the publish; unrelated published items are not replaced. A whisky published without a product stays out of customer search until an operator links it to a product on the dashboard (menu item checks, spec 3.18).
 
 ### 1.4 Technology Stack & External Libraries
 
 | Area | Technologies |
 |---|---|
-| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Kotlin coroutines <br>Retrofit 2.11, OkHttp, Moshi <br>compileSdk 37, minSdk 26, targetSdk 36; one unified APK (no product flavors) |
+| Android | Kotlin 2.4, Jetpack Compose, Material 3, Navigation Compose, ViewModel, Kotlin coroutines <br>Retrofit 2.11, OkHttp, Moshi <br>compileSdk 37, minSdk 26, targetSdk 36; one unified APK (no product flavors) <br>Firebase BoM 35.2.0 (Analytics, Crashlytics), in release builds only; debug builds contain no Firebase code <br>Distributed on ONE store |
 | Backend | Python 3.12+, FastAPI, Uvicorn, SQLAlchemy 2, Alembic, psycopg 3, PyJWT, cryptography (business registration number encryption), boto3, Pillow, pypdfium2 (PDF menu pages, not yet connected to upload), python-multipart, httpx (CLOVA OCR and NTS calls), uv (package manager) |
 | Owner web | React 19, TypeScript, Vite 8; React Router, TanStack Query, openapi-fetch with types generated from the backend's OpenAPI document (openapi-typescript); supabase-js 2.119 for Google sign-in; plain CSS and CSS Modules on design tokens copied from the Android theme. Built by GitHub Actions and served by the API at `/owner/` |
 | Operator web | Static HTML, CSS, and JavaScript served by the API at `/admin`; supabase-js 2.45.4 (CDN) for Google sign-in; Kakao Maps JavaScript SDK for placing a new bar on approval |
 | Database | PostgreSQL 18 (local development, CI, and AWS RDS) |
-| AI | Naver CLOVA OCR (General, V2) and Google Gemini `gemini-3.5-flash-lite` (thinking level medium), google-genai SDK <br>`gemini-3.1-flash-lite` (thinking level low) for the LLM matching layer (on the server since Iteration 3) |
+| AI | Naver CLOVA OCR (General, V2), then `google/gemini-3.8-flash` through the OpenRouter API for menu extraction; fallback route `anthropic/claude-sonnet-5.5` on OpenRouter, then Google Gemini `gemini-3.5-flash-lite` (thinking level medium) on the Gemini API, google-genai SDK <br>`gemini-3.1-flash-lite` (thinking level low) for the LLM matching layer (on the server since Iteration 3, tool calling) |
 | Sign-in | Supabase Auth with the Google provider <br>Android: Credential Manager and Google ID for the Google token, Supabase Kotlin SDK 3.8 (`auth-kt`) for the session <br>Server: PyJWT verifies ES256 tokens with the project's public keys |
 | Maps and location | Kakao Maps SDK 2.15.2 for in-app maps; Google Play Services Location for the user's location; the Android platform Geocoder for place search on the map |
-| Infrastructure | AWS EC2 (Ubuntu 24.04), RDS, S3, Caddy (HTTPS), domain `bottlemap.o-r.kr` |
-| Testing | Android: JUnit 4 JVM unit tests, Compose instrumentation on an API 35 emulator, and separate JaCoCo coverage reports for JVM and instrumented tests. <br>Backend: pytest, pytest-cov. <br>AI: pytest, pytest-cov. <br>Owner web: Vitest with Testing Library on jsdom, MSW for the API. |
-| CI/CD (GitHub Actions) | **Android CI:** lint, JVM tests and JaCoCo coverage, one debug APK build (on a merge to `main`, a debug APK for the deployed server signed with the registered debug keystore instead), and API 35 Compose instrumentation/coverage in a separate workflow; inventory and skip checks. <br>**Backend CI/CD:** tests on pull requests and pushes to `main`, failing when tests are deleted or skipped without being listed in `backend/ci/test_policy.json` (a pull request's report lists the removed tests); a passing `main` is deployed to EC2 and checked against the commit reported by `/health`. <br>**Owner web CI/CD:** typecheck, tests, build, and a check that the generated API types match the backend's OpenAPI document on pull requests and pushes to `main`; on `main`, after the backend is deployed, the build is uploaded to EC2. <br>**AI CI:** the `ai/` tests, including the offline regression check on 15 labeled menu photos, on pull requests and pushes to `main`. <br>**Catalog seed:** a manual workflow that loads the catalog seed into the deployed database, with a dry run first. |
+| Infrastructure | AWS EC2 (Ubuntu 24.04), RDS, S3, Caddy (HTTPS), domain `bottlemap.o-r.kr` <br>systemd with a watchdog timer, a CloudWatch recovery alarm (SNS e-mail), and UptimeRobot (outside uptime check) <br>Discord webhook for operator alerts |
+| Monitoring and analytics | Firebase Analytics and Crashlytics in the app (opt-in) <br>Server request log in journald (method, route template, status, duration), summarized by `backend/scripts/request_stats.py` |
+| Testing | Android: JUnit 4 JVM unit tests (with Robolectric), Compose instrumentation on an API 35 emulator, and separate JaCoCo coverage reports for JVM and instrumented tests. <br>Backend: pytest, pytest-cov. <br>AI: pytest, pytest-cov. <br>Owner web: Vitest with Testing Library on jsdom, MSW for the API, and V8 coverage with committed thresholds. <br>End to end: Playwright 1.65 browser test of the owner flow (`e2e/`). <br>Load: a k6 script for the public search APIs (`backend/loadtest/`), run by hand. |
+| CI/CD (GitHub Actions) | **Android CI:** lint, JVM tests and JaCoCo coverage, one debug APK build (on a merge to `main`, a debug APK for the deployed server signed with the registered debug keystore instead), and API 35 Compose instrumentation/coverage in a separate workflow on pull requests; inventory and skip checks. <br>**Backend CI/CD:** tests on pull requests and pushes to `main`, failing when tests are deleted or skipped without being listed in `backend/ci/test_policy.json` (a pull request's report lists the removed tests); a passing `main` is deployed to EC2 and checked against the commit reported by `/health`. <br>**Owner web CI/CD:** typecheck, tests with coverage thresholds, build, and a check that the generated API types match the backend's OpenAPI document on pull requests and pushes to `main`; on `main`, after the backend is deployed, the build is uploaded to EC2. <br>**Owner web E2E:** the Playwright test on pull requests that change `e2e/`, the owner web, or the backend; it runs the API, a local Supabase stub, and the mock extractor on the runner. <br>**AI CI:** the `ai/` tests, including the offline regression check on 15 labeled menu photos, on pull requests and pushes to `main`. <br>**Catalog seed:** a manual workflow that loads the catalog seed into the deployed database, with a dry run first. |
 
 ### 1.5 Architectural Decisions & Rationale
 
 **1. AI results are never published directly; a person confirms them in a review step before the menu changes.**
 
-Extraction and matching can be wrong, and a wrong product or price on a published menu misleads customers. The published menu changes only through `review-and-apply`, which accepts per-line corrections (product, name, prices, rejected lines, ignored changes). The Iteration 3 Android Owner flow collects and validates per-line product decisions, option corrections and exclusions before the final submission; it does not publish merely because extraction finished. (See [2.5](#25-menu-import-pipeline).)
+Extraction and matching can be wrong, and a wrong product or price on a published menu misleads customers. The published menu changes only through `review-and-apply`, which accepts per-line corrections (product, name, prices, rejected lines, ignored changes). The Iteration 3 Android Owner flow collects and validates per-line product decisions, option corrections and exclusions before the final submission; it does not publish merely because extraction finished. In Iteration 5 the review lists only the lines that need a check, and before publishing the app shows the whole menu once as a final check, laid out like the menu board; this keeps a person's confirmation before every publish while cutting the owner's work. (See [2.5](#25-menu-import-pipeline).)
 
 **2. Menu imports are processed asynchronously, and the app checks the result by polling.**
 
@@ -140,11 +153,11 @@ AI processing takes much longer than a normal HTTP request, so it cannot finish 
 
 **3. Background processing runs inside the API process, without a separate queue or worker.**
 
-At demo scale this avoids running queue infrastructure. The cost is a single Uvicorn worker. An import that a server restart interrupts is resumed when the server starts again.
+At demo scale this avoids running queue infrastructure. The cost is a single Uvicorn worker. An import that a server restart interrupts is resumed when the server starts again. Because everything runs in one process, systemd restarts the API whenever it stops, and a watchdog restarts it after 3 failed readiness checks (`/health/ready`).
 
-**4. Menu extraction sends the photo together with CLOVA OCR lines to Gemini (hybrid), instead of the photo alone.**
+**4. Menu extraction sends the photo together with CLOVA OCR lines to Gemini 3.8 Flash through OpenRouter (hybrid), instead of the photo alone.**
 
-In Iteration 1 the vision LLM alone was adopted (0.996 item accuracy on the Iteration 1 set). On the larger Iteration 2 test set it reached 0.842, while the hybrid reached 0.995: OCR gives exact spellings and line positions, and the photo gives the layout. It is about 11 s slower per photo. The OCR line boxes also let the review screen show the part of the photo a line came from. (See [2.6](#26-ai-components).)
+In Iteration 1 the vision LLM alone was adopted (0.996 item accuracy on the Iteration 1 set). On the larger Iteration 2 test set it reached 0.842, while the hybrid reached 0.995: OCR gives exact spellings and line positions, and the photo gives the layout. It is about 11 s slower per photo. The OCR line boxes also let the review screen show the part of the photo a line came from. In Iteration 5 the model changed: the price errors on photos taken at an angle came from the model (`gemini-3.5-flash-lite` got between 9 and 24 of 26 cells right on the same photo from run to run), and Gemini 3.8 Flash, reached through OpenRouter, was the cheapest model with no wrong price in 15 runs of 5 hard photos. When it fails, the server tries Claude Sonnet 5.5 on OpenRouter and then `gemini-3.5-flash-lite` on the Gemini API. (See [2.6](#26-ai-components).)
 
 **5. Only deterministic lookups (exact alias and rules S1–S3) confirm a match. The LLM matching layer and the embedding step only propose candidates.**
 
@@ -160,11 +173,11 @@ The team does not run its own login or store passwords, and the backend never ha
 
 **8. Customer features are public; signing in is optional.**
 
-Search, popular whiskies, the map, bar menus and photos, and nearby bars need no account, so a first-time user can use the app right away.
+Search, popular whiskies, the map, the list of all bars, bar menus and photos, and nearby bars need no account, so a first-time user can use the app right away.
 
 **9. `main` is deployed automatically after CI passes. Data loads on the server run only from a manual GitHub Actions workflow, with a dry run first.**
 
-Every deployment is tested and its commit is checked against `/health`. The deploy, seed, and owner web upload SSH keys can each run only one fixed script on the server, so a leaked key cannot open a shell, and a dry run shows the changes before the real load.
+Every deployment is tested and its commit is checked against `/health`; a deployment that does not become ready (`/health/ready`) is rolled back to the previous commit. The deploy, seed, and owner web upload SSH keys can each run only one fixed script on the server, so a leaked key cannot open a shell, and a dry run shows the changes before the real load.
 
 **10. Review submission and publishing run in one `SERIALIZABLE` transaction.**
 
@@ -172,7 +185,7 @@ A review is applied completely or not at all, concurrent requests cannot publish
 
 **11. The backend reaches external AI services and photo storage only through small interfaces of its own (`MenuExtractor`, `MatchingLLM` and `ToolLLM`, `CertificateOcr`, `ImageStorage`). A setting picks the implementation.**
 
-The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. The LLM matching layer and the business certificate reading added in Iteration 3 follow the same pattern. (See [2.2](#22-backend-design).)
+The upload and processing code never depends on a specific provider, so a provider can be swapped by adding an implementation. This let the team build the whole menu import flow with a mock extractor before Gemini was connected, move photos from local disk to S3 at deployment by changing a setting, and run tests with fakes that never call the real APIs. The LLM matching layer and the business certificate reading added in Iteration 3 follow the same pattern. In Iteration 5 the OpenRouter extractor was added as another `MenuExtractor`, and the Discord notice to operators sits behind an `AdminNotifier` interface. (See [2.2](#22-backend-design).)
 
 **12. One Android APK contains both Customer and Owner, with Owner entered through My Page.**
 
@@ -184,7 +197,7 @@ Compose screens observe ViewModel state, while repositories isolate backend call
 
 **14. Map discovery is viewport-based, while distance is optional and permission-dependent.**
 
-The home screen opens the map rather than an automatic 1 km nearby-bar carousel. The Android location source requests a current fix only with permission and does not store location history. Result comparison and map exploration remain available without a usable fix; distance ordering is not offered without location. The map fetches registered bars for its visible area. (See [2.1](#21-android-app-design).)
+The home screen opens the map rather than an automatic 1 km nearby-bar carousel. The Android location source requests a current fix only with permission and does not store location history. Result comparison and map exploration remain available without a usable fix; distance ordering is not offered without location. Since Iteration 5 the app loads every active bar once (`GET /api/search/all-bars`, kept for 60 seconds) and finds the bars in the map area, the nearby bars, and the distances on the device; search requests carry no location. So the customer's coordinates never reach the server, and moving the map sends no request. (See [2.1](#21-android-app-design).)
 
 **15. Owners publish a whisky the catalog does not have without a product; only operators change the catalog.**
 
@@ -192,7 +205,19 @@ An owner cannot tell whether the catalog already has a product, and operators ju
 
 **16. The owner web is a separate browser client of the same API, served by the backend at `/owner/`.**
 
-Owners without an Android device need the owner features too. Using the same API means the web adds no backend behavior of its own, and serving it from the same origin needs no CORS and deploys as static files. The Android logic is ported to TypeScript by hand instead of sharing code, and the web keeps its own Supabase session, separate from the operator dashboard on the same origin.
+Owners without an Android device need the owner features too. Using the same API means the web adds no backend behavior of its own, and serving it from the same origin needs no CORS and deploys as static files. The Android logic is ported to TypeScript by hand instead of sharing code, and the web keeps its own Supabase session, separate from the operator dashboard on the same origin. The owner web is outside the project scope: it is kept with minimal features for owners on iOS, and since 2026-12-03 new owner features are added to the Android app only.
+
+**17. An owner's change to the bar name, address, location, or contact phone takes effect only after an operator approves it.**
+
+These values go straight to customer search and the map, so a wrong or misused change would mislead customers at once. The owner sends a change request, and an operator approves or rejects it on the dashboard; one request per bar can be pending. Photos, opening hours, and the menu are still changed by the owner directly. (See [2.4](#24-api-specification).)
+
+**18. Sold-out items are shown as sold out instead of being hidden.**
+
+A UAT tester said hiding a sold-out item helps less than showing it (Testing Documentation 5.2, C1). Search returns bars where the whisky is sold out after the bars selling it, marked as sold out, and the bar menu shows sold-out items marked "품절" (`includeSoldOut`). The customer still learns which bars usually serve the whisky.
+
+**19. AI on the server can be switched off, and its use has daily limits.**
+
+AI menu extraction can be turned off with `MENU_EXTRACTOR=off` and LLM matching with `MATCHING_LLM_ENABLED=false`, each followed by a restart; owners can still enter menus by hand, so a failing or costly AI stops without stopping the service. Each account can upload up to 30 menu photos a day (`429` after that), and the server sends at most 300 photos a day through OpenRouter, reading the rest with the cheaper Gemini model. (See `backend/DEPLOY.md` section 7.)
 
 ---
 
@@ -200,7 +225,7 @@ Owners without an Android device need the owner features too. Using the same API
 
 ### 2.1 Android App Design
 
-The app is a single-activity Kotlin app built with **Jetpack Compose** and Material 3. It follows MVVM: screens render state, ViewModels hold it, and repositories talk to the backend and device services. Iteration 3 uses **one APK** for customers and approved bar owners. All users start in Customer; the Owner entry is in My Page after Google sign-in. There is no `customer`/`developer` product-flavor split or production mode-selection screen.
+The app is a single-activity Kotlin app built with **Jetpack Compose** and Material 3. It follows MVVM: screens render state, ViewModels hold it, and repositories talk to the backend and device services. Iteration 3 uses **one APK** for customers and approved bar owners. All users start in Customer; the Owner entry is in My Page after Google sign-in. There is no `customer`/`developer` product-flavor split or production mode-selection screen. Since Iteration 5, release builds also include Firebase Analytics and Crashlytics, which send data only after the user agrees; debug builds contain no Firebase code.
 
 #### Layered Structure
 
@@ -208,12 +233,13 @@ The app is a single-activity Kotlin app built with **Jetpack Compose** and Mater
 
 | Layer | Responsibility | Main classes |
 |---|---|---|
-| UI | Compose screens, navigation, input validation, and visible `Loading`, `Empty`, `Error`, `Retry`, and success states. | Customer: `CustomerP18Home`, `CustomerP18Results`, `CustomerP18Explore`, `BarDetailScreen`, `BarLocationMapScreen`; account: `AccountScreens`; Owner: `OwnerOnboardingScreen`, `OwnerManagementHomeScreen`, `OwnerInfoHtmlV4Screen`, `OwnerPhotoHtmlV4Screen`, `OwnerManualMenuScreen`, `OwnerMenuPhotoSelectionScreen`, `PhotoReviewScreen` |
+| UI | Compose screens, navigation, input validation, and visible `Loading`, `Empty`, `Error`, `Retry`, and success states. | Customer: `CustomerP18Home`, `CustomerP18Results`, `CustomerP18Explore`, `BarDetailScreen`, `BarLocationMapScreen`; account: `AccountScreens`; Owner: `OwnerOnboardingScreen`, `OwnerManagementHomeScreen`, `OwnerInfoHtmlV4Screen`, `OwnerPhotoHtmlV4Screen`, `OwnerManualMenuScreen`, `OwnerMenuPhotoSelectionScreen`, `PhotoReviewScreen`; Iteration 5: `CustomerUnifiedSearch`, `CustomerP18MenuTabs`, `OwnerBarBasicInfoScreen`, `OwnerStoreSettingsScreen`, `OwnerMenuSwitchList`, `FinalCheckBoard`, `ProblemReport` |
 | ViewModel and state | Retains screen state, launches and cancels requests, and maps repository results to UI. Saved state preserves selected products, sorting, review inputs, and navigation context as appropriate. | `P18PopularViewModel`, `P18SearchViewModel`, `P18ExploreViewModel`, `BarDetailViewModel`, `AuthViewModel`, `OwnerMockViewModel`, `PhotoReviewViewModel`; the Owner ViewModel name predates the production adapter. |
-| Data | Encapsulates backend, login, local recent queries, owner approval and menu data, photo preparation, and device location. Real Owner data is adapted to the existing screen models in memory, not written to mock preferences. | `CustomerRepository`, `BackendMapBarsRepository`, `BackendBarNameSearchSource`, `AndroidMapPlaceSearchSource`, `AndroidNearbyLocationSource`, `AuthRepository`, `OwnerRepository`, `LiveOwnerScreenRepository`, `LivePhotoReviewRepository`, `PendingReviewDraftStore`, `ImageUploadPreparer`, `OwnerMenuPhotoStore` |
-| Network | Retrofit interfaces and response DTOs; `ApiClient` converts backend and connectivity failures into UI-handled errors. | `BottleMapApi`, `OwnerApi`, `ApiClient`, `ApiModels`, `OwnerApiModels`, `OwnerLiveModels` |
+| Data | Encapsulates backend, login, local recent queries, owner approval and menu data, photo preparation, and device location. Real Owner data is adapted to the existing screen models in memory, not written to mock preferences. | `CustomerRepository`, `BackendMapBarsRepository`, `BackendBarNameSearchSource`, `AndroidMapPlaceSearchSource`, `AndroidNearbyLocationSource`, `AuthRepository`, `OwnerRepository`, `LiveOwnerScreenRepository`, `LivePhotoReviewRepository`, `PendingReviewDraftStore`, `ImageUploadPreparer`, `OwnerMenuPhotoStore`; Iteration 5: `AllBarsRepository` (all active bars, kept for 60 seconds), `OwnerBarChange`, `OwnerPhoneVisibility`, `UserPrivacySettings`, `ThemePreference` |
+| Network | Retrofit interfaces and response DTOs; `ApiClient` converts backend and connectivity failures into UI-handled errors. | `BottleMapApi`, `OwnerApi`, `ApiClient`, `ApiModels`, `OwnerApiModels`, `OwnerLiveModels`, `OwnerBarChangeDtos` |
+| Telemetry (Iteration 5) | Sends the app events and crash reports only with the user's consent; every parameter is an enum, a Boolean or a bucket, and API errors carry the endpoint template, never an ID or a query. | `Telemetry`, `TelemetryPayload`, `ConsentTelemetry`, `ApiEndpoint`, `PlatformTelemetry` (Firebase in release builds, a no-op otherwise) |
 
-Dependencies are wired by hand. `Repositories` shares the Customer repository, and `OwnerRuntime` supplies the **`LiveOwnerScreenRepository`** to the Owner ViewModel and creates a new one when the signed-in account changes. `LocalOwnerMockRepository` remains a test/fixture implementation, not the production data source. The approved dark-first Cocoa Charcoal palette, spacing, sizes and typography roles are defined in `ui/theme/Tokens.kt`; `BottleMapTheme` supplies Material 3 colors. The current theme uses generic Android serif/sans-serif fallbacks rather than bundling the design-baseline Bookk Myungjo and Pretendard fonts.
+Dependencies are wired by hand. `Repositories` shares the Customer repository, and `OwnerRuntime` supplies the **`LiveOwnerScreenRepository`** to the Owner ViewModel and creates a new one when the signed-in account changes. `LocalOwnerMockRepository` remains a test/fixture implementation, not the production data source. The approved dark-first Cocoa Charcoal palette, spacing, sizes and typography roles are defined in `ui/theme/Tokens.kt`; `BottleMapTheme` supplies Material 3 colors. The current theme uses generic Android serif/sans-serif fallbacks rather than bundling the design-baseline Bookk Myungjo and Pretendard fonts. Iteration 5 added a light theme: `BottleMapColors` and `BottleMapTextSize` hold both palettes and the text sizes, the app follows the phone's dark-mode setting by default, and `ThemePreference` keeps a theme the user picks in My Page. `BrandBottles` maps each catalog brand to a bottle illustration for the customer menu shelves.
 
 #### Navigation
 
@@ -227,14 +253,18 @@ flowchart LR
     MAP -->|barId| DETAIL
     HOME --> ACCOUNT["customer/account"]
     ACCOUNT --> LOGIN["customer/login<br/>Google"]
+    ACCOUNT --> REPORT["problem report<br/>Google Forms in the browser"]
     ACCOUNT -->|signed in / Owner entry| OWNER["owner graph<br/>registration / status"]
     OWNER -->|approved bar| MGR["management home"]
     MGR --> INFO["information / hours / photos"]
+    INFO --> CHANGE["change request<br/>name / address / location / phone"]
+    MGR --> SETTINGS["store settings<br/>hide / close"]
     MGR --> MENU["manual menu / discounts / sold-out"]
     MGR --> PICK["photo selection"]
     PICK --> JOB["upload / AI processing"]
     JOB --> REVIEW["line review / candidates / options"]
-    REVIEW --> PUBLISH["confirmation / published or error"]
+    REVIEW --> FINAL["final check board"]
+    FINAL --> PUBLISH["published or error"]
 ```
 
 `BottleMapNavHost` owns the Customer graph and calls `registerVariantRoutes` for the Owner graph. Search results receive a query or a canonical `productId`; a popular-product card uses the latter directly. A unique exact alias match skips product choice, but an ambiguous or partial match requires an explicit product selection. `SavedStateHandle` carries refresh signals when a selected bar or product is no longer available. Back navigation retains the relevant query, selected product, explicit sorting, map/list mode and chosen bar. Bar Location can reuse the matching Bar Detail ViewModel. Owner routes are grouped by registration, management and photo review; stale navigation is guarded during rapid management/preview switches.
@@ -242,43 +272,44 @@ flowchart LR
 #### Key Behaviors
 
 **Customer flow**
-1. `CustomerP18Home` opens on a whisky search field. It checks the 1–100 character input, keeps up to eight recent search terms on the device, fetches popular products independently with loading/error handling, and provides **View Map**. The Iteration 2 automatic nearby-bar carousel is no longer part of Home.
-2. `P18SearchViewModel` and `CustomerP18Results` query `GET /api/search/bars`. A unique exact alias result can lead directly to a bar list; other candidates require choosing the canonical whisky. The screen distinguishes an unrecognized product, a known product with no currently serving bars, and a request failure, and prevents stale replies from overwriting a newer search.
-3. Serving-bar cards show a representative option's **actual price and pour size** (30 ml if present, otherwise the option closest to 30 ml), bar information, update date, and available distance. Sorting offers price, location-dependent distance, and latest menu update. The selected sort is retained when location arrives later, across list/map switches, and on return from Bar Detail. Map and list views refer to the same selected product and bar.
-4. Bar Detail loads `GET /api/bars/{barId}/menu` and shows the available photos, description, tags, contact/address, operating hours or closure, and published menu. The UI supports a within-menu search, price/size options, current discounts, and availability rules. It distinguishes missing fields or unpublished menus from loading errors, supports retry, and opens a checked single-bar Kakao map or copies the address with feedback.
-5. `CustomerP18Explore` loads bars for the visible Kakao map bounds through `GET /api/search/map-bars` and synchronizes selectable markers with a list. Search uses `GET /api/search/bar-names` before the device geocoder for other places. Too-wide, empty, no-place, location-denied and network-error states have separate guidance. Location is optional; the map keeps its camera and selected state when the user returns from details.
+1. `CustomerP18Home` opens on a whisky search field. It checks the 1–100 character input, keeps up to eight recent search terms on the device, fetches popular products independently with loading/error handling, and provides **View Map**. The Iteration 2 automatic nearby-bar carousel is no longer part of Home. On first launch the app asks the user to confirm being an adult in a dialog and offers the optional usage-data choice.
+2. `P18SearchViewModel` and `CustomerP18Results` query `GET /api/search/bars`. A unique exact alias result can lead directly to a bar list; other candidates require choosing the canonical whisky. The screen distinguishes an unrecognized product, a known product with no currently serving bars, and a request failure, and prevents stale replies from overwriting a newer search. Search sends `includeSoldOut=true` and no location. `CustomerUnifiedSearch` also shows the registered bars whose name matches (`GET /api/search/bar-names`) in their own section; a bar opens its detail.
+3. Serving-bar cards show a representative option's **actual price and pour size** (30 ml if present, otherwise the option closest to 30 ml), bar information, update date, and available distance, which the app computes on the device. Bars where the whisky is sold out come after the bars selling it, marked as sold out. Sorting offers price, location-dependent distance, and latest menu update. The selected sort is retained when location arrives later, across list/map switches, and on return from Bar Detail. Map and list views refer to the same selected product and bar.
+4. Bar Detail loads `GET /api/bars/{barId}/menu` and shows the available photos, description, tags, contact/address, operating hours or closure, and published menu. The UI supports a within-menu search, price/size options, current discounts, and availability rules. It distinguishes missing fields or unpublished menus from loading errors, supports retry, and opens a checked single-bar Kakao map or copies the address with feedback. Since Iteration 5 the page has two tabs, the menu and the bar info (`CustomerP18MenuTabs`, mockup 14). The menu is split by the drink type the server gives each line: whiskies and other spirits as shelves of bottle illustrations swiped left and right (the default) or a list, opened at the searched whisky; cocktails as blocks with a glass icon; and food as a list. Sold-out items are marked "품절". The bar info tab shows the hours with the next opening time, and the owner's contact phone when the bar has none and the owner agreed.
+5. `CustomerP18Explore` shows the bars in the visible Kakao map bounds and synchronizes selectable markers with a list. Since Iteration 5 `AllBarsRepository` loads every active bar once (`GET /api/search/all-bars`, kept in memory for 60 seconds) and the app filters the map bounds and the nearby radius on the device, so no customer coordinates are sent. Search uses `GET /api/search/bar-names` before the device geocoder for other places. Too-wide, empty, no-place, location-denied and network-error states have separate guidance. Location is optional; the map keeps its camera and selected state when the user returns from details.
 
 **Sign-in (optional)**
 - `AuthViewModel` signs in with Google through Credential Manager and Supabase Auth, then synchronizes the account through `GET /api/me`. The session is restored or refreshed by the Supabase SDK. Guest search, map and public bar details do not require a login.
 - My Page shows Guest or signed-in account state, handles sign-in cancellation and failure, and checks the signed-in user's Owner relationship before showing the Owner entry. Owner API calls use the Supabase access token; after a `401`, the Owner repository refreshes the session and retries once. It does not obtain a temporary operator token in the normal Owner flow.
+- My Page also holds the usage-data switch (`UserPrivacySettings`, Analytics and Crashlytics together), the theme button, and "문제 신고하기", which opens the problem report form in the browser with only the app version and the device model filled in.
 
 **Owner registration and approval**
 1. From My Page, the signed-in user opens `OwnerOnboardingScreen` and selects an existing bar claim or a new-bar application. The form collects the business-registration number, representative name and opening date, with optional certificate-photo OCR for prefilling. The applicant reviews and corrects recognized values before verification and submission.
-2. The application collects the supported bar information, contact details, and photos as required by the selected path. For new bars, the Android adapter stages the chosen cover image privately and can reconnect it to the existing application after an interrupted upload. Retrying a photo upload does not create a second application.
+2. The application collects the supported bar information, contact details, and photos as required by the selected path. The applicant also chooses whether customers may see the contact phone when the bar has none (`OwnerPhoneVisibility`). For new bars, the Android adapter stages the chosen cover image privately and can reconnect it to the existing application after an interrupted upload. Retrying a photo upload does not create a second application.
 3. Application status remains separate from business-information verification: pending, approved, rejected and canceled are displayed with their available next actions. A successful business check does **not** grant Owner privileges. The management path shows only server-authorized bars after approval.
 
 **Owner bar and menu management**
-1. `OwnerManagementHomeScreen` opens the selected approved bar. The Owner screens edit supported public information, tags, photos, normal hours and temporary operating exceptions. The gallery uses server-confirmed add/delete/reorder operations; failed writes must not appear as saved changes.
-2. `OwnerManualMenuScreen` supports catalog search or a typed name added without a product, serving sizes and prices, sale discounts, sold-out/restored status, and deliberate destructive actions. The adapter carries the current menu version to the backend and reloads confirmed data after a write. Conflicts and an active import lead to correction, refresh or resume rather than silently discarding unrelated items.
+1. `OwnerManagementHomeScreen` opens the selected approved bar. The Owner screens edit supported public information, tags, photos, normal hours and temporary operating exceptions. The gallery uses server-confirmed add/delete/reorder operations; failed writes must not appear as saved changes. Since Iteration 5 a change to the bar name, address, location, or contact phone is sent as a change request (`OwnerBarBasicInfoScreen`): the screen shows the pending request, which customers do not see until an operator approves it, and lets the owner cancel it or read the reason for a rejection. `OwnerStoreSettingsScreen` hides the bar from customers for a while and shows it again, or closes it, which ends the owner's management.
+2. `OwnerManualMenuScreen` lists the menu with a sale switch on each item (`OwnerMenuSwitchList`, mockup 9), filtered by 전체, 판매 중 and 품절, with an undo snackbar after each change and an add button. It supports catalog search or a typed name added without a product, serving sizes and prices, sale discounts, sold-out/restored status, and deliberate destructive actions. The adapter carries the current menu version to the backend and reloads confirmed data after a write. Conflicts and an active import lead to correction, refresh or resume rather than silently discarding unrelated items.
 3. The Owner can confirm the freshness of published menu information without changing individual menu items. The Customer preview remains distinct from the Owner editor.
 
 **Photo import, line review, and publishing**
 1. `OwnerMenuPhotoSelectionScreen` accepts up to **15 JPEG/PNG images** (10 MB each, 60 MB combined), from the gallery or camera, with order/selection preview and client validation. `ImageUploadPreparer` handles readable content, orientation and resizing. The normal Owner flow uses `partial_update`: it adds reviewed changes without offering full-menu replacement.
 2. `LiveOwnerScreenRepository` uses `OwnerRepository` to upload and poll the server import. An active import is reopened instead of duplicated, while processing and failed extraction have separate screens and next actions. The existing input/review Compose models are reused through an in-memory adapter; production user or business data is not written to fixture preferences.
-3. `PhotoReviewScreen` displays the extraction summary and each line's proposed product and option information, using the OCR `sourceBox` when available for photo context. The owner can accept or change a candidate, search the catalog, publish a whisky the catalog does not have without a product, mark a line as not a whisky, correct price/size information, or exclude a line. Decisions are saved on the server as a review draft (spec 5.9); `PendingReviewDraftStore` keeps a private copy on the device until the server confirms each save. Missing or uncertain decisions block publication until resolved.
-4. Before publishing, the app presents the proposed changes for an explicit confirmation, sends `reviewVersion` and review decisions, and reports success only after the server applies them. An outdated review is reloaded. The full option lists go in the same request, so no menu edits follow the publish. When whiskies were published without a product, the app says they appear in search after an operator's check.
+3. `PhotoReviewScreen` displays the extraction summary and, since Iteration 5, only the lines that need a check, with each line's proposed product and option information, using the OCR `sourceBox` when available for photo context. The owner can accept or change a candidate, search the catalog, publish a whisky the catalog does not have without a product, mark a line as not a whisky, correct price/size information, or exclude a line. Decisions are saved on the server as a review draft (spec 5.9); `PendingReviewDraftStore` keeps a private copy on the device until the server confirms each save. Missing or uncertain decisions block publication until resolved.
+4. Before publishing, `FinalCheckBoard` shows the reviewed menu as it will be published, one menu board per photo (mockup 12); tapping a line returns to its review card. It replaces the earlier confirmation sheet. The app then sends `reviewVersion` and review decisions, and reports success only after the server applies them. An outdated review is reloaded. The full option lists go in the same request, so no menu edits follow the publish. When whiskies were published without a product, the app says they appear in search after an operator's check.
 
 #### Configuration & Errors
 
-- The backend URL is a build setting (`-PBOTTLEMAP_API_BASE_URL=...`). Debug builds default to the emulator's host address and release builds to an intentionally invalid placeholder unless configured. Kakao native key, Supabase URL/publishable key and Google web client ID are build settings, not committed credentials.
+- The backend URL is a build setting (`-PBOTTLEMAP_API_BASE_URL=...`). Debug builds default to the emulator's host address and release builds to an intentionally invalid placeholder unless configured. Kakao native key, Supabase URL/publishable key and Google web client ID are build settings, not committed credentials. `BOTTLEMAP_RELEASE_CHANNEL` (`dev`, `alpha`, `beta`, or `release`) becomes the `release_channel` user property, and `android/versioning.gradle.kts` gives every build a higher `versionCode`, so a release always installs over the previous one. Firebase is compiled in only for a release build with `google-services.json`; debug builds and CI use a no-op telemetry implementation.
 - `ApiClient` maps HTTP failures to `BottleMapApiException` with backend error codes and maps connectivity failures to `NETWORK_ERROR`. Screens retain user input or the last confirmed data and show actionable recovery. Owner session changes clear stale Owner snapshots; failed writes do not update public data optimistically. Debug HTTP logging omits location-bearing nearby/map URLs.
-- Android CI runs lint, local JUnit 4 tests with a JaCoCo report, and **one** debug APK build. A separate GitHub Actions workflow runs Compose UI instrumentation on an API 35 emulator and produces instrumentation JaCoCo coverage; both test paths enforce the expected test inventory and skip policy. These checks do not by themselves prove live-server or physical-device integration.
+- Android CI runs lint, local JUnit 4 tests with a JaCoCo report, and **one** debug APK build. A separate GitHub Actions workflow runs Compose UI instrumentation on an API 35 emulator on pull requests and produces instrumentation JaCoCo coverage; both test paths enforce the expected test inventory and skip policy. These checks do not by themselves prove live-server or physical-device integration.
 
 ### 2.2 Backend Design
 
 The backend is a Python 3.12+ **FastAPI** service backed by PostgreSQL through SQLAlchemy 2. It runs as a single Uvicorn process that handles HTTP requests from the Android app, the owner web, and the operator web dashboard (whose static files it also serves at `/owner/` and `/admin`): it validates input, reads and writes the database, and stores menu and bar photos.
 
-Menu import processing (extraction, matching, and the draft menu diff) is slow and calls external AI services (CLOVA OCR and Gemini), so it is kept out of the HTTP request path. The upload request schedules it as a FastAPI background task in the same process and returns right away (see [2.5 Menu Import Pipeline](#25-menu-import-pipeline)). Processing is one function that the API only schedules, so it can later move to a separate worker or a job queue without changing the pipeline.
+Menu import processing (extraction, matching, and the draft menu diff) is slow and calls external AI services (CLOVA OCR, OpenRouter, and Gemini), so it is kept out of the HTTP request path. The upload request schedules it as a FastAPI background task in the same process and returns right away (see [2.5 Menu Import Pipeline](#25-menu-import-pipeline)). Processing is one function that the API only schedules, so it can later move to a separate worker or a job queue without changing the pipeline.
 
 #### Layered Structure
 
@@ -286,11 +317,11 @@ Menu import processing (extraction, matching, and the draft menu diff) is slow a
 
 | Layer | Responsibility | Rule |
 |---|---|---|
-| API | HTTP routing, request/response validation, token verification (Supabase or temporary login) and permissions from the database, choosing adapters by configuration | Contains no business rules: a route parses the request, calls a service, and returns a schema. Converts between camelCase JSON and internal objects. |
-| Service | Business logic: menu upload and processing, draft diff, review validation, publishing, review drafts, operator menu item checks, search and popular whiskies, owner applications and approval with daily check limits, bar information, photos and hours, owner menu editing | Owns transaction boundaries. Takes plain arguments (session, storage, extractor) and raises `ApiError` instead of reading HTTP objects; only `start_processing` uses FastAPI, to schedule the background task. |
-| Matching & extraction | Name normalization, product resolution against the catalog (exact alias, rules S1–S3, the LLM matching layer and embedding candidates, linking guards, and rematching of renamed lines), and the extraction module (Gemini alone or CLOVA OCR + Gemini, with prompt v1 or v2) | No database writes. Matching reads the catalog through a small `CatalogLookup` interface (database or in-memory), so the same code runs in the API, scripts, and evaluations. |
+| API | HTTP routing, request/response validation, token verification (Supabase or temporary login) and permissions from the database, choosing adapters by configuration, one request-log line per request (route template, status, duration) | Contains no business rules: a route parses the request, calls a service, and returns a schema. Converts between camelCase JSON and internal objects. |
+| Service | Business logic: menu upload and processing, draft diff, review validation, publishing, review drafts, operator menu item checks, search and popular whiskies, owner applications and approval with daily check limits, bar information, photos and hours, owner menu editing; Iteration 5: bar change requests and their approval, closing and reopening a bar, contact phone consent, menu categories, the daily menu photo limits, and notices to operators | Owns transaction boundaries. Takes plain arguments (session, storage, extractor) and raises `ApiError` instead of reading HTTP objects; only `start_processing` uses FastAPI, to schedule the background task. |
+| Matching & extraction | Name normalization, product resolution against the catalog (exact alias, rules S1–S3, the LLM matching layer and embedding candidates, linking guards, and rematching of renamed lines), and the extraction module (Gemini alone or CLOVA OCR + Gemini, with prompt v1 or v2; since Iteration 5, CLOVA OCR + OpenRouter with a fallback route, prompt v2.2 with menu categories, and the facing-page guard) | No database writes. Matching reads the catalog through a small `CatalogLookup` interface (database or in-memory), so the same code runs in the API, scripts, and evaluations. |
 | Data | ORM models and database sessions | Mirrors the logical schema in [2.3 Data Model](#23-data-model); schema changes go through Alembic. |
-| Adapters | External providers: photo storage, AI extraction, the matching LLM, certificate OCR, embeddings, the NTS business check, and Supabase signing keys | Hidden behind small interfaces (`MenuExtractor`, `ImageStorage`, `MatchingLLM`, `ToolLLM`, `CertificateOcr`, `EmbeddingProvider`, `BusinessVerifier`) so providers can be replaced and faked in tests. The signing keys are cached for ten minutes, and refetches are at least 30 seconds apart. |
+| Adapters | External providers: photo storage, AI extraction (Gemini, or OpenRouter since Iteration 5), the matching LLM, certificate OCR, embeddings, the NTS business check, Supabase signing keys, and the Discord notice to operators | Hidden behind small interfaces (`MenuExtractor`, `ImageStorage`, `MatchingLLM`, `ToolLLM`, `CertificateOcr`, `EmbeddingProvider`, `BusinessVerifier`, `AdminNotifier`) so providers can be replaced and faked in tests. The signing keys are cached for ten minutes, and refetches are at least 30 seconds apart. |
 
 #### Package Layout
 
@@ -300,19 +331,23 @@ backend/
 ├── ci/                       # test_policy.json and check_test_report.py: fail on deleted or skipped tests
 ├── app/
 │   ├── main.py               # FastAPI app; checks extractor, storage, matching and Supabase settings at start-up;
-│   │                         #   resumes interrupted imports; access-log filter; mounts /admin and /owner
+│   │                         #   resumes interrupted imports; access-log filter and request log; mounts /admin, /owner and /privacy
 │   ├── web_pages.py          # What /admin and /owner share: Content-Security-Policy and config.js with public settings
 │   ├── admin/                # Operator web dashboard: static page served at /admin
 │   ├── owner_web/            # Serves the owner web build (OWNER_WEB_DIR) at /owner
+│   ├── privacy/              # The privacy policy, a static page at /privacy
 │   ├── api/
 │   │   ├── router.py         # Collects all route modules
 │   │   ├── deps.py           # Picks the extractor, image storage, matching LLM, certificate OCR and NTS verifier from settings
 │   │   └── routes/
-│   │       ├── health.py         # GET /health (status and running commit)
+│   │       ├── health.py         # GET /health (status and running commit), GET /health/ready (database check)
 │   │       ├── auth.py           # POST /api/auth/temp-login (temporary login for development)
 │   │       ├── users.py          # GET/PATCH /api/me, GET /api/me/bars
 │   │       ├── bars.py           # Bar detail and update, owner removal, operating exception, owner menu edits,
-│   │       │                     #   sold-out and confirm, bar photos; public bar menu; upload history
+│   │       │                     #   sold-out and confirm, bar photos; public bar menu; upload history;
+│   │       │                     #   close (owner or operator) and reopen (operator)
+│   │       ├── bar_change_requests.py  # Owner change requests (name, address, location, phone): create, list,
+│   │       │                          #   cancel, dismiss; operator list, approve, reject
 │   │       ├── bar_photos.py     # Public bar photo files and thumbnails
 │   │       ├── owner_applications.py  # Apply, business pre-check, cover/menu photos, cancel; operator list,
 │   │       │                          #   approve, reject, re-check
@@ -321,7 +356,7 @@ backend/
 │   │       ├── menu_checks.py    # Operator menu item checks: list and resolve
 │   │       ├── request_limits.py # Operator reset of the daily NTS check and certificate OCR counts
 │   │       ├── catalog.py        # Brand/product search for reviewers (operators and owners)
-│   │       ├── search.py         # Public search: products, popular whiskies, nearby bars, map area, bar names
+│   │       ├── search.py         # Public search: products, popular whiskies, nearby bars, map area, all bars, bar names
 │   │       └── media.py          # Photo files for local development storage
 │   ├── schemas/              # Pydantic request/response models (camelCase)
 │   ├── core/
@@ -331,33 +366,38 @@ backend/
 │   │   ├── auth_config.py    # Supabase URL, audience and allowed algorithms
 │   │   ├── tokens.py         # Temporary-login token issuer and lifetime
 │   │   ├── access_log.py     # Removes location parameters from the access log
+│   │   ├── request_log.py    # One line per request: method, route template, status, duration (no query or body)
 │   │   ├── business_number.py  # Business registration number format and check digit
 │   │   ├── business_number_crypto.py  # Encryption and lookup hash of stored business registration numbers
 │   │   ├── normalize.py      # Name normalization shared by matching and search
 │   │   ├── pagination.py     # Cursor encoding for list APIs
 │   │   └── version.py        # Running commit reported by /health
 │   ├── db/                   # DeclarativeBase, engine and sessions
-│   ├── models/               # ORM models: user, bar, catalog, menu, menu_check, menu_import, owner, search_count
+│   ├── models/               # ORM models: user, bar, bar_change_request, catalog, menu, menu_check, menu_import, owner, search_count
 │   ├── services/             # Business logic: upload, processing, draft diff, review, publish, search, popular whiskies,
 │   │                         #   nearby and map bars, bars, owner applications and approval, business check,
 │   │                         #   bar photos, hours and exceptions, owner menu edits, review drafts, menu item checks,
-│   │                         #   request limits, users
+│   │                         #   request limits, users; bar change requests, bar closure, customer phone, menu types,
+│   │                         #   the OpenRouter daily photo budget, notices to operators
 │   ├── matching/             # Product resolution against the catalog: exact alias, rules S1–S3, LLM matching layer (M3a or tool calling), embedding candidates,
 │   │                         #   linking guards, rematching of renamed lines, reviewer pick check
-│   ├── extraction/           # Extraction with Gemini or CLOVA OCR + Gemini: prompts (v1, v2), output schema, validation;
+│   ├── extraction/           # Extraction with Gemini or CLOVA OCR + Gemini: prompts (v1, v2, v2.1, v2.2), output schema, validation;
+│   │                         #   the OpenRouter route with fallbacks and a circuit breaker (routed, openrouter), facing-page guard;
 │   │                         #   PDF pages (not yet connected to upload)
-│   └── adapters/             # MenuExtractor (mock, Gemini, hybrid), matching LLM (Gemini), certificate OCR (CLOVA), TF-IDF embeddings, NTS check, ImageStorage (local, S3), Supabase signing keys
+│   └── adapters/             # MenuExtractor (mock, Gemini, hybrid, OpenRouter), AdminNotifier (Discord), matching LLM (Gemini), certificate OCR (CLOVA), TF-IDF embeddings, NTS check, ImageStorage (local, S3), Supabase signing keys
 ├── scripts/                  # Catalog and menu seeding, alias maintenance and evaluation, demo reset, OpenAPI export,
-│                             #   business number key rotation, UAT inputs
+│                             #   business number key rotation, UAT inputs, request log summary (request_stats.py)
+├── loadtest/                 # k6 load test of the public search APIs
 ├── tests/                    # pytest suite (PostgreSQL test database)
-└── deploy/                   # systemd service, Caddyfile, deploy.sh, seed.sh, owner-web-upload.sh, production env template
+└── deploy/                   # systemd service, watchdog service and timer, Caddyfile, deploy.sh, seed.sh, owner-web-upload.sh,
+                              #   production env template
 ```
 
 #### Class Diagram
 
 Service logic is written as Python modules of functions, and the database tables are covered by the ER diagram in [2.3 Data Model](#23-data-model). The diagrams below therefore show the classes that matter outside the database: the interfaces that keep external providers replaceable, and the data structures passed between extraction, matching, and review.
 
-**Interfaces and implementations.** Settings pick the implementation (`MENU_EXTRACTOR` and `EXTRACTION_MODE` for the extractor, `IMAGE_STORAGE` for photo storage); `CatalogLookup` is chosen by the caller (`DbCatalog` in the API, `InMemoryCatalog` in scripts and evaluation); tests replace the signing keys with keys held in memory. The matching LLM (`MATCHING_LLM_ENABLED`, `MATCHING_LLM_MODE`), the embedding provider (`EMBEDDING_ENABLED`), the certificate OCR (`CLOVA_OCR_*`) and the NTS verifier (`NTS_SERVICE_KEY`) are used only when their settings are present.
+**Interfaces and implementations.** Settings pick the implementation (`MENU_EXTRACTOR` (`mock`, `gemini`, `openrouter`, or `off`) and `EXTRACTION_MODE` for the extractor, `IMAGE_STORAGE` for photo storage); `CatalogLookup` is chosen by the caller (`DbCatalog` in the API, `InMemoryCatalog` in scripts and evaluation); tests replace the signing keys with keys held in memory. The matching LLM (`MATCHING_LLM_ENABLED`, `MATCHING_LLM_MODE`), the embedding provider (`EMBEDDING_ENABLED`), the certificate OCR (`CLOVA_OCR_*`) the NTS verifier (`NTS_SERVICE_KEY`) and the Discord notifier (`DISCORD_ADMIN_WEBHOOK_URL`) are used only when their settings are present.
 
 ```mermaid
 classDiagram
@@ -379,6 +419,17 @@ classDiagram
     class HybridMenuExtractor {
         +settings: ExtractionSettings
         CLOVA OCR, then Gemini
+    }
+    class OpenRouterMenuExtractor {
+        +route: RouteSettings
+        CLOVA OCR, then OpenRouter models, then Gemini
+    }
+    class AdminNotifier {
+        << interface >>
+        +send(text)
+    }
+    class DiscordAdminNotifier {
+        +webhook_url: str
     }
     class ImageStorage {
         << interface >>
@@ -456,6 +507,8 @@ classDiagram
     MenuExtractor <|.. MockMenuExtractor
     MenuExtractor <|.. GeminiMenuExtractor
     MenuExtractor <|.. HybridMenuExtractor
+    MenuExtractor <|.. OpenRouterMenuExtractor
+    AdminNotifier <|.. DiscordAdminNotifier
     ImageStorage <|.. LocalImageStorage
     ImageStorage <|.. S3ImageStorage
     CatalogLookup <|.. DbCatalog
@@ -584,9 +637,10 @@ classDiagram
 
 **Authorization**
 - `require_operator` reads the role from `users.user_type` on every request. The token never grants a role.
-- Bar management, menu import and review routes call `can_manage_bar` (`services/bar_access.py`): an operator manages every bar, an approved owner only the bar of their current `bar_owners` row, read on every request. Approving owner applications, menu item checks, resetting the daily check counts, and adding products or aliases to the catalog stay operator-only.
+- Bar management, menu import and review routes call `can_manage_bar` (`services/bar_access.py`): an operator manages every bar, an approved owner only the bar of their current `bar_owners` row, read on every request. Approving owner applications, approving or rejecting bar change requests, reopening a closed bar, menu item checks, resetting the daily check counts, and adding products or aliases to the catalog stay operator-only. Only the owner creates a change request; an operator changes the bar directly.
 - Public routes need no token:
-  - The search routes (products, popular whiskies, nearby bars, map area, bar names) and the bar photo files do not read the `Authorization` header.
+  - The search routes (products, popular whiskies, nearby bars, map area, all bars, bar names) and the bar photo files do not read the `Authorization` header.
+  - `GET /health`, `GET /health/ready`, and the privacy policy page at `/privacy` are public too.
   - The bar menu accepts an optional token, so the bar's operator or owner also sees an inactive bar and its sold-out items. A token the server cannot check counts as none.
 
 **Database**
@@ -595,7 +649,7 @@ classDiagram
 - The engine is created on first use, so the server and `GET /health` start without a database.
 
 **Adapters**
-- Chosen in `api/deps.py` from settings (`MENU_EXTRACTOR`, `EXTRACTION_MODE`, `IMAGE_STORAGE`, `MATCHING_LLM_*`, `EMBEDDING_*`, `SEARCH_SIMILAR_*`).
+- Chosen in `api/deps.py` from settings (`MENU_EXTRACTOR`, `EXTRACTION_MODE`, `OPENROUTER_*`, `IMAGE_STORAGE`, `MATCHING_LLM_*`, `EMBEDDING_*`, `SEARCH_SIMILAR_*`, `DISCORD_ADMIN_WEBHOOK_URL`). With `MENU_EXTRACTOR=off` a new menu photo upload answers `503 MENU_IMPORT_DISABLED` and stores nothing.
 - Checked at start-up with the Supabase settings, so a wrong setting stops the server instead of failing the first request. The certificate OCR and the NTS verifier are optional and read on each request: without their settings, the OCR answers `503 OCR_UNAVAILABLE` and applications are accepted with the check `unavailable`.
 - Replaced with fakes in tests.
 
@@ -603,20 +657,22 @@ classDiagram
 - One format: `{"error": {"code", "message", "details", "fieldErrors"}}`. Services raise `ApiError` with a status and a code such as `BAR_NOT_FOUND`.
 - Invalid requests are `422 VALIDATION_FAILED`, with one `fieldErrors` entry per field (for example `itemDecisions[0].optionDecisions[1].correctedPriceKrw`).
 - A body that is not valid JSON is `400 INVALID_REQUEST`.
-- The NTS check and the certificate OCR have daily limits per account; beyond them the request is `429 RATE_LIMITED`. An operator can reset the counts.
+- The NTS check and the certificate OCR have daily limits per account; beyond them the request is `429 RATE_LIMITED`. An operator can reset the counts. Menu photo uploads have a daily limit per account too (30 photos, `429 RATE_LIMITED`), and photos over the server's daily OpenRouter budget are read by the Gemini model instead.
 - `401`, `403`, and `404` from authentication or routing become `UNAUTHENTICATED`, `FORBIDDEN`, and `NOT_FOUND`.
 - Any unexpected exception is `500 INTERNAL_ERROR` with no internal details; the traceback goes only to the server log.
 
 **Logging**
 - The access log drops location parameters (`lat`, `lng`, and the map area) and keeps the rest of the query.
+- The request log (`core/request_log.py`) writes one line per request with the method, the route template, the status, and the duration in ms, never the IDs, the query, or the body; `scripts/request_stats.py` summarizes p50, p95, and 5xx from journald.
+- A failed Discord notice is logged and does not fail the request.
 
 **Configuration**
-- Environment variables: `POSTGRES_*`, `IMAGE_STORAGE` and `S3_*`, `MENU_EXTRACTOR` and `EXTRACTION_*`, the Gemini and CLOVA OCR settings, `SUPABASE_*`, `TEMP_AUTH_*`, `MATCHING_LLM_*`, `EMBEDDING_*`, `SEARCH_SIMILAR_*`, `NTS_SERVICE_KEY`, `BUSINESS_NUMBER_ENCRYPTION_KEYS` and `BUSINESS_NUMBER_HMAC_KEY`, `KAKAO_JAVASCRIPT_KEY` for the web pages, and `OWNER_WEB_DIR` for the owner web build.
+- Environment variables: `POSTGRES_*`, `IMAGE_STORAGE` and `S3_*`, `MENU_EXTRACTOR` and `EXTRACTION_*`, the Gemini and CLOVA OCR settings, `SUPABASE_*`, `TEMP_AUTH_*`, `MATCHING_LLM_*`, `EMBEDDING_*`, `SEARCH_SIMILAR_*`, `NTS_SERVICE_KEY`, `BUSINESS_NUMBER_ENCRYPTION_KEYS` and `BUSINESS_NUMBER_HMAC_KEY`, `KAKAO_JAVASCRIPT_KEY` for the web pages, `OWNER_WEB_DIR` for the owner web build, and since Iteration 5 `OPENROUTER_*` and `DISCORD_ADMIN_WEBHOOK_URL`.
 - Local values live in an ignored `backend/.env`; on the server, systemd loads the same file. Secrets are never committed.
 
 ### 2.3 Data Model
 
-BottleMap stores all service data in a single **PostgreSQL 18** database (local development, CI, and AWS RDS). The schema is defined by the SQLAlchemy models in `app/models` and applied through Alembic migrations, which create the users, bar and catalog, menu board, and menu import tables, in Iteration 3 the owner application, bar profile (hours, operating exceptions, photos), and search count tables, and in Iteration 4 the menu item check tables.
+BottleMap stores all service data in a single **PostgreSQL 18** database (local development, CI, and AWS RDS). The schema is defined by the SQLAlchemy models in `app/models` and applied through Alembic migrations, which create the users, bar and catalog, menu board, and menu import tables, in Iteration 3 the owner application, bar profile (hours, operating exceptions, photos), and search count tables, in Iteration 4 the menu item check tables, and in Iteration 5 the bar change request table and the columns for bar closure, phone consent, and menu categories.
 
 General conventions:
 
@@ -630,7 +686,7 @@ The schema is divided into five table groups:
 
 | Group | Tables | Purpose |
 |---|---|---|
-| Accounts and Bars | `users`, `bars`, `bar_weekly_hours`, `bar_operating_exceptions`, `bar_photos`, `bar_owner_applications`, `bar_owner_application_menu_images`, `bar_owners` | Who uses the service, which bars are registered with their hours and photos, and who owns each bar |
+| Accounts and Bars | `users`, `bars`, `bar_weekly_hours`, `bar_operating_exceptions`, `bar_photos`, `bar_owner_applications`, `bar_owner_application_menu_images`, `bar_owners`, `bar_change_requests` | Who uses the service, which bars are registered with their hours and photos, who owns each bar, and the owners' changes waiting for an operator |
 | Product Catalog | `brands`, `brand_aliases`, `products`, `product_aliases` | Canonical whisky products shared by all bars, and their Korean/English spellings |
 | Published Menus | `bar_menu_items`, `menu_boards`, `menu_board_entries`, `menu_entry_options`, `menu_item_checks`, `menu_item_check_reasons` | The menu each bar currently shows to customers, and the operator checks on its items |
 | AI Menu Import | `menu_imports`, `menu_images`, `extraction_runs`, `extracted_items`, `extracted_options`, `resolution_candidates`, `menu_import_changes` | A menu-photo upload, its AI extraction and matching results, and the review by an operator or the bar's owner |
@@ -644,7 +700,7 @@ Evaluation data for AI quality (hand-labeled menu photos and their expected item
 
 ```mermaid
 flowchart LR
-    AB["Accounts and Bars<br/>users, bars, hours, exceptions,<br/>photos, owner applications, owners"]
+    AB["Accounts and Bars<br/>users, bars, hours, exceptions,<br/>photos, owner applications, owners,<br/>change requests"]
     PC["Product Catalog<br/>brands, products, aliases"]
     PM["Published Menus<br/>bar_menu_items, menu_boards,<br/>entries, options, menu item checks"]
     AI["AI Menu Import<br/>menu_imports, images, runs,<br/>extracted items/options,<br/>candidates, changes"]
@@ -677,6 +733,8 @@ erDiagram
     bars ||--o{ bar_weekly_hours : "opens"
     bars ||--o| bar_operating_exceptions : "overridden by"
     bars ||--o{ bar_photos : "shows"
+    bars ||--o{ bar_change_requests : "changed by"
+    users ||--o{ bar_change_requests : "requests"
 
     users {
         uuid id PK
@@ -694,10 +752,13 @@ erDiagram
         decimal latitude
         decimal longitude
         varchar phone
+        boolean phone_public "customers see phone"
         varchar description "one-line introduction"
         smallint default_pour_ml
         varchar_array tags "up to 5"
-        bar_status status "active | inactive"
+        bar_status status "active | inactive | closed"
+        timestamptz closed_at "set while closed"
+        uuid closed_by_user_id FK
         timestamptz created_at
         timestamptz updated_at
     }
@@ -708,12 +769,15 @@ erDiagram
         uuid bar_id FK "new_bar: set on approval"
         varchar proposed_bar_name "new_bar only"
         varchar proposed_address "new_bar only"
+        boolean proposed_phone_public "new_bar only"
         bytea business_registration_number_ciphertext "encrypted"
         bytea business_registration_number_hmac "lookup hash"
         varchar representative_name
         date opening_date
         business_verification_result business_verification_result
         business_status business_status
+        varchar contact_phone
+        boolean contact_phone_public "shown when the bar has no phone"
         varchar cover_photo_storage_key "new_bar only"
         owner_application_status status
         uuid reviewed_by_user_id FK
@@ -734,6 +798,8 @@ erDiagram
         timestamptz created_at "approved at"
         timestamptz revoked_at
         uuid revoked_by_user_id FK
+        boolean ended_by_closure
+        timestamptz closure_card_hidden_at
     }
     bar_weekly_hours {
         uuid bar_id PK,FK
@@ -760,6 +826,22 @@ erDiagram
         char content_sha256
         smallint sort_order "1 = cover"
         uuid uploaded_by_user_id FK
+    }
+    bar_change_requests {
+        uuid id PK
+        uuid bar_id FK
+        uuid requested_by_user_id FK
+        varchar name "null when not requested"
+        varchar address
+        decimal latitude
+        decimal longitude
+        boolean phone_requested
+        varchar phone
+        bar_change_request_status status "pending | approved | rejected | canceled"
+        varchar rejection_reason
+        uuid reviewed_by_user_id FK
+        timestamptz dismissed_at
+        timestamptz created_at
     }
 ```
 
@@ -840,6 +922,9 @@ erDiagram
         uuid product_id FK "null without a product"
         menu_item_kind kind "whisky | other"
         text name_key "only without a product"
+        varchar menu_category "spirit | beer | wine | sake | cocktail | food"
+        varchar menu_subtype "spirit only"
+        varchar glass "cocktail only"
         timestamptz sold_out_at "null when on sale"
         timestamptz created_at
     }
@@ -979,6 +1064,9 @@ erDiagram
         extracted_line_type corrected_line_type "reviewer's change"
         menu_item_kind extracted_kind "AI's kind of a product line"
         menu_item_kind corrected_kind "reviewer's change"
+        varchar extracted_menu_category "non-whisky lines"
+        varchar extracted_menu_subtype
+        varchar extracted_glass
         varchar extracted_product_name
         varchar extracted_brand_name
         smallint extracted_age_years
@@ -1041,13 +1129,14 @@ erDiagram
 | Table | Role | Key design points |
 |---|---|---|
 | `users` | A logged-in account | Authentication is delegated to an external provider; `auth_subject` stores the provider's user ID, and no password is stored. `user_type` is `customer` or `operator`. Customers can search anonymously, so anonymous users have no row. The first `GET /api/me` creates the row (`customer` for a Supabase user); the role is read from this row on every request. |
-| `bars` | A registered bar | `latitude`/`longitude` (WGS84, checked to -90..90 and -180..180) place the bar on the map and give the distance in search and nearby bars. Bars are never physically deleted; `status = inactive` hides them while keeping their import history. A bar is created by approving a `new_bar` application or by the seed scripts. `description`, `default_pour_ml` and up to five `tags` are set by the owner or an operator; tags are not used by search. |
+| `bars` | A registered bar | `latitude`/`longitude` (WGS84, checked to -90..90 and -180..180) place the bar on the map and give the distance in search and nearby bars. Bars are never physically deleted; `status = inactive` hides them while keeping their import history. Since Iteration 5 `status = closed` marks a bar closed for good: `closed_at` and `closed_by_user_id` are set exactly while it is closed, the bar has no owner, and only an operator reopens it (as `inactive`). `phone_public` decides whether customers see `phone`. A bar is created by approving a `new_bar` application or by the seed scripts. `description`, `default_pour_ml` and up to five `tags` are set by the owner or an operator; tags are not used by search. |
 | `bar_weekly_hours` | One weekday's regular hours | One shift per weekday in Seoul local time; a `close_time` earlier than `open_time` ends the next day. A weekday without a row has no information, which differs from `is_closed`. Saving replaces all rows of the bar. |
 | `bar_operating_exceptions` | Closed today, today's hours changed, or a vacation | At most one per bar; a new one replaces it. It overrides the regular hours of the dates it covers. The API returns it through the day after `end_date` (for the early-morning status) and hides it after that; no job deletes it. |
 | `bar_photos` | One gallery photo of a bar | At most 15 per bar, `sort_order = 1` is the cover. Stored as a re-encoded JPEG without metadata plus a 480 px thumbnail; `content_sha256` of the upload keeps the same photo from being added twice. |
-| `bar_owner_applications` | A user's request to own an existing bar or register a new one | Holds the business registration number (encrypted, with a keyed hash to find other applications with the same number), representative name and opening date with the latest NTS result; a `not_matched` result creates no row. Only `pending` can be approved, rejected or canceled. Business details and the contact phone are visible only to the applicant and operators. Certificate photos read by OCR are not stored. |
+| `bar_owner_applications` | A user's request to own an existing bar or register a new one | Holds the business registration number (encrypted, with a keyed hash to find other applications with the same number), representative name and opening date with the latest NTS result; a `not_matched` result creates no row. Only `pending` can be approved, rejected or canceled. Business details and the contact phone are visible only to the applicant and operators, except that customers see the contact phone of an approved bar without a phone when the applicant agreed (`contact_phone_public`, false for applications made before the consent existed). `proposed_phone_public` carries a `new_bar` applicant's choice for the bar phone to the bar on approval. Certificate photos read by OCR are not stored. |
 | `bar_owner_application_menu_images` | A menu photo attached to an application | Each upload replaces the set. On approval a menu import is created from them and points to the same files. |
-| `bar_owners` | The approved owner of a bar | Created on approval; at most one current owner (`revoked_at` null) per bar, while a user may own several bars. Revoking keeps the row. Ownership does not change `users.user_type`. |
+| `bar_owners` | The approved owner of a bar | Created on approval; at most one current owner (`revoked_at` null) per bar, while a user may own several bars. Revoking keeps the row. Ownership does not change `users.user_type`. When a bar is closed its ownership ends with `ended_by_closure`, and the former owner can hide the closed-bar card (`closure_card_hidden_at`). |
+| `bar_change_requests` | An owner's request to change the bar name, address, location, or phone (Iteration 5) | Applied only when an operator approves it. Only the requested values are stored and the rest are null; a new address always comes with its coordinates, and `phone_requested` with a null `phone` asks to remove the phone. At most one `pending` request per bar. The owner can cancel a pending request and hide (`dismissed_at`) a rejected or canceled one. |
 
 **Product Catalog**
 
@@ -1062,7 +1151,7 @@ erDiagram
 
 | Table | Role | Key design points |
 |---|---|---|
-| `bar_menu_items` | "Bar X has served product Y" | Unique per `(bar_id, product_id)`. An item without a product (`product_id` null) is a whisky waiting for an operator's check or a non-whisky menu (`kind = other`); it is found by its `name_key` within the bar, and customer search does not show it. A row is kept even after the product disappears from the menu, and it is reused when the product returns. `sold_out_at` marks a sold-out item: it stays on the board, but customers and search do not see it. |
+| `bar_menu_items` | "Bar X has served product Y" | Unique per `(bar_id, product_id)`. An item without a product (`product_id` null) is a whisky waiting for an operator's check or a non-whisky menu (`kind = other`); it is found by its `name_key` within the bar, and customer search does not show it. A row is kept even after the product disappears from the menu, and it is reused when the product returns. `sold_out_at` marks a sold-out item: it stays on the board, and since Iteration 5 customers see it marked as sold out, and search lists its bar after the bars selling it (`includeSoldOut`). `menu_category`, `menu_subtype` and `glass` hold the drink type of a non-whisky item (null for whisky items and when unknown); they are text columns with checks, not enums, so a value can be added without `ALTER TYPE`. |
 | `menu_boards` | The bar's current menu | At most one per bar. `published_at` is the menu update date shown to customers. Previous boards are not kept; `version` only counts changes, is incremented by every publish and manual edit, and is checked by manual edits to reject a conflicting change. `confirmed_at` records the owner's "still accurate" confirmation. |
 | `menu_board_entries` | One drink on the current menu | An item is on the menu only while an entry links it to the current board; customers see it only while it is also not sold out. `display_name` keeps the name as written on the bar's menu. |
 | `menu_entry_options` | One pour size and price of a drink | A drink can have several options (15 ml / ₩8,000, 30 ml / ₩15,000). `pour_ml` is nullable for menus that omit sizes. `source_extracted_option_id` traces the option back to the AI extraction it came from, and is null for an option entered manually. An option may have one time-limited discount (`discount_price_krw` below `price_krw`, applied in `[discount_starts_at, discount_ends_at)`); an ended discount is omitted by the API. |
@@ -1076,7 +1165,7 @@ erDiagram
 | `menu_imports` | One upload submitted by an operator or the bar's owner, or created when an application with menu photos is approved | Holds the mode (`full_replace` or `partial_update`), the processing `status`, and `review_version` for optimistic locking. `review_draft` holds a review in progress, saved with its own `review_draft_version`. `idempotency_key` and `request_fingerprint` prevent duplicate imports when a mobile request is retried. `recovery_count` counts resumes after a server restart; past 3 the import fails instead. |
 | `menu_images` | One photo in an upload | Stores an object-storage key, not image bytes. Original images are retained for evaluation and reprocessing. |
 | `extraction_runs` | The AI extraction of one image | Exactly one run per image. Retries happen inside one extraction call (up to `EXTRACTION_MAX_ATTEMPTS`, 6 by default); a run that still fails stays `failed`, and so does its import. `raw_output` keeps the full model response. |
-| `extracted_items` | One block recognized on the menu | Stores products **and** non-product blocks (section headers, descriptions, unknown). `extracted_line_type`, `extracted_kind` and `initial_resolution_status` preserve the system's first decision and are never overwritten; the reviewer's decision is stored separately (`corrected_line_type`, `corrected_kind`, `selected_product_id`, `review_status`). |
+| `extracted_items` | One block recognized on the menu | Stores products **and** non-product blocks (section headers, descriptions, unknown). `extracted_line_type`, `extracted_kind` and `initial_resolution_status` preserve the system's first decision and are never overwritten; the reviewer's decision is stored separately (`corrected_line_type`, `corrected_kind`, `selected_product_id`, `review_status`). Since Iteration 5 `extracted_menu_category`, `extracted_menu_subtype` and `extracted_glass` keep what the AI said a non-whisky line is. |
 | `extracted_options` | One price/size option of an extracted item | Extracted values and the reviewer's corrections are stored side by side. |
 | `resolution_candidates` | A candidate product for an extracted item | At most one row per product per item. Candidates come from the matching rules (exact alias, name variants, brand + age/edition, edit distance) and `method` is `alias`; each rule records what it found in `evidence`, and `evidence.rule` names the rule that found the candidate (`alias`, `S1`, `S2`, `S2b`, `S3`). |
 | `menu_import_changes` | One proposed add/update/remove against the current menu | Only the latest draft is kept. Regenerating the draft replaces all rows and increments `menu_imports.review_version`. |
@@ -1093,7 +1182,7 @@ erDiagram
 | Enum | Values |
 |---|---|
 | `user_type` | `customer`, `operator` |
-| `bar_status` | `active`, `inactive` |
+| `bar_status` | `active`, `inactive`, `closed` |
 | `import_status` | `uploaded`, `processing`, `ready_for_review`, `applied`, `failed`, `canceled` |
 | `import_mode` | `full_replace`, `partial_update` |
 | `pipeline_status` | `queued`, `running`, `succeeded`, `failed` |
@@ -1114,6 +1203,7 @@ erDiagram
 | `menu_item_check_reason` | `unlinked`, `relinked_by_name`, `unlinked_by_name`, `attribute_conflict`, `price_conflict` |
 | `menu_item_check_status` | `open`, `resolved`, `dismissed` |
 | `menu_item_check_resolution` | `link_existing`, `create_and_link`, `keep`, `mark_as_other` |
+| `bar_change_request_status` | `pending`, `approved`, `rejected`, `canceled` |
 
 #### Relationships & Constraints
 
@@ -1143,6 +1233,7 @@ erDiagram
 | `bars` | `bar_photos` | 1 : 0..15 | Gallery photos in display order. |
 | `bar_menu_items` | `menu_item_checks` | 1 : N | Check history; at most one check is open. |
 | `menu_item_checks` | `menu_item_check_reasons` | 1 : 1..N | A check has one or more reasons. |
+| `bars` | `bar_change_requests` | 1 : N | Change request history; at most one is pending. |
 
 **Unique constraints**
 
@@ -1171,6 +1262,7 @@ erDiagram
 | `product_search_counts` | `(search_date, product_id, source)` (primary key) | One counter per day, product and source |
 | `unmatched_search_queries` | `(search_date, normalized_query)` (primary key) | One counter per day and query |
 | `menu_item_checks` | `bar_menu_item_id` where `status = open` | At most one open check per item |
+| `bar_change_requests` | `bar_id` where `status = pending` | At most one pending change request per bar |
 
 **Rules enforced in the database**
 
@@ -1181,6 +1273,9 @@ erDiagram
 - **Owner applications:** the lookup hash of the business registration number is 32 bytes; `new_bar` fields and the cover photo columns are set only for `new_bar`, and the cover photo columns all together; the reviewer and review time are set exactly when approved or rejected, and a rejection reason exactly when rejected.
 - **Items without a product:** `name_key` is set exactly when `product_id` is null, and a `kind = other` item has no product.
 - **Menu item checks:** a `resolution` is set exactly when the check is `resolved`, and `resolved_at` exactly when it is not `open`; a reason's source import and line are set together.
+- **Bar closure and phone:** `closed_at` and `closed_by_user_id` are set exactly when `status = closed`; `proposed_phone_public` is set exactly for `new_bar` applications.
+- **Change requests:** at least one value is requested, a new address comes with both coordinates (checked to -90..90 and -180..180), a `phone` is set only with `phone_requested`, and the review, cancel, and rejection columns match the status.
+- **Menu types:** `menu_category`, `menu_subtype` and `glass` take only their listed values; a subtype only with `spirit`, a glass only with `cocktail`.
 - **Counts:** `menu_boards.version` is at least 1, `menu_imports.recovery_count` and `review_draft_version` at least 0, and each search count at least 1.
 - **Delete policy:** foreign keys have no cascade (PostgreSQL's default `NO ACTION`), so a row that history still refers to cannot be deleted.
 
@@ -1267,7 +1362,7 @@ The rows are shown in the full common item format, as the mock extractor returns
 1. The query is normalized to `deanston12` and matches the alias of Deanston 12 in `product_aliases`.
 2. `bar_menu_items` gives every bar that has served Deanston 12.
 3. Only items linked to an active bar's current `menu_board_entries` are kept.
-4. The result shows Gwanak Whisky Bar with both options from `menu_entry_options`, the distance computed from `bars.latitude`/`longitude` when the app sends its location, and `menu_boards.published_at` as the menu update date.
+4. The result shows Gwanak Whisky Bar with both options from `menu_entry_options`, the distance, which the app computes on the device from `bars.latitude`/`longitude` (since Iteration 5 the search request carries no location), and `menu_boards.published_at` as the menu update date.
 
 ### 2.4 API Specification
 
@@ -1278,15 +1373,18 @@ Full request and response schemas are in the Swagger UI at `https://bottlemap.o-
 | Method | Path | Purpose | Access |
 |---|---|---|---|
 | GET | `/health` | Server status and the deployed commit hash | Public |
+| GET | `/health/ready` | Whether the server can reach the database (`503 DATABASE_UNAVAILABLE` if not); checked by the deploy script, the watchdog and UptimeRobot, not the app | Public |
 | POST | `/api/auth/temp-login` | Temporary login for local development (off on the deployed server) | Public |
 | GET, PATCH | `/api/me` | Current user (the first call creates the user); change the display name | Signed in |
-| GET | `/api/me/bars` | Bars the user owns | Signed in |
-| GET | `/api/search/bars` | Find bars that serve a whisky, by query or `productId` | Public |
+| GET | `/api/me/bars` | Bars the user owns, and bars whose closure ended their management | Signed in |
+| POST | `/api/me/closed-bars/{barId}/hide` | Hide a closed bar's card from the user's bar list | The former owner |
+| GET | `/api/search/bars` | Find bars that serve a whisky, by query or `productId`; with `includeSoldOut=true`, bars where it is sold out follow the bars selling it | Public |
 | GET | `/api/search/popular-products` | Popular whiskies for the home screen | Public |
 | GET | `/api/search/nearby-bars` | Every active bar within a radius of the user | Public |
 | GET | `/api/search/map-bars` | Every active bar inside the area shown on the map | Public |
 | GET | `/api/search/bar-names` | Find bars by part of their name or address | Public |
-| GET | `/api/bars/{barId}/menu` | Published menu of a bar | Public (inactive bars and sold-out items: operator or owner) |
+| GET | `/api/search/all-bars` | Every active bar, without a location; the app computes nearby bars, distances and the map area on the device | Public |
+| GET | `/api/bars/{barId}/menu` | Published menu of a bar; with `includeSoldOut=true`, sold-out items stay in place, marked | Public (inactive bars: operator or owner) |
 | GET | `/api/bar-photos/{photoId}`, `.../thumbnail` | Bar photo and thumbnail files | Public |
 | POST | `/api/owner-applications/business-certificate-ocr` | Read a business registration certificate photo to prefill the form | Signed in |
 | POST | `/api/owner-applications/business-verification` | Check business details with NTS before applying | Signed in |
@@ -1299,13 +1397,19 @@ Full request and response schemas are in the Swagger UI at `https://bottlemap.o-
 | GET | `/api/owner-applications` | Applications to review | Operator |
 | POST | `/api/owner-applications/{applicationId}/approve`, `.../reject` | Approve or reject an application | Operator |
 | POST | `/api/owner-applications/{applicationId}/verify-business` | Check the business details with NTS again | Operator |
-| POST | `/api/request-limits/reset` | Reset today's NTS check and certificate OCR counts | Operator |
+| POST | `/api/request-limits/reset` | Reset today's NTS check, certificate OCR and menu photo counts | Operator |
 | GET | `/api/menu-item-checks` | Menu items an operator has to check | Operator |
 | POST | `/api/menu-item-checks/{checkId}/resolve` | Link the item to a product, keep it, or mark it as not a whisky | Operator |
 | GET | `/api/catalog/brands`, `/api/catalog/products` | Catalog lookup | Operator or owner |
 | GET | `/api/bars` | All bars | Operator |
-| GET, PATCH | `/api/bars/{barId}` | Bar details with management state; edit name, contact, description, tags, default pour and weekly hours | Operator or owner |
-| DELETE | `/api/bars/{barId}/owner` | Revoke the bar's owner | Operator |
+| GET, PATCH | `/api/bars/{barId}` | Bar details with management state; edit name, contact, description, tags, default pour and weekly hours, phone visibility (`phonePublic`) and active or inactive status | Operator or owner (an owner cannot change the name, address, location or phone) |
+| POST, GET | `/api/bars/{barId}/change-requests` | Ask to change the name, address, location or phone; list the bar's requests | Owner (an operator only if they own the bar); listing: operator or owner |
+| POST | `/api/bar-change-requests/{changeRequestId}/cancel`, `.../dismiss` | Cancel a pending request; hide a rejected or canceled one from the owner's screen | Requester |
+| GET | `/api/bar-change-requests` | Change requests to review | Operator |
+| POST | `/api/bar-change-requests/{changeRequestId}/approve`, `.../reject` | Approve (applies the new values) or reject with a reason | Operator |
+| DELETE | `/api/bars/{barId}/owner` | Revoke the bar's owner, or end one's own management | Operator or owner |
+| POST | `/api/bars/{barId}/close` | Close the bar for good; ends the owner's management and hides the bar from customers | Operator or owner |
+| POST | `/api/bars/{barId}/reopen` | Reopen a closed bar as inactive, without an owner | Operator |
 | PUT, DELETE | `/api/bars/{barId}/operating-exception` | Set or cancel a temporary closure or today's hours | Operator or owner |
 | POST, DELETE, PUT | `/api/bars/{barId}/photos`, `.../photos/{photoId}`, `.../photos/order` | Add, delete and reorder bar photos | Operator or owner |
 | POST, PUT, DELETE | `/api/bars/{barId}/menu/items`, `.../menu/items/{barMenuItemId}` | Add, edit and delete a menu item by hand (a new catalog product: operator only) | Operator or owner |
@@ -1319,7 +1423,7 @@ Full request and response schemas are in the Swagger UI at `https://bottlemap.o-
 | POST | `/api/menu-imports/{menuImportId}/review-and-apply` | Submit the review and publish | Operator or owner |
 | POST | `/api/menu-imports/{menuImportId}/cancel` | Cancel an unfinished import | Operator or owner |
 
-"Owner" means the bar's current approved owner; "Operator or owner" on the catalog means the owner of at least one bar. The operator web dashboard at `/admin` and the owner web at `/owner/` are static pages, not APIs; they call the endpoints above with the signed-in user's token.
+"Owner" means the bar's current approved owner; "Operator or owner" on the catalog means the owner of at least one bar. The operator web dashboard at `/admin`, the owner web at `/owner/` and the privacy policy at `/privacy` are pages, not APIs; the first two they call the endpoints above with the signed-in user's token.
 
 **Common rules**
 
@@ -1330,7 +1434,8 @@ Full request and response schemas are in the Swagger UI at `https://bottlemap.o-
 - **Times** are ISO 8601 in UTC (`2026-10-09T11:47:58Z`), except opening hours and dates, which are Seoul local `HH:MM` and `YYYY-MM-DD`. **Prices** are integer KRW (`priceKrw`) and **pour sizes** integer milliliters (`pourMl`).
 - **Lists** use cursor pagination: send `limit`, and pass the returned `nextCursor` back as `cursor` until it is `null`.
 - **Uploads** are `multipart/form-data`. Menu photos for an import take an `Idempotency-Key` header: at most 15 JPEG or PNG photos, 10 MB each and 60 MB in total; retrying with the same key and the same content returns the same import. Bar photos and a new bar's cover photo are one JPEG or PNG of at most 2 MB and 2048 px on the long edge.
-- **Rate limit:** each account may run 30 NTS business checks a day (the pre-check and the application together) and 5 certificate OCR readings; beyond them the request is `429 RATE_LIMITED`. The operator's re-check is not limited, and an operator can reset the counts.
+- **Rate limit:** each account may run 30 NTS business checks a day (the pre-check and the application together) and 5 certificate OCR readings; beyond them the request is `429 RATE_LIMITED`. The operator's re-check is not limited. Each account may also upload 30 menu photos a day (`MENU_PHOTO_DAILY_LIMIT`), counted when an import is accepted; an upload that does not fit in what is left is refused whole with `429 RATE_LIMITED` and the remaining count. An operator can reset all of these counts.
+- **AI switch:** while the server runs with `MENU_EXTRACTOR=off`, a menu photo upload returns `503 MENU_IMPORT_DISABLED` and stores nothing; existing imports, reviews and manual menu edits keep working.
 
 #### Key Request & Response Examples
 
@@ -1364,6 +1469,7 @@ At `ready_for_review`, the same request returns the review data: every extracted
       "rawText": "글렌피딕 12년 15ml 9.0 / 30ml 17.0",
       "effectiveLineType": "product", "initialResolutionStatus": "exact_match",
       "extractedProductName": "글렌피딕 12년", "extractedAgeYears": 12,
+      "extractedMenuCategory": "whisky", "extractedMenuSubtype": null, "extractedGlass": null,
       "proposedProductId": "137a3098-…",
       "options": [
         { "extractedOptionId": "bdce533d-…", "extractedPourMl": 15, "extractedPriceKrw": 9000 },
@@ -1424,15 +1530,15 @@ At `ready_for_review`, the same request returns the review data: every extracted
     "productId": "137a3098-…", "productDisplayName": "Glenfiddich 12", "menuDisplayName": "글렌피딕 12년",
     "options": [{ "optionLabel": null, "pourMl": 15, "priceKrw": 9000, "sortOrder": 1 },
                 { "optionLabel": null, "pourMl": 30, "priceKrw": 17000, "sortOrder": 2 }],
-    "menuUpdatedAt": "2026-10-09T11:47:58.275650Z"
+    "soldOut": false, "menuUpdatedAt": "2026-10-09T11:47:58.275650Z"
   }],
   "truncated": false
 }
 ```
 
-`matchType` tells how the query was read: `product` (a `productId` search), `brand`, `alias_exact`, `partial`, `similar` (only while the similar-products step is on), or `none` (spec 3.10.1). `distanceMeters` is filled when the app sends `lat` and `lng`.
+`matchType` tells how the query was read: `product` (a `productId` search), `brand`, `alias_exact`, `partial`, `similar` (only while the similar-products step is on), or `none` (spec 3.10.1). `distanceMeters` is filled when the app sends `lat` and `lng`; the I5 app sends no location and sorts by distance on the device. It sends `includeSoldOut=true`, so a row with `soldOut: true` (a bar where the whisky is sold out) can follow the selling rows.
 
-**Map bars** — `GET /api/search/map-bars?south=37.47&west=126.94&north=37.49&east=126.97` → `200`. Nearby bars (`GET /api/search/nearby-bars?lat=…&lng=…&radiusMeters=1000`) return the same items plus `distanceMeters`, nearest first.
+**Map bars** — `GET /api/search/map-bars?south=37.47&west=126.94&north=37.49&east=126.97` → `200`. Nearby bars (`GET /api/search/nearby-bars?lat=…&lng=…&radiusMeters=1000`) return the same items plus `distanceMeters`, nearest first. All bars (`GET /api/search/all-bars`) return every active bar in the same item shape; the I5 app loads this list (cached for 60 seconds) instead of the two above.
 
 ```json
 { "items": [{ "barId": "0294e9d1-…", "name": "Test Bar", "address": "Test Bar address",
@@ -1471,6 +1577,7 @@ Every error has the same shape. Clients branch on `code`; `message` is a default
 | 403 | `FORBIDDEN` | The caller lacks the permission (not an operator, or not the bar's owner) | Show that the action is not allowed |
 | 404 | `BAR_NOT_FOUND`, `MENU_IMPORT_NOT_FOUND`, `OWNER_APPLICATION_NOT_FOUND`, `PHOTO_NOT_FOUND`, `MENU_ITEM_NOT_FOUND`, `BAR_OWNER_NOT_FOUND` | Unknown or malformed ID, or an inactive bar for a caller who does not manage it | Go back to the list |
 | 404 | `MENU_ITEM_CHECK_NOT_FOUND` | The menu item check does not exist | Reload the check list |
+| 404 | `BAR_CHANGE_REQUEST_NOT_FOUND`, `CLOSED_BAR_NOT_FOUND` | The change request does not exist or is not the caller's; the closed-bar card is not the caller's | Reload the request list or the bar list |
 | 404 | `USER_NOT_FOUND` | The signed-in user has no `users` row yet | Call `GET /api/me` first |
 | 409 | `ACTIVE_IMPORT_EXISTS` | The bar already has an unfinished import | Open `details.menuImportId` instead of uploading again |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | The same key was sent with different content | Retry with a new key |
@@ -1482,19 +1589,23 @@ Every error has the same shape. Clients branch on `code`; `message` is a default
 | 409 | `OWNER_APPLICATION_EXISTS`, `BAR_OWNER_EXISTS` | A pending application for the same bar or business number exists, or the bar already has an owner | Show the existing application or that the bar is taken |
 | 409 | `INVALID_APPLICATION_STATE`, `INVALID_APPLICATION_TYPE` | The application is no longer pending, or the action needs the other application type | Reload the application |
 | 409 | `MENU_OUTDATED`, `MENU_ITEM_EXISTS`, `NO_PUBLISHED_MENU` | A manual edit was made on an old menu version, adds an item already on the menu, or needs a published menu | Reload the menu and edit again |
+| 409 | `BAR_CHANGE_REQUEST_EXISTS`, `INVALID_CHANGE_REQUEST_STATE` | The bar already has a pending change request, or the request is no longer in a state that allows the action | Reload the request list |
+| 409 | `BAR_CLOSED`, `BAR_NOT_CLOSED` | The action needs an open bar (a status change, approving an application for an existing bar), or a reopen was sent for a bar that is not closed | Reload the bar |
 | 409 | `PHOTO_EXISTS`, `PHOTO_LIMIT_REACHED`, `PHOTOS_OUTDATED` | The same photo is already there, the bar has 15 photos, or a reorder used an old photo list | Reload the photos |
 | 413 / 415 | `UPLOAD_TOO_LARGE`, `UNSUPPORTED_IMAGE_TYPE` | Too many or too large photos, or not JPEG/PNG | Choose other photos |
 | 413 | `REVIEW_DRAFT_TOO_LARGE` | The review draft is over 256 KB | Keep the draft on the device only |
 | 422 | `BUSINESS_VERIFICATION_FAILED` | NTS says the business details do not match | Correct the details |
 | 422 | `IMAGE_DIMENSIONS_TOO_LARGE` | A bar photo is larger than 2048 px on the long edge | Choose a smaller photo |
-| 422 | `VALIDATION_FAILED` | Invalid input; `fieldErrors` lists each field with a `path` and a `code` (for example `BOUNDS_TOO_LARGE` for a map area wider than 0.2°) | Show the message next to the field |
-| 429 | `RATE_LIMITED` | The daily limit of NTS checks or certificate OCR readings is used up; `details.retryAfter` gives the reset time | Try again tomorrow; for OCR, enter the details by hand |
+| 422 | `VALIDATION_FAILED` | Invalid input; `fieldErrors` lists each field with a `path` and a `code` (for example `BOUNDS_TOO_LARGE` for a map area wider than 0.2°, `CHANGE_REQUIRES_APPROVAL` when an owner edits the name, address, location or phone directly, `NO_CHANGES` for a change request equal to the current values) | Show the message next to the field; for `CHANGE_REQUIRES_APPROVAL`, lead to a change request |
+| 429 | `RATE_LIMITED` | The daily limit of NTS checks, certificate OCR readings or menu photos is used up; `details.retryAfter` gives the reset time | Try again tomorrow; for OCR, enter the details by hand; for menu photos, upload fewer or enter the menu by hand |
 | 500 | `INTERNAL_ERROR` | An unexpected server error; no internal details are sent | Show an error with a retry button |
 | 500 | `BUSINESS_NUMBER_UNREADABLE` | An operator's re-check could not decrypt the stored business registration number (a server key setting) | Do not retry; fix the server keys |
 | 503 | `SERVICE_UNAVAILABLE` | The server cannot check tokens right now (protected endpoints only) | Keep the session and retry shortly |
 | 503 | `TEMPORARY_WRITE_CONFLICT` | A review or menu edit kept conflicting with concurrent writes | Retry shortly |
 | 503 | `BUSINESS_VERIFICATION_UNAVAILABLE` | An operator's NTS re-check could not reach NTS (the pre-check and the application answer `unavailable` instead) | Retry later |
 | 503 | `OCR_UNAVAILABLE` | The certificate OCR is not set up or failed | Enter the details by hand |
+| 503 | `MENU_IMPORT_DISABLED` | The server has switched AI menu extraction off (`MENU_EXTRACTOR=off`) | Enter the menu by hand |
+| 503 | `DATABASE_UNAVAILABLE` | `GET /health/ready` could not reach the database | None in the app, which does not call it; the watchdog restarts the API after 3 failures, UptimeRobot raises an alert, and a deployment is rolled back |
 
 A failed import is not an HTTP error: polling returns `200` with `status: "failed"` and `failure.code` (`IMAGE_EXTRACTION_FAILED` or `PROCESSING_FAILED`), and the owner starts a new upload. A canceled import likewise returns `status: "canceled"`.
 
@@ -1515,10 +1626,10 @@ sequenceDiagram
     participant S3 as S3
     participant DB as PostgreSQL
     participant OCR as CLOVA OCR
-    participant AI as Gemini API
+    participant AI as OpenRouter<br/>(fallback: Gemini API)
 
     Op->>API: POST /api/bars/{barId}/menu-imports<br/>(photos, mode, Idempotency-Key)
-    API->>API: Validate request, check idempotency<br/>and active import
+    API->>API: Check the AI switch, validate request,<br/>check idempotency, active import<br/>and daily photo limit
     API->>S3: Store original images
     API->>DB: Create menu_imports, menu_images,<br/>extraction_runs (one transaction)
     API->>DB: status = processing
@@ -1529,11 +1640,11 @@ sequenceDiagram
         BG->>S3: Read image
         BG->>OCR: Read text lines
         OCR-->>BG: Lines + boxes
-        BG->>AI: Photo + OCR lines
-        AI-->>BG: Structured items + options
-        BG->>DB: Save raw_output, extracted_items, extracted_options
+        BG->>AI: Photo + OCR lines (prompt v2.2)
+        AI-->>BG: Items with category + options
+        BG->>DB: Save raw_output (with the route), extracted_items, extracted_options
     end
-    BG->>BG: Entity resolution: exact alias + rules S1–S3 (see 2.6)
+    BG->>BG: Entity resolution on whisky lines:<br/>rules S1–S3, LLM layer, embedding (see 2.6)
     BG->>DB: Save resolution_candidates and draft menu_import_changes<br/>status = ready_for_review
 
     loop Every pollAfterMs until a final state
@@ -1549,9 +1660,10 @@ sequenceDiagram
     Op->>API: POST /api/menu-imports/{id}/review-and-apply
     API->>DB: SERIALIZABLE transaction:<br/>check version and board, validate,<br/>rematch renamed lines, create catalog rows (operators),<br/>update menu, open menu item checks
     API-->>Op: Applied result
+    API--)API: After commit: Discord notice<br/>for new menu item checks
 ```
 
-With `EXTRACTION_MODE=hybrid` each photo goes to CLOVA OCR first and then, with the OCR lines, to Gemini. When the OCR call fails, the photo is extracted by Gemini alone. With prompt v2 (`EXTRACTION_HYBRID_PROMPT=v2`, not the server default), Gemini also tags each product line as whisky or other, and `other` lines skip matching.
+With `MENU_EXTRACTOR=openrouter` (the server setting since Iteration 5) each photo goes to CLOVA OCR first and then, with the OCR lines, through OpenRouter to Gemini 3.8 Flash. If OpenRouter does not answer, the same request falls back to Claude Sonnet 5.5, and then the photo goes to `gemini-3.5-flash-lite` on the Gemini API; `raw_output.route` records which stage read the photo. After 3 failed OpenRouter calls in a row OpenRouter is skipped for 10 minutes, and after 300 photos in a KST day the rest of the day's photos go to the Gemini API, so uploads keep working either way. When the OCR call fails, the photo is extracted by the Gemini lite model alone. With prompt v2.2 (the default) every line gets a category; only whisky lines go to matching, and the others are stored as `kind = other` with their category, subtype and glass. A whisky line with no price at the left or right edge of the photo (a facing page) is dropped. With `MENU_EXTRACTOR=off` uploads are refused before anything is stored. The Iteration 2–4 setup (`MENU_EXTRACTOR=gemini` with `EXTRACTION_MODE=hybrid`, Gemini only) still works.
 
 #### State Machines
 
@@ -1597,18 +1709,20 @@ Each image has exactly one run. Retries happen inside one extraction call: conne
 **1. Upload request.** The app sends all photos and the import options in one `multipart/form-data` request. Before storing anything, the API checks:
 
 - the caller is an operator or the bar's owner, and the bar exists and is active;
+- AI extraction is on: with `MENU_EXTRACTOR=off` the request stops here with `503 MENU_IMPORT_DISABLED`, even a retry with the same key;
 - `mode` is `full_replace` or `partial_update`;
 - file count, size, and type: JPEG or PNG only, up to 15 images, 10 MB each and 60 MB in total. The type is detected from the file contents, and a declared MIME type that disagrees is rejected;
 - the `Idempotency-Key` was not already used (a retry of the same request returns the existing import; reuse with different content is rejected with `409 IDEMPOTENCY_KEY_REUSED`);
-- the bar has no other unfinished import (`uploaded`, `processing`, or `ready_for_review`); the bar row is locked for this check.
+- the bar has no other unfinished import (`uploaded`, `processing`, or `ready_for_review`); the bar row is locked for this check;
+- the photos fit in what is left of the caller's daily limit (30 photos, `MENU_PHOTO_DAILY_LIMIT`); otherwise the whole upload is refused with `429 RATE_LIMITED` and the remaining count. The photos are counted only when the import is accepted, and the count is given back if storing fails.
 
 **2. Storage and records.** The API generates the import ID first, stores the images under `menus/{barId}/{menuImportId}/page-{n}.{ext}`, and then creates the import, image, and run rows in one database transaction. Because object storage and the database cannot share a transaction, already-stored images are deleted if a later image or the database transaction fails.
 
 **3. Scheduling.** Only **after** the rows are committed does the API set the import to `processing` and schedule the processing function as a FastAPI background task, so the task never reads rows that are not yet visible. The response (`202`) carries `statusUrl` and `pollAfterMs`.
 
-**4. Extraction.** The background task processes images in order. For each one it reads the photo, calls the extractor, validates the response format, stores the full response in `raw_output`, and saves one `extracted_items` row per recognized block with its `extracted_options`. Non-product blocks (section headers, descriptions) are stored too. No database transaction is held open during the model call. The first image that fails stops the import: the remaining runs stay `queued` and the import becomes `failed`. See [2.6 AI Components](#26-ai-components).
+**4. Extraction.** The background task processes images in order. For each one it reads the photo, calls the extractor, validates the response format, stores the full response in `raw_output`, and saves one `extracted_items` row per recognized block with its `extracted_options`. Non-product blocks (section headers, descriptions) are stored too, and so are product lines that are not whisky (cocktails, beer, food), with the category the AI gave them. No database transaction is held open during the model call. The first image that fails stops the import: the remaining runs stay `queued` and the import becomes `failed`. See [2.6 AI Components](#26-ai-components).
 
-**5. Matching and draft diff.** When every image has been extracted, the backend runs entity resolution on product items (exact alias, then the matching rules S1–S3, then the LLM matching layer and the embedding candidate step when they are on; a line naming two products is stored as `ambiguous` with both as candidates, so the reviewer decides), takes each item's rank-1 candidate as its provisional product, and compares the result with the bar's current menu. Only a line the rules settled on one product, with no conflicting age or edition, counts as confirmed; every other line (an uncertain match, several candidates, or none) is stored as needing a person's decision (see [2.6](#26-ai-components)):
+**5. Matching and draft diff.** When every image has been extracted, the backend runs entity resolution on the whisky lines (exact alias, then the matching rules S1–S3, then the LLM matching layer and the embedding candidate step when they are on; a line naming two products is stored as `ambiguous` with both as candidates, so the reviewer decides), takes each item's rank-1 candidate as its provisional product, and compares the result with the bar's current menu. Only a line the rules settled on one product, with no conflicting age or edition, counts as confirmed; every other line (an uncertain match, several candidates, or none) is stored as needing a person's decision (see [2.6](#26-ai-components)):
 
 | Change | Meaning | `full_replace` | `partial_update` |
 |---|---|---|---|
@@ -1629,6 +1743,8 @@ Items without a product are compared by their name key instead of a product. Pro
 5. writes the published menu from the confirmed results and the applied changes, publishing whiskies the catalog does not have without a product;
 6. opens menu item checks for those whiskies, for a renamed line whose link changed or was lost, for a chosen product whose age or edition differs from the photo, and for conflicting prices of merged lines (spec 3.18.1); clears the review draft and marks the import `applied`.
 
+Non-whisky lines are published with the category, subtype and glass the reviewer kept or changed (`menuCategory`, `menuSubtype`, `glass`). After the commit, new menu item checks send one Discord notice to the team (see [2.2](#22-backend-design)); a failed notice does not affect the import.
+
 Sending the same submission again after it was applied returns the same result without applying it twice. Concurrency details are in [2.7 Implementation-Level Decisions](#27-implementation-level-decisions).
 
 #### Decisions
@@ -1636,12 +1752,14 @@ Sending the same submission again after it was applied returns the same result w
 | Item | Decision |
 |---|---|
 | Object storage | AWS S3, private bucket; photos are served through presigned URLs |
-| Job queue | None (Iterations 1–4): a FastAPI background task in the API process (see [1.5](#15-architectural-decisions--rationale)) |
+| Job queue | None (Iterations 1–5): a FastAPI background task in the API process (see [1.5](#15-architectural-decisions--rationale)) |
 | Server restart | Unfinished imports are resumed at start-up; after 3 resumes the import becomes `failed` |
 | Cancel | An unfinished import can be canceled (`POST /api/menu-imports/{id}/cancel`); the menu and catalog stay unchanged |
 | Retries for failed extraction | Inside one extraction call: backoff 5, 10, 20, 40, 60 s, up to 6 attempts |
 | When an import becomes `failed` | When any image fails extraction; the remaining images are not processed |
-| Extraction approach | Hybrid (CLOVA OCR lines + photo → Gemini) with `EXTRACTION_MODE=hybrid`, adopted in Iteration 2; Gemini alone when OCR fails (see [2.6](#26-ai-components)) |
+| Extraction approach | Hybrid (CLOVA OCR lines + photo → Gemini) with `EXTRACTION_MODE=hybrid`, adopted in Iteration 2; Gemini alone when OCR fails (see [2.6](#26-ai-components)). Since Iteration 5 the model is reached through OpenRouter (`MENU_EXTRACTOR=openrouter`, Gemini 3.8 Flash) with a fallback route to the Gemini API |
+| Extraction limits | 30 menu photos per account per day (`429`); 300 photos a day through OpenRouter for the whole server, after which photos go to the Gemini API; `MENU_EXTRACTOR=off` stops uploads (`503`) (see [1.5](#15-architectural-decisions--rationale), decision 19) |
+| Non-whisky lines | Read and categorized with prompt v2.2 (Iteration 5) and published as other items with a category; they skip matching |
 | Review drafts | One draft per import on the server, saved with a version check so two devices or an owner and an operator do not overwrite each other; cleared on apply or cancel |
 | Whiskies the catalog lacks | Published on the bar's menu without a product and kept out of search until an operator links them (see [1.5](#15-architectural-decisions--rationale), decision 15) |
 
@@ -1754,7 +1872,7 @@ Whisky lines go to normalization and matching as before. Every other category is
 
 **PDF menus (I4-P13, P37, `backend/app/adapters/pdf_extraction.py`).** A PDF is turned into one image per page. A page with a text layer takes its lines from that layer instead of CLOVA OCR, and a scanned page goes through the hybrid like a photo. Encrypted, corrupt, empty, or too long files are rejected, and the calls and time of one PDF are bounded. The upload API does not accept PDFs yet.
 
-**How it works** (`backend/app/extraction/clova.py`, `hybrid.py`)
+**How it works** (`backend/app/extraction/clova.py`, `hybrid.py`; the `MENU_EXTRACTOR=gemini` path of Iterations 2–4. The server path since Iteration 5 runs the same OCR step and then the OpenRouter route of [3.3](#33-chain-of-responsibility-with-a-circuit-breaker-the-extraction-route) with prompt v2.2.)
 
 1. CLOVA General OCR (table detection off) returns words with boxes. The backend joins them into lines, using the same rules as the experiments (`ai/ocr/lines.py`).
 2. Gemini (`gemini-3.5-flash-lite`, thinking level medium) gets the photo and the numbered OCR lines. The prompt (`hybrid_prompt_v1.md`) asks it to copy spellings from the OCR lines and to cite, for each entry, the lines the name and the price came from:
@@ -1886,14 +2004,18 @@ Customer search reuses the same normalization and alias tables but **does not ca
 - **Manual menu edits.** Each edit sends the `menu_boards.version` it was made on and is rejected with `409 MENU_OUTDATED` when the menu has changed since. It locks the bar row and runs in a `SERIALIZABLE` transaction, retried on a write conflict like a review submission.
 - **Shared creations within one review.** When two lines in one submission create the same new brand or product, they share one new row. Only operators may create them; an owner's request is rejected with `OPERATOR_ONLY`. A "new" brand or product that already exists in the catalog is rejected with `409 DUPLICATE_BRAND_FOUND` / `DUPLICATE_PRODUCT_FOUND`.
 - **Short transactions during processing.** Each image's results are committed separately, and no transaction is open while the model is called, which can take minutes.
+- **Bar change requests and closure.** A partial unique index on `bar_change_requests (bar_id) WHERE status = 'pending'` keeps one pending request per bar (`409 BAR_CHANGE_REQUEST_EXISTS`). Every write on a request (create, cancel, approve, reject) and every closure or reopen locks the bar row first and only then the request row, the same order as an owner removal, so an approval cannot apply values for an owner who was removed or whose bar was closed at the same moment; removal and closure cancel the pending request in their own transaction. An owner's bar edit compares the name, address, location and phone with the values read again under the same lock, so an owner's old screen cannot undo an operator's change.
+- **Android: upload retries.** When an upload ends in an unclear failure (a timeout or a dropped connection), the app keeps the photo bytes and the `Idempotency-Key` and sends the same request again, so a retry returns the import the server may already have created instead of making a second one (`data/MenuUploadRetryCache.kt`). A `409` key conflict, a change of photos, mode or bar, or an explicit new import uses a new key.
+- **Android: review drafts.** Before each server draft save the app writes a private copy of the draft on the device, keyed by the account and the import, and deletes it once the server accepts the same content (`PendingReviewDraftStore`). The copy is sent again only while the server's draft version and review version are still the ones it was based on, so a draft saved on another device or by an operator is never overwritten.
 
 #### External Side Effects
 
-Photo storage, CLOVA OCR, and the Gemini API cannot take part in a database transaction, so the code orders their calls around commits:
+Photo storage, CLOVA OCR, OpenRouter, the Gemini API, and Discord cannot take part in a database transaction, so the code orders their calls around commits:
 
 - **Upload:** images are stored first, then the rows are created in one transaction. If a later image or the transaction fails, the already-stored images are deleted. A failure while deleting is logged and does not replace the original error.
 - **Scheduling:** processing is scheduled only after the rows are committed, so the background task never reads rows that are not yet visible.
-- **Processing:** the photo is read and OCR and the model are called outside any transaction; results are written afterwards.
+- **Processing:** the photo is read and OCR and the model are called outside any transaction; results are written afterwards. When OpenRouter fails, the next route is tried within the same image; after 3 failed OpenRouter calls in a row a circuit breaker skips OpenRouter for 10 minutes, so an outage does not make every photo wait for its retries.
+- **Discord notices:** a new owner application, change request, or menu item check is noted inside the transaction and sent as a background task only after it commits, so a rolled-back request sends nothing. Sending failures are logged and never change the response.
 - **Review apply:** the retried transaction touches only the database (no AI or storage calls), so retrying it has no outside effects.
 - **Demo reset:** `scripts/reset_demo.py` deletes photo files only after its database transaction commits.
 - **Owner web deploy:** each build is unpacked into a new release directory and `current` is switched to it in one step, so a page load sees either the old build or the new one. Oversized or slow uploads (for example a gzip bomb) are refused before they fill the disk.
@@ -1905,20 +2027,23 @@ No outbox table is used. A restart between the commit and the background task is
 - **Supabase tokens (Google sign-in).** The server verifies Supabase access tokens with the project's public keys (ES256). The keys are cached for ten minutes; a token with an unknown `kid` triggers one refetch, and refetches are at least 30 seconds apart. Issuer, audience, expiry (with 30 seconds of clock skew), and subject are checked, and anonymous Supabase sessions are rejected. The token's subject maps to `users.auth_subject`, and the first `GET /api/me` creates the user as a customer.
 - **Web pages.** The owner web and the operator dashboard sign in with Supabase in the browser and send the same access tokens. Each keeps its own session storage key, so signing in to one does not sign in to the other on the same origin.
 - **Operator role.** There is no API for roles yet: the backend owner sets `users.user_type = operator` in the database by hand (`backend/DEPLOY.md`). The role is read on every request, so the change applies to the next request.
+- **Android: expired tokens.** On a `401` the app refreshes the Supabase session once and repeats the request. The refresh runs under a lock, so several requests that fail at the same time refresh the token only once and reuse the new one (`AuthRepository.refreshAccessTokenAfter401`). A second `401` with the new token signs the user out; the public bar menu is then loaded again as a guest. A refresh that fails while offline is treated as a network error, not a sign-out.
 - **Temporary login.** When `TEMP_AUTH_ENABLED=true`, `POST /api/auth/temp-login` issues an HS256 JWT signed with `TEMP_AUTH_JWT_SECRET` (at least 32 characters): issuer `bottlemap-local`, audience `bottlemap-api`, a 3-hour lifetime, and the user type from `TEMP_AUTH_USER_TYPE`. It is for local development only: the deployed server has it off since 2026-11-02, after owner sign-up and approval came in Iteration 3. Whenever it is on, the service logs a warning at start-up.
 
 #### Security Considerations
 
 - **Transport and access:** the API is served only over HTTPS (Caddy with a Let's Encrypt certificate). The database has no public access and is reached from the EC2 server over SSL.
-- **Tokens and roles:** every protected route verifies the token's signature, issuer, audience, expiry, and required claims. Operator routes also require `user_type = operator`, and bar management routes an operator or the bar's current owner (`bar_owners`), both read from the database on every request. Public routes are limited to the search routes (products, popular whiskies, nearby bars, map area, bar names), the public bar menu, the bar photo files, temporary login, and `/health`.
+- **Tokens and roles:** every protected route verifies the token's signature, issuer, audience, expiry, and required claims. Operator routes also require `user_type = operator`, and bar management routes an operator or the bar's current owner (`bar_owners`), both read from the database on every request. Public routes are limited to the search routes (products, popular whiskies, nearby bars, map area, all bars, bar names), the public bar menu, the bar photo files, temporary login, `/health`, `/health/ready`, and the privacy policy page.
 - **Uploads:** at most 15 JPEG or PNG menu images, 10 MB each and 60 MB in total. The type is detected from the file contents, and a declared MIME type that disagrees is rejected. The reverse proxy also caps request bodies at 65 MB. Storage keys are generated by the server; local storage rejects keys that would leave its directory.
 - **Photos:** kept in a private S3 bucket. Clients get presigned GET URLs that expire after 15 minutes.
 - **Business registration numbers:** stored only encrypted (Fernet: AES-128-CBC with HMAC-SHA256), with a separate keyed hash (HMAC-SHA256) to find other applications with the same number. Several encryption keys can be configured, so a key is rotated by putting the new one first and re-encrypting rows with `scripts/rotate_business_number_keys.py`.
 - **External checks:** each account may run 30 NTS checks and 5 certificate OCR readings a day. The pre-check and the application share one limit, so the pre-check cannot be used to try more numbers against someone else's details.
-- **Web pages:** `/admin` and `/owner/` send a Content-Security-Policy that allows scripts only from the server itself, the pinned supabase-js build, and Kakao, and forbids embedding the pages in frames (`frame-ancestors 'none'`).
-- **Secrets:** the database password, temporary-login JWT secret, Gemini API key, CLOVA OCR secret, NTS service key, and the business number encryption and hash keys live only in the server's `backend/.env` and are never committed. The server reaches S3 through its EC2 instance role, so no AWS keys are stored. The GitHub Actions deploy key can only run `deploy.sh`, the seed key only `seed.sh`, and the owner web upload key only `owner-web-upload.sh`, and tests never call the real Gemini, CLOVA OCR, or Supabase.
-- **Location:** the customer's location and the map area are used only to compute distances and select bars. They are not stored, and the access log drops them.
-- **AI data:** menu photos are sent to CLOVA OCR (Naver) and Gemini (Google), and menu line text to Gemini for the LLM matching layer. The server currently uses a free-tier Gemini key. On the free tier, Google may use the uploaded menu photos to improve its services; this was accepted for Iterations 1–4 because bar menus are usually public already (many are posted online). Business registration certificate photos go only to CLOVA OCR; the server stores neither the photo nor the values read from it and does not log them. Switching to a paid-tier key stops this use and needs only a configuration change.
+- **AI cost:** each account may upload 30 menu photos a day, and the whole server sends at most 300 photos a day to OpenRouter, because the course's one OpenRouter key has no spending limit of its own. `MENU_EXTRACTOR=off` stops all AI calls for menu uploads at once (decision 19).
+- **Web pages:** `/admin` and `/owner/` send a Content-Security-Policy that allows scripts only from the server itself, the pinned supabase-js build, and Kakao, and forbids embedding the pages in frames (`frame-ancestors 'none'`). The privacy policy page at `/privacy` runs no script at all and has a stricter policy of its own.
+- **Secrets:** the database password, temporary-login JWT secret, OpenRouter and Gemini API keys, CLOVA OCR secret, NTS service key, Discord webhook URL, and the business number encryption and hash keys live only in the server's `backend/.env` and are never committed. The server reaches S3 through its EC2 instance role, so no AWS keys are stored. The GitHub Actions deploy key can only run `deploy.sh`, the seed key only `seed.sh`, and the owner web upload key only `owner-web-upload.sh`, and tests never call the real OpenRouter, Gemini, CLOVA OCR, Discord, or Supabase. The Android release keystore and `google-services.json` stay on the developer's machine and are not committed.
+- **Location:** the customer's location and the map area are used only to compute distances and select bars. They are not stored, and the access log drops them. Since Iteration 5 the app loads all bars once and computes nearby bars, distances, and the map area on the device, and whisky search sends no location, so the location no longer leaves the phone. The request log (`core/request_log.py`) records only the route template, status, and duration, never IDs, queries, bodies, or headers.
+- **Telemetry:** Firebase Analytics and Crashlytics are in release builds only and send nothing until the user turns on "사용 기록 보내기" (off by default, and Firebase is not even initialized before that). Events carry only categories, buckets, and error codes: no name, e-mail, location, search text, or bar ID; the problem report form is prefilled only with the app version and device model.
+- **AI data:** menu photos are sent to CLOVA OCR (Naver) and, since Iteration 5, through OpenRouter to Gemini (Google) or the fallback model; menu line text goes to Gemini for the LLM matching layer. Requests through OpenRouter are not used for training. The fallback to the Gemini API and the matching layer still use a free-tier Gemini key, on which Google may use the uploaded menu photos to improve its services; this was accepted because bar menus are usually public already (many are posted online), and the privacy policy (`/privacy`) lists each of these services. Business registration certificate photos go only to CLOVA OCR; the server stores neither the photo nor the values read from it and does not log them. Switching to a paid-tier key stops this use and needs only a configuration change.
 
 ---
 
@@ -1930,8 +2055,10 @@ No outbox table is used. A restart between the commit and the background task is
 |---|---|---|
 | **Pipeline of matching stages** (Chain of Responsibility) | `backend/app/services/menu_import_processing.py` `_resolve_and_draft()`, `backend/app/matching/` | Each menu line goes through rules S1–S3, the LLM layer, embedding candidates and the linking guards; a later stage acts only on what the earlier ones left open |
 | **Chain of Responsibility** with a **Circuit Breaker** | `backend/app/extraction/routed.py` `extract_menu_routed()`, `CircuitBreaker` | The extraction route tries OpenRouter, its fallback model, then the Gemini API until one answers; repeated OpenRouter failures pause that link |
-| [TODO Haeul: Adapter, Strategy] | | |
-| [TODO Hojin: Repository, Observer] | | |
+| **Adapter** | `backend/app/adapters/`: `ImageStorage` (`LocalImageStorage`, `S3ImageStorage`), `AdminNotifier` (`DiscordAdminNotifier`), `BusinessVerifier`, `CertificateOcr`, `SigningKeyProvider` | Each external system (S3 or the local disk, Discord, NTS, CLOVA OCR, Supabase keys) is wrapped in a small interface of our own, so services never call a vendor SDK directly |
+| **Strategy** | `backend/app/adapters/extraction.py` `MenuExtractor`, chosen in `backend/app/api/deps.py` `get_menu_extractor()` | The menu import runs the same steps with any extractor: mock, Gemini, hybrid, or OpenRouter, picked by `MENU_EXTRACTOR`; the same is done for the matching LLM mode (`tools` or `m3a`) |
+| **Repository** | `android/.../data/`: `CustomerRepository`, `AllBarsRepository`, `BackendNearbyBarsRepository`, `BackendMapBarsRepository`, `LiveOwnerScreenRepository`, `LivePhotoReviewRepository` | ViewModels ask for data through small interfaces (`NearbyBarsSource`, `MapBarsSource`, `CustomerSearchSource`, `PhotoReviewRepository`) and never see Retrofit, caching, or token refresh |
+| **Observer** | Android ViewModels (`StateFlow`) and Compose screens (`collectAsStateWithLifecycle`), for example `NearbyBarsViewModel` and `NearbyBarsScreen` | A ViewModel publishes one state value; every screen that collects it redraws when it changes, while the screen is visible |
 
 ### 3.2 Pipeline of Matching Stages (Chain of Responsibility)
 
@@ -1993,3 +2120,190 @@ else: ...                          # call OpenRouter; on ModelCallError fall thr
 **Alternatives.** Retrying OpenRouter alone would block uploads during an outage. OpenRouter's own `models` array can also fall back, but it does not document a way to force it, so the route could not be tested; the chain on our side can be tested stage by stage with fakes.
 
 **Benefit.** Uploads keep working when OpenRouter does not answer, and the stage of each photo is in `raw_output.route`, so a menu read by a weaker model can be found afterwards (`extraction route stage=3` in the log). The same chain carries the server-wide daily limit (300 photos through OpenRouter): over it the photo starts at stage 2 instead of being refused.
+
+### 3.4 Adapter: External Systems Behind Interfaces of Our Own
+
+**Where.** `backend/app/adapters/storage.py` (`ImageStorage`, `LocalImageStorage`, `S3ImageStorage`), `admin_notifier.py` (`AdminNotifier`, `DiscordAdminNotifier`), and in the same way `business_verification.py` (`BusinessVerifier`, `NtsBusinessVerifier`), `certificate_ocr.py` (`CertificateOcr`, `ClovaCertificateOcr`) and `auth_keys.py` (`SigningKeyProvider`, `JwksSigningKeyProvider`). The concrete class is chosen once in `backend/app/api/deps.py`.
+
+**Problem.** The backend stores menu and bar photos, sends notices to the team, checks businesses with NTS, reads certificates with CLOVA OCR and fetches Supabase's public keys. Each vendor has its own SDK or HTTP format, its own errors, and its own idea of a URL. Photos are kept in S3 on the server but on the local disk in development and tests, where no AWS account is available, and tests must never call a real outside service (AGENTS.md). If the services called boto3 or the Discord webhook directly, every test would need those services, and the upload code would have to know whether a photo is a file or an S3 object.
+
+**Solution.** Each outside system gets a small interface (a Python `Protocol`) written in the terms the services need, and an adapter class translates it to the vendor's API. The services receive the interface through FastAPI dependencies and never import a vendor SDK.
+
+```python
+# app/adapters/storage.py
+class ImageStorage(Protocol):
+    def save(self, key: str, data: bytes, content_type: str) -> None: ...
+    def read(self, key: str) -> bytes: ...        # FileNotFoundError when nothing is stored
+    def delete(self, key: str) -> None: ...       # no error for a missing key
+    def url(self, key: str) -> tuple[str, datetime | None]: ...   # URL and its expiry
+
+class S3ImageStorage:                              # adapts boto3 to ImageStorage
+    def read(self, key: str) -> bytes:
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=key)
+        except ClientError as error:
+            if error.response.get("Error", {}).get("Code") in {"NoSuchKey", "404"}:
+                raise FileNotFoundError(key) from error    # the same error as the local disk
+            raise
+        return response["Body"].read()
+
+    def url(self, key: str) -> tuple[str, datetime | None]:
+        expires_at = datetime.now(timezone.utc) + self.url_ttl
+        return self.client.generate_presigned_url("get_object", Params={"Bucket": self.bucket, "Key": key},
+                                                  ExpiresIn=int(self.url_ttl.total_seconds())), expires_at
+
+# app/api/deps.py
+def get_image_storage() -> ImageStorage:
+    kind = os.getenv("IMAGE_STORAGE", "local")
+    if kind == "local": return LocalImageStorage(Path(os.getenv("IMAGE_STORAGE_DIR", ...)))
+    if kind == "s3":    return S3ImageStorage(s3_client(region), bucket, url_ttl=ttl)
+```
+
+| Role | Component |
+|---|---|
+| Target (the interface the services use) | `ImageStorage`, `AdminNotifier`, `BusinessVerifier`, `CertificateOcr`, `SigningKeyProvider` |
+| Adapters | `S3ImageStorage` (boto3), `LocalImageStorage` (files under one directory), `DiscordAdminNotifier` (Discord webhook over `httpx`), `NtsBusinessVerifier` (NTS open API), `ClovaCertificateOcr` (CLOVA OCR), `JwksSigningKeyProvider` (Supabase JWKS) |
+| Adaptees | boto3 S3 client, the file system, Discord, NTS, CLOVA OCR, Supabase |
+| Clients | `services/menu_import_upload.py`, `menu_import_processing.py`, `bar_photos.py`, `owner_applications.py`, `core/security.py`, and the Discord notices bound in `api/deps.py` |
+| Selection | `api/deps.py` (`get_image_storage()`, `load_admin_notifier()`, …) reads the settings once |
+
+The adapters also hide the differences that would otherwise leak into the services: a missing S3 object raises the same `FileNotFoundError` as a missing file, a delete of a missing key is not an error on either side (so the clean-up after a failed upload never stops halfway, 2.7), and `url()` returns a presigned URL with its expiry on S3 but a relative `/media/...` path locally.
+
+**Alternatives.** Calling the SDKs from the services would have been shorter at first but ties every service and test to the vendors. Mocking the SDKs in tests (for example patching boto3) tests our code against a guess of the SDK's behaviour and breaks when the SDK changes. A full abstraction library (such as a multi-cloud storage package) would bring many features we do not use; each of our interfaces has two to four methods.
+
+**Benefit.** The whole backend test suite runs with `LocalImageStorage` on a temporary directory and fake verifiers, without AWS, Discord, NTS or Supabase, and still reaches the 98% coverage gate. Discord notices were added in Iteration 5 as one new interface and one adapter (`load_admin_notifier()` returns `None` when no webhook is set), without changing any service that creates work for operators. Moving photo storage from the local disk to S3 in Iteration 1 changed only `deps.py` and the server settings.
+
+### 3.5 Strategy: Choosing the Menu Extractor
+
+**Where.** `backend/app/adapters/extraction.py` (`MenuExtractor`, `MockMenuExtractor`), `gemini_extraction.py` (`GeminiMenuExtractor`), `hybrid_extraction.py` (`HybridMenuExtractor`), `openrouter_extraction.py` (`OpenRouterMenuExtractor`); chosen in `backend/app/api/deps.py` `get_menu_extractor()` and used by `backend/app/services/menu_import_processing.py`. The matching LLM mode follows the same pattern (`adapters/matching_llm_mode.py`: `tools` or `m3a`).
+
+**Problem.** The way a menu photo is read changed in every iteration: a fixed mock result for development and tests (Iteration 1), Gemini on the photo alone (Iteration 1), CLOVA OCR lines plus Gemini (Iteration 2), and OpenRouter with a fallback route (Iteration 5). At any time the team also needed to keep the previous approach available to compare it, to fall back to it on the server, and to switch AI off entirely when costs or outages require it (decision 19). The import pipeline itself (storing, processing image by image, matching, the review) did not change with any of these.
+
+**Solution.** All extractors implement one interface with one method, `extract()`, and record which approach and model produced a result. The pipeline is given an extractor and only calls `extract()`; which one it gets is decided by the `MENU_EXTRACTOR` setting when the server starts.
+
+```python
+# app/adapters/extraction.py
+class MenuExtractor(Protocol):
+    approach: ExtractionApproach        # stored on extraction_runs, so each result can be traced
+    provider: str
+    model_name: str
+    pipeline_version: str
+    def extract(self, image: bytes, content_type: str, filename: str | None) -> ExtractionResult: ...
+
+# app/api/deps.py
+def get_menu_extractor() -> MenuExtractor | None:
+    kind = os.getenv("MENU_EXTRACTOR", "mock")
+    if kind == "off":        return None                      # kill switch: uploads answer 503
+    if kind == "mock":       return MockMenuExtractor()
+    if kind == "gemini":     return HybridMenuExtractor() if mode == "hybrid" else GeminiMenuExtractor()
+    if kind == "openrouter": return OpenRouterMenuExtractor(route, budget=...)   # see 3.3
+
+# app/services/menu_import_processing.py
+result = extractor.extract(data, content_type, filename)       # the same call for every strategy
+```
+
+| Role | Component |
+|---|---|
+| Strategy interface | `MenuExtractor` |
+| Concrete strategies | `MockMenuExtractor` (fixture data), `GeminiMenuExtractor` (photo only), `HybridMenuExtractor` (CLOVA OCR + Gemini), `OpenRouterMenuExtractor` (CLOVA OCR + the route of 3.3) |
+| Context | `menu_import_processing.py`, which runs every image of an import through the given extractor |
+| Selection | `get_menu_extractor()` in `api/deps.py`, from `MENU_EXTRACTOR` (and `EXTRACTION_MODE`); `None` for `off`, which `require_menu_extractor` turns into `503 MENU_IMPORT_DISABLED` |
+
+**Alternatives.** An `if provider == ...` branch inside the processing code would have grown with every iteration and mixed model details into the pipeline. Replacing the old extractor in place would have lost the comparison and the fallback: Iteration 5 kept `MENU_EXTRACTOR=gemini` working unchanged so the server could go back to it with one setting. Separate deployments per extractor would have been far heavier than one setting.
+
+**Benefit.** Each new extraction approach was added as one class without touching the upload, processing, matching or review code, and the switch on the server was a setting and a restart. Tests always use `MockMenuExtractor`, so they never call a paid model. Because each run stores `approach`, `provider`, `model_name` and `pipeline_version`, results from different strategies can be compared later. The `off` value reuses the same selection point, so the kill switch needed no change in the pipeline.
+
+### 3.6 Repository: Data Access in the Android App
+
+**Where.** `android/app/src/main/java/com/zerotoone/bottlemap/data/`: `CustomerRepository` (`CustomerSearchSource`, `CustomerBarDetailSource`, `CustomerDiscoverySource`), `AllBarsRepository`, `BackendNearbyBarsRepository` (`NearbyBarsSource`), `BackendMapBarsRepository` (`MapBarsSource`), `AuthRepository`, and on the owner side `data/owner/LiveOwnerScreenRepository` and `data/owner/review/LivePhotoReviewRepository` (`PhotoReviewRepository`). Shared instances are held by `Repositories` and passed to ViewModels by hand (decision 13).
+
+**Problem.** The screens need bars near the user, bars in the map area, search results, bar menus and owner data, but how each is obtained changed over the iterations. In Iteration 5, nearby bars and map bars stopped calling their own APIs and are computed on the device from one cached list of all bars (`GET /api/search/all-bars`, decision 14). Network calls also need error mapping, token refresh on `401` (2.7), and validation of the response. If the ViewModels called Retrofit directly, that change would have touched every map and nearby ViewModel, and their tests would need a server.
+
+**Solution.** Each ViewModel depends on a small interface that describes the data it needs in app terms (`MapBar`, `NearbyBar`), not on Retrofit. A repository implements it and decides where the data comes from. In Iteration 5 the nearby and map repositories were reimplemented on top of `AllBarsRepository`, which caches the list of all bars for 60 seconds.
+
+```kotlin
+// data/NearbyBarsRepository.kt: what the ViewModel sees
+interface NearbyBarsSource {
+    suspend fun listNearbyBars(origin: NearbyCoordinate, radiusMeters: Int): List<NearbyBar>
+}
+
+// data/AllBarsRepository.kt: one shared, short-lived cache of GET /api/search/all-bars
+class AllBarsRepository(private val fetch: suspend () -> MapBarsResponseDto = { ApiClient.call { ApiClient.api.getAllBars() } }) {
+    suspend fun listBars(): List<MapBar> = mutex.withLock {
+        cached?.let { if (clock() - loadedAt < CACHE_TTL_MS) return@withLock it }   // 60 s
+        fetch().toMapBars().also { cached = it; loadedAt = clock() }           // only a validated success is cached
+    }
+}
+
+// data/BackendNearbyBarsRepository.kt: distances are computed on the device; the location never leaves it
+class BackendNearbyBarsRepository(private val allBars: AllBarsRepository = Repositories.allBars) : NearbyBarsSource {
+    override suspend fun listNearbyBars(origin: NearbyCoordinate, radiusMeters: Int) =
+        allBars.listBars().map { NearbyBar(it.barId, it.name, it.address, it.location,
+                                           roundedDistanceMeters(origin, it.location).toDouble(), it.menuUpdatedAt) }
+            .filter { it.distanceMeters <= radiusMeters }
+            .sortedWith(compareBy<NearbyBar> { it.distanceMeters }.thenBy { it.barId })
+}
+
+// ui/customer/NearbyBarsViewModel.kt
+class NearbyBarsViewModel(private val locationSource: NearbyLocationSource,
+                          private val barsSource: NearbyBarsSource, ...) : ViewModel()
+```
+
+| Role | Component |
+|---|---|
+| Repository interfaces | `NearbyBarsSource`, `MapBarsSource`, `NearbyLocationSource`, `CustomerSearchSource`, `CustomerBarDetailSource`, `CustomerDiscoverySource`, `PhotoReviewRepository` |
+| Concrete repositories | `BackendNearbyBarsRepository`, `BackendMapBarsRepository`, `CustomerRepository`, `AndroidNearbyLocationSource`, `LivePhotoReviewRepository`, `LiveOwnerScreenRepository` |
+| Shared data source and cache | `AllBarsRepository` (60-second cache, one request at a time under a `Mutex`) |
+| Network layer | `ApiClient` and `BottleMapApi` (Retrofit, Moshi), which map failures to `BottleMapApiException` |
+| Clients | ViewModels such as `NearbyBarsViewModel`, `SearchResultsViewModel`, `BarDetailViewModel`, and the owner ViewModels |
+| Test doubles | Small fakes of the same interfaces in the JVM tests (for example `NearbyBarsViewModelTest`, `MapDiscoveryViewModelTest`) |
+
+**Alternatives.** Calling Retrofit from the ViewModels would have mixed HTTP errors, token handling and caching into UI logic, and every change of data source would have touched the screens. A database cache such as Room was not needed: the data is small (about 20 bars), changes on the server, and must stay fresh, so a 60-second memory cache is enough. A dependency injection framework (Hilt) was not used, so the interfaces are passed through constructors by hand (decision 13).
+
+**Benefit.** Moving nearby and map discovery to on-device computation in Iteration 5 changed only the two repositories; `NearbyBarsViewModel` and its tests kept the same interface. The nearby carousel and the map share one cached list, so opening both costs one request, and the customer's location is never sent to the server (2.7). ViewModel tests run on the JVM with fakes, without a server or a device, which keeps the JVM coverage gate (Testing Documentation 2.1) reachable without network tests.
+
+### 3.7 Observer: Screen State Through StateFlow
+
+**Where.** Every Android ViewModel that loads data (for example `ui/customer/NearbyBarsViewModel.kt`, `SearchResultsViewModel.kt`, `BarDetailViewModel.kt`, `ui/auth/AuthViewModel.kt`, the owner ViewModels) and the Compose screens that collect their state (for example `ui/customer/NearbyBarsScreen.kt`, `SearchScreen.kt`).
+
+**Problem.** A screen's data arrives later than the screen is drawn and can change at any time: the location fix arrives, the bars load, the request fails, the user retries, or the device rotates and the screen is created again. Several parts of the UI often show the same data (the nearby carousel and the map both read the selected bar). Each loading screen must show loading, success, empty, error and retry states (AGENTS.md). Pushing results into the views by hand from callbacks would update a screen that is no longer visible, lose state on rotation, and leave parts of the UI out of date.
+
+**Solution.** Each ViewModel is the subject: it holds its screen state in a private `MutableStateFlow` and exposes it read-only as `StateFlow`. The state is one sealed type that lists every case. Compose screens are the observers: `collectAsStateWithLifecycle()` subscribes while the screen is at least started, and every new value redraws the parts of the screen that read it. Observers never change the state; they call ViewModel methods such as `refresh()`.
+
+```kotlin
+// ui/customer/NearbyBarsViewModel.kt: the subject
+sealed interface NearbyUiState {
+    data object LoadingLocation : NearbyUiState
+    data object LoadingBars : NearbyUiState
+    data class Success(val origin: NearbyCoordinate, val bars: List<NearbyBar>) : NearbyUiState
+    data object Empty : NearbyUiState
+    data class Error(val message: String, val canRetry: Boolean = true) : NearbyUiState
+    // … permission and location-service states
+}
+
+private val _state = MutableStateFlow<NearbyUiState>(NearbyUiState.Initial)
+val state: StateFlow<NearbyUiState> = _state.asStateFlow()
+
+query = viewModelScope.launch {
+    val point = locationSource.currentLocation()
+    if (version != requestVersion) return@launch          // a newer refresh already started
+    _state.value = NearbyUiState.LoadingBars
+    val nearby = barsSource.listNearbyBars(point, NEARBY_CAROUSEL_RADIUS_METERS)
+    _state.value = if (nearby.isEmpty()) NearbyUiState.Empty else NearbyUiState.Success(point, nearby)
+}
+
+// ui/customer/NearbyBarsScreen.kt: an observer
+val state by viewModel.state.collectAsStateWithLifecycle()
+when (state) { is NearbyUiState.Success -> …; NearbyUiState.Empty -> …; is NearbyUiState.Error -> … }
+```
+
+| Role | Component |
+|---|---|
+| Subject | ViewModels holding `MutableStateFlow` (for example `NearbyBarsViewModel.state`, `.map`, `.markers`; `selectedBarId` from `SavedStateHandle.getStateFlow`) |
+| Observable state | Sealed state types such as `NearbyUiState` and `MapDiscoveryState`, one case per screen state |
+| Observers | Compose screens collecting with `collectAsStateWithLifecycle()` (`NearbyBarsScreen`, `SearchScreen`, and the other screens; about 50 collection points) |
+| Lifecycle | `viewModelScope` cancels the ViewModel's work when it is cleared; `collectAsStateWithLifecycle` stops observing while the screen is in the background |
+
+**Alternatives.** `LiveData` does the same on Android but fits Kotlin coroutines and Compose less well and has no built-in initial value or equality check. Callbacks or event buses would let screens miss updates and keep references to destroyed screens. A single global app state (Redux style) would be heavier than needed for screens that rarely share data.
+
+**Benefit.** A screen always draws from the latest state, including after a rotation, because a `StateFlow` always has a current value and the ViewModel survives configuration changes. The sealed state types make the compiler check that every screen handles every case, which is how the loading, empty, error and retry rule is kept. Every part of a screen that reads the same state is drawn from the same value: in `NearbyBarsScreen` the bar list, the map markers and the selected bar cannot disagree. ViewModel tests read `state.value` after each step without any UI, which is how most JVM tests check behaviour.
