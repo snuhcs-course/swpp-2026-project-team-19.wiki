@@ -3,7 +3,7 @@ Back to [[AI Collaboration Report – Iteration 5]]
 Prompts are quoted as sent, in their original language. Times are KST.
 
 - **Jinwoo:** 75 prompts (J1–J75): 32 from 10 Claude chats, 29 from 5 Claude project threads and 14 from 6 local Claude Code sessions. Kept: prompts that start a task, set a decision or a limit, correct the AI, or are cited in the report. Progress checks, short go-aheads and briefs that the project's Claude sent to a session are left out, and teammates' messages pasted into a prompt are cut. Prompts marked *pasted* were drafted in a Claude chat and pasted into Claude Code.
-- **Haeul (Y):** [TODO]
+- **Haeul (Y):** 162 prompts (Y1–Y162) typed in 14 Claude Code sessions for BottleMap Iteration 5 work, 2026-11-22 ~ 12-04, grouped by session (one task or a few related tasks each) in order of when the session started. Left out: context summaries, `/compact`, interrupt markers and subagent reports. Long pasted server logs are shortened, a teammate's review pasted into a prompt is cut, and a client IP and host name in pasted logs are masked.
 - **Hojin (H):** 136 ChatGPT and Codex prompts (H1–H136) for BottleMap Iteration 5 work, collected for 2026-11-21 through 2026-12-04, grouped by conversation (`###`) and work unit (`####`).
 
 ## Jinwoo
@@ -615,6 +615,1930 @@ PC 켜짐 장시간 유지할 수 있어. Codex 코멘트 분석해서 trivial�
 
 ````text
 아 폰은 S25 아니야. 처음에 제공되 도큐먼트를 봐야돼. S23 S22 둘중에 하나일거야. 이슈는 호진이 해결할거야. Adapter/Strategy 패턴 중에 내가 적을 수 있는게 있는건지 알려줘.
+````
+
+## Haeul
+
+Times are KST.
+
+### Owner web P4–P9: application status, bar info and hours, gallery, menu editing, discount and sold-out, menu photo import, with Codex review rounds — Claude Code `31901afa` (11-22 ~ 11-23)
+
+**[Y1] 11-22 02:26**
+
+````text
+owner web의 남은 기능을 이어서 만든다. 이번 세션에서는 아래 작업 방식을 따른다. AGENTS.md(Owner web notes 포함)와 메모리(`owner-web-p11-followups` 등)는 자동으로 읽히니, 거기 있는 내용은 여기서 반복하지 않는다.
+
+## 지금 상태
+
+- owner web은 `/owner/`에서 서비스된다. 머지된 PR은 다음과 같다.
+  - I4-A9: 골격과 서빙 (#192)
+  - I4-P10: 로그인, API 클라이언트, 라우팅, 공통 UI 상태 (#194)
+  - I4-P11: 매장 신청 폼 (#195)
+- 남은 태스크는 `data/iter5 plan.md` 8장에 있다. I4에서 미룬 태스크를 I5 번호로 다시 매겼다.
+  - P4: 신청 상태, 취소와 재신청, 승인된 매장 목록과 선택 (I4-P16)
+  - P5: 매장 소개, 연락처, 태그, 기본 용량 (I4-P22)
+  - P6: 주간 영업시간과 임시휴업, 매장 사진 추가, 삭제, 순서 (I4-P23)
+  - P7: 메뉴 추가, 수정, 삭제, 초기화, 카탈로그 연결, 가격과 용량 옵션 (I4-P28)
+  - P8: 할인, 품절과 재개, 판매정보 확인 (I4-P29)
+  - P9: 사진과 PDF 일괄 업로드, 진행, 오류, 재시도, 이어서 등록 (I4-P35)
+  - 그다음: AI 검토 테이블 (I4-P36), 브라우저 E2E
+- 브랜치는 `feature/i5-p<n>-<short-name>`, PR 제목은 `I5-P<n>: ...`이다. 묶기 좋은 쌍(P5/P6, P7/P8)은 `I5-P5/P6: ...`처럼 한 PR로 낸다.
+
+## 내가 요청하는 방식
+
+API 명세, Android 구현, Android 테스트가 이미 있으니, 나는 "무엇을 만들지"만 짚는다. "어떻게 동작하는지"는 네가 Android 코드에서 찾는다.
+
+```
+I5-P<n>: <기능 이름>
+- Android 기준: <화면, 파일, RegPage 같은 이름>
+- 명세: <관련 절>
+- 웹에서 다르게 할 것: <있으면만>
+- 범위 밖: <있으면만>
+이번에는 계획만 세운다. 내가 승인하면 구현한다.
+```
+
+## 네가 일하는 순서
+
+1. **계획 먼저**: 해당 Compose 화면, ViewModel, 규칙 파일, Android 테스트, 명세 절, 백엔드의 실제 동작(코드와 OpenAPI)을 읽고 짧은 계획을 보여 준다.
+   - 계획에는 만들 화면과 경로, 옮길 Android 테스트, 웹에서 달라지는 점을 넣는다. 내가 정해야 할 것은 번호를 붙인 질문으로 따로 모은다.
+   - 승인 전에는 구현하지 않는다.
+2. **Android와 명세가 다르면** 추측하지 않고 멈춰서 묻는다. 지금까지 방침은 "명세를 따른다"였고, P11에서는 내가 "명세를 Android 기준으로 맞추고 웹도 Android와 같게"로 정한 적도 있다. 경우마다 내가 정한다.
+3. **Android 테스트를 Vitest로 옮긴다**: 규칙과 상태 로직 테스트가 대상이다. 원본 Kotlin 파일과 테스트 이름을 주석에 남긴다. 그다음 그 테스트가 통과하도록 로직을 TS로 옮기고 화면을 만든다.
+4. **화면 테스트는 MSW로**: 성공, 빈 상태, 오류, 재시도, 서버 오류 코드별 처리, 응답이 늦게 오는 경우를 넣는다.
+5. **완료 확인**: 다음을 모두 확인하고 결과를 숫자로 보고한다.
+   - `npm test`를 3번 연속 돌려 모두 통과
+   - `npm run typecheck`
+   - `npm run build`와 번들 크기(경고 기준 800kB)
+   - 백엔드를 고쳤으면 `uv run --env-file .env pytest --cov`
+   - 버그를 고칠 때는 고친 코드를 잠시 되돌려서 새 테스트가 실패하는지 확인한다.
+   - 실제 브라우저나 기기에서 확인하지 못한 것은 따로 적는다.
+6. **Android와 달라지는 점이 생기면** `data/android 수정 필요 사항.md`에 같은 형식으로 항목을 추가한다(상태: 대기). Android 코드는 고치지 않는다.
+
+## 커밋, PR, 리뷰
+
+- 커밋과 push는 내가 직접 한다. 내가 요청하지 않으면 커밋하지 않는다.
+- "PR 작성해줘"라고 하면, PR 템플릿대로 영어로 쓴 PR 설명을 scratchpad의 `.md` 파일로 만든다. 첫 줄은 PR 제목이다. Claude 표시 줄("Generated with Claude Code")은 넣지 않는다.
+  - Contract and scope 블록, 확인한 것과 확인하지 못한 것, Needs human review 대상 영역, After merge를 빠짐없이 쓴다.
+- "현재 PR에 달린 리뷰 분석만 해줘"라고 하면:
+  - GitHub API로 PR 리뷰 댓글을 가져온다(`gh` CLI는 없다). 최신 커밋에 새로 달린 것과 예전 것을 구분한다.
+  - 지적마다 코드와 Android를 직접 대조해서 "맞음 / 사실이지만 드묾 / 정한 방침과 다름"을 판단하고, 실제로 일어나는 상황을 설명한다. 그리고 고칠지 말지 추천한다.
+  - **코드는 고치지 않는다.** 내가 고를 번호를 말하면 그것만 고친다.
+- 리뷰를 고친 뒤에는 PR 설명 파일도 바뀐 내용(동작, 테스트 수, 번들 크기)에 맞게 고친다.
+````
+
+**[Y2] 11-22 02:31**
+
+````text
+I5-P4:Build owner-web application status (Pending/Approved/Rejected/Cancelled), cancellation/reapplication, and approved-bar list/selection. Deliverable: before/after-approval UI and authorization tests.
+
+위 작업을 진행하자.  우선 계획 먼저 세워줘.
+
+범위
+- /owner/applications (지금 placeholder인 ApplicationStatusPage):
+  내 신청 목록·상세(spec 3.11.3, 3.11.4)를 Pending/Approved/Rejected/Cancelled별로 표시.
+  거절 사유 표시, Pending 신청 취소(3.11.5), 거절·취소된 신청의 재신청(/apply로 연결).
+- /owner/bars (BarsPage): 내가 관리하는 업장 목록(3.11.9)과 업장 선택 → /owner/bars/:barId.
+  승인된 업장이 없으면 신청 상태로 안내.
+- 승인 전/후 진입 흐름: EntryPage의 분기, 사진을 다 보내지 못한 신청(hasPhotosToSend)도 반영.
+
+참고
+- 먼저 AGENTS.md의 "Owner web notes"와 메모리의 owner-web-p11-followups를 확인해.
+- Android의 대응 화면(ui/owner/ 아래 OwnerRegistrationDashboard, OwnerManagementHome* 등)에서
+  로직을 가져오고, 가져온 규칙에는 원본 Kotlin 파일 이름을 주석으로 남겨. Android 코드는 고치지 마.
+- API 타입은 schema.d.ts만 사용하고, spec에 없는 필드나 동작은 만들지 마.
+- 화면마다 QueryView로 loading/empty/error/retry 상태를 처리하고, 403에는 재시도를 두지 마.
+
+
+
+Android와 동작이 다른 부분은 data/android 수정 필요 사항.md에 추가해.
+spec과 코드가 충돌하면 추측하지 말고 알려줘.
+````
+
+**[Y3] 11-22 02:49**
+
+````text
+1. Android와 같게 수만 보여주자.
+2. b 안으로 진행.
+3. 숨긴 신청 ID를 사용자별 localStorage에 저장하고, 진입 분기에도 똑같이 반영하자
+4. 조회를 늘리지 않는 방식으로 가도 돼
+5. 나누자.
+6. 추천안대로 진행하자. 그리고 android 항목으로 올리자.
+7. 웹에서도 덮어쓰자. 그리고 거절 사유가 없을 때는 일어나지 않기 때문에 웹에서는 사유를 명세처럼 그대로 보여주고, 만약 없으면 이유 칸을 숨김. 안드로이드에서 고칠 항목은 추가하지 않음
+````
+
+**[Y4] 11-22 03:04**
+
+````text
+매장이 있는 업주에게 신청 현황 화면이 "아직 신청한 매장이 없어요"라고 보이는데 확인해줘. 승인된 매장 1곳만 있는 업주를 예로 들면, 그 매장의 승인 신청은 목록에서 빠지니까 화면에 남는 신청이 없어. 그러면 이 빈 화면이 "매장 등록 신청하기" 버튼과 함께 떠. 매장이 있을 때는 "진행 중인 신청이 없어요" 같은 문구와 "다른 매장 등록하기"를 보여주는 게 맞는데 확인해봐
+````
+
+**[Y5] 11-22 03:11**
+
+````text
+확인했어. 이제 PR 작성하자.
+````
+
+**[Y6] 11-22 04:25**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y7] 11-22 04:31**
+
+````text
+2, 4, 7, 8, 9 를 수정하고, 그에 맞게 PR을 수정해줘
+````
+
+**[Y8] 11-22 04:43**
+
+````text
+I5-P5: Build owner-web editing forms for bar description, contact details, tags, and default pour size using existing APIs. Deliverable: owner-only updates and fresh values displayed after server confirmation.
+
+위 task를 진행하자. 우선 계획 먼저.
+
+범위
+- /owner/bars/:barId (지금 placeholder인 BarHomePage):
+  매장 관리 홈과, 거기서 들어가는 매장 정보 수정 화면.
+- 수정은 spec 3.7(업장 수정), 화면에 보여줄 값은 3.6(업장 상세)을 따라.
+  필드 형식, 검증, 오류 코드는 spec과 schema.d.ts만 기준으로 해.
+- 저장에 성공하면 /api/me/bars 조회와 해당 매장 조회를 다시 불러와(invalidate).
+  저장 중에는 같은 요청이 두 번 나가지 않게 막아.
+- 저장하지 않고 나가려고 하면 확인 시트를 띄워.
+  Android OwnerBarEditorScreens.kt의 discard 확인 시트와 같은 동작이야.
+- 영업시간, 임시휴업, 사진(P6)과 메뉴(P7~P9)는 범위 밖이야.
+  홈에서는 그 항목들의 자리만 두거나 빼.
+
+참고
+- 먼저 AGENTS.md의 "Owner web notes"와 메모리 owner-web-p11-followups를 확인해.
+- Android의 대응 코드에서 로직을 가져와:
+  OwnerBarEditRules.kt, OwnerBarEditorScreens.kt, OwnerInfoHtmlV4Screen.kt,
+  OwnerManagementHomeScreen.kt / OwnerManagementHomeState.kt.
+  가져온 규칙에는 출처 Kotlin 파일 이름을 주석으로 남기고, Android 코드는 고치지 마.
+- P4가 만든 OwnerScreen, StatusBadge, RequireOwnedBar, queries.ts의 패턴을 재사용해.
+- 매장 전화 표시 규칙("고객에게 보이는 번호", 비었을 때 null)은 I5 계획에서 아직 바뀌는 중이야.
+  지금 spec대로만 구현하고, 그 계약 변경을 미리 가정하지 마.
+- spec에 없는 필드나 동작은 만들지 마. spec과 코드가 충돌하면 추측하지 말고 알려줘.
+  Android와 동작이 다른 부분은 data/android 수정 필요 사항.md에 적어.
+````
+
+**[Y9] 11-22 05:24**
+
+````text
+1. 일단 고칠 수 있게 하는 일은 나중에 하자. 이후에 그런 수정에 대해 운영자 승인 또는 검토하는 과정이 추가될 예정이라 안드로이드/웹 공통으로 바꿀 예정.
+2. 실제 앱에 연결된 V4 문구를 써
+3. 안드로이드와 동일하게 두자
+4. 자리만 두고, 다음 TASK에서 카드를 채울 예정.
+5. android처럼 고정 문구로 두자.
+6. 확인창 띄우자
+7. android와 동일한 기준을 적용
+````
+
+**[Y10] 11-22 05:37**
+
+````text
+이제 PR을 작성하자
+````
+
+**[Y11] 11-22 05:47**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y12] 11-22 05:54**
+
+````text
+3, 4, 5를 고치자. 3의 경우에는 android 수정 필요 문서에도 추가하고, 4는 전화번호를 고친 경우에만 android 규칙으로 검사하자
+````
+
+**[Y13] 11-22 06:06**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y14] 11-22 06:09**
+
+````text
+1, 2, 3, 5만 수정해줘
+````
+
+**[Y15] 11-22 07:11**
+
+````text
+P6: Build owner-web weekly-hours/temporary-closure editor and bar-gallery add/delete/reorder UI. Deliverable: save/cancel/error behavior and Android status-sync tests.
+
+위 task를 진행하자. 우선 계획 먼저 세워줘.
+
+범위
+- 정규 영업시간(spec 3.15.1)
+  - 매장 정보 수정 화면(/bars/:barId/info)에 추가해. 다른 정보와 함께 PATCH(3.7)의 weeklyHours로 저장해.
+  - Android OwnerInfoHtmlV4Screen.kt도 한 폼에서 저장해.
+  - P5의 규칙(열 때의 값과 비교, 바뀐 필드만 전송, 저장 중 잠금, 나가기 확인)을 그대로 따라.
+- 임시 휴무(3.15.2 적용, 3.15.3 취소)
+  - 관리 홈의 "영업 상태 변경" 카드(지금 placeholder)에서 들어가.
+  - 오늘 휴무, 오늘만 시간 변경, 기간 휴업을 지원하고 바로 적용하거나 취소해.
+  - Android OwnerOperatingQuickComponents.kt와 OwnerManagementHome*의 흐름을 따라.
+- 매장 사진(3.16): 추가, 삭제, 순서 변경.
+  - Android OwnerPhotoHtmlV4Screen.kt를 따라.
+  - 파일 크기·형식 제한과 장수 제한은 3.16.1만 기준으로 해.
+  - 사진은 3.16.5의 thumbnail로 보여줘.
+- 시각과 날짜는 서울 기준 "HH:MM"과 "YYYY-MM-DD" 문자열로 주고받아(3.15). UTC로 바꾸지 마.
+  - "오늘"도 브라우저 시간대가 아니라 Asia/Seoul로 계산해.
+
+동작 (산출물: 저장/취소/오류)
+- 저장과 적용
+  - 요청 중에는 입력을 잠그고 두 번 보내지 않아.
+  - 성공하면 응답을 바로 보여주고, /api/bars/{barId}와 /api/me/bars를 다시 불러와.
+- 취소: 저장하지 않고 나가면 확인 시트를 띄워. 임시 휴무 적용과 사진 삭제 전에도 확인 시트를 띄워.
+  Android와 같은 문구(V4)를 써.
+- 오류: 3.15.6, 3.16.6의 코드별 처리를 따라.
+  - 422 fieldErrors는 해당 칸 아래에 보여줘.
+  - 403은 재시도 없이 막아. 404는 매장 목록으로 보내.
+  - 5xx와 네트워크 오류는 입력을 유지하고 다시 시도할 수 있게 해.
+  - 사진 업로드 실패는 그 사진에만 표시하고 재시도할 수 있게 해. 나머지 사진에는 영향이 없어야 해.
+
+Android 상태 동기화 테스트 (산출물)
+- 관리 홈과 미리보기가 보여주는 영업 상태 문구(영업 중, 오늘 휴무, 기간 휴업, 오늘만 변경 등)를
+  웹도 같은 입력에서 똑같이 계산해야 해.
+  - 계산 규칙: OwnerPreviewV4Status.kt, OwnerManagementHomeState.kt, 고객 계산 규칙(3.15.5)
+  - 웹 단위 테스트로 옮길 것: OwnerPreviewV4StatusTest.kt의 케이스
+  - 자정을 넘는 영업, 기간 경계일, 효력이 끝난 임시 휴무(3.15.4)를 포함해.
+- 사진 순서 규칙은 OwnerPhotoStage8Test.kt 등 관련 Android 테스트가 있으면 같이 옮겨.
+
+참고
+- 먼저 AGENTS.md의 "Owner web notes"와 P4·P5에서 만든 패턴을 확인해.
+  - 패턴: BarQuery, keepDataOnRefetchError, useLeaveGuard, barInfo.ts
+- 가져온 규칙에는 출처 Kotlin 파일 이름을 주석으로 남기고, Android 코드는 고치지 마.
+- spec에 없는 필드나 동작은 만들지 마. spec과 Android가 다르면 추측하지 말고 먼저 물어봐.
+  Android와 동작이 다른 부분은 data/android 수정 필요 사항.md에 적어.
+- UI 문구에 가운뎃점(·)을 쓰지 마.
+- 사진 업로드 경로와 thumbnail 표시가 CSP(backend/app/web_pages.py)에 막히지 않는지 확인해.
+  CSP를 바꿔야 하면 바꾸지 말고 알려줘. 위험 영역이야.
+````
+
+**[Y16] 11-22 07:25**
+
+````text
+1. 명세를 따르고, Android 항목을 추가
+2. 좋아
+3.  좋아
+4. b로 진행하고, 시트는 재사용하자
+5. b로 진행
+6. 추천안으로
+7. 좋아
+8. 브라우저 날짜 입력을 사용하자
+9. a 로 해서 Android 구조와 같도록
+10. 하나의 PR로 진행하자
+````
+
+**[Y17] 11-22 08:00**
+
+````text
+이제 PR 작성하자.
+````
+
+**[Y18] 11-22 08:08**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y19] 11-22 08:12**
+
+````text
+2, 3, 4, 5를 수정하고, 4는 android 항목에도 추가해줘
+````
+
+**[Y20] 11-22 12:30**
+
+````text
+P7: Build owner-web full-menu add/edit/delete/reset, catalog linking, and price/pour-size option editing.
+위 task를 진행하자. 우선 계획 먼저
+
+범위
+- 관리 홈의 "메뉴 관리" 카드(지금 placeholder)에서 메뉴 화면으로 들어가.
+  - 메뉴판은 3.9(현재 게시 메뉴 조회)로 불러와.
+  - 메뉴가 없을 때는 빈 상태와 첫 항목 추가를 보여줘.
+- 편집 API는 spec 3.14만 사용해.
+  - 3.14.1 공통 규칙, 3.14.2 옵션
+  - 3.14.3 항목 추가, 3.14.4 항목 수정, 3.14.5 항목 삭제, 3.14.6 메뉴판 초기화
+  - 3.14.7 오류와 프론트엔드 처리
+- 카탈로그 연결: 6(브랜드 검색)과 7(상품 검색)로 상품을 찾아 항목에 연결하고, 연결을 풀 수도 있어야 해.
+  - 연결 규칙(EXACTLY_ONE_REQUIRED, PRODUCT_INACTIVE 등)은 3.14.3과 3.14.4를 따라.
+- 옵션: 항목마다 가격과 잔 용량 옵션을 추가, 수정, 삭제해.
+  - 중복 옵션(DUPLICATE_OPTION_VALUES)과 정규화 불가(NOT_NORMALIZABLE)는 해당 옵션 아래에 보여줘.
+- 할인, 품절, 판매 정보 확인(3.14.8, 3.14.9)은 P8 범위라서 빼. 메뉴판 사진 업로드도 P9라서 빼.
+
+Android 출처
+- 화면: OwnerManualMenuScreen.kt, OwnerSharedMenuRow.kt
+- 규칙: data/owner/OwnerManualMenuRules.kt, OwnerManualCatalogMatch.kt, OwnerMenuIdentityContract.kt,
+  OwnerServingIdentity.kt, OwnerReviewOptionContract.kt
+- 옮길 테스트: OwnerManualMenuRulesTest.kt, OwnerManualCatalogMatchTest.kt, OwnerMenuIdentityContractTest.kt,
+  OwnerServingIdentityTest.kt, OwnerReviewOptionContractTest.kt 중 P7 범위에 해당하는 것
+  - 할인 관련(OwnerMenuDiscountPresentationTest.kt)은 P8로 미뤄.
+- 가져온 규칙에는 출처 Kotlin 파일 이름을 주석으로 남기고, Android 코드는 고치지 마.
+
+동작 (산출물: 삭제 확인, 메뉴 버전 충돌)
+- 모든 편집 요청에는 3.9에서 받은 menuVersion을 보내. 메뉴판이 없으면 null을 보내.
+  성공하면 응답으로 화면을 바꾸고 다음 요청에는 새 menuVersion을 써.
+- 409 MENU_OUTDATED (3.14.7)
+  - 3.9를 다시 불러오고, 입력 중이던 값은 유지한 채 다시 저장하게 해.
+  - 응답을 못 받고 다시 보낸 요청도 이 오류를 받아(3.14.1 재시도).
+    이때는 다시 불러온 메뉴에 변경이 이미 반영됐는지 확인하고, 반영됐으면 성공으로 처리해.
+- 409 ACTIVE_IMPORT_EXISTS: 메뉴 등록 작업이 진행 중이라 편집할 수 없다고 안내해.
+  편집 화면을 잠그고, 재시도는 두지 마.
+- 확인 시트
+  - 항목 삭제와 메뉴판 초기화 전에는 반드시 확인 시트를 띄워. 되돌리는 API가 없어.
+  - 초기화 시트에는 모든 항목이 지워지고 고객 화면에서도 사라진다는 점을 분명히 적어.
+  - 문구는 Android(V4) 문구가 있으면 그대로 쓰고, 없으면 먼저 물어봐.
+- 저장
+  - 요청 중에는 입력을 잠그고 두 번 보내지 않아.
+  - 저장하지 않고 나가면 확인 시트를 띄워.
+  - 성공하면 3.9와 /api/me/bars를 다시 불러와. 홈 배지가 currentMenu로 바뀌기 때문이야.
+- 그 밖의 오류: 422 fieldErrors는 해당 항목과 옵션 아래에 보여줘.
+  403은 재시도 없이 막고, 404는 매장 목록으로 보내. 5xx는 입력을 유지해.
+
+참고
+- 먼저 AGENTS.md의 "Owner web notes"와 P4~P6 패턴을 확인해.
+  - 패턴: BarQuery, keepDataOnRefetchError, useLeaveGuard, useBarFailure,
+    RequireOwnedBar의 매장별 key, 응답을 못 받은 요청의 재시도 처리
+- spec에 없는 필드나 동작은 만들지 마. spec과 Android가 다르면 추측하지 말고 먼저 물어봐.
+  Android와 동작이 다른 부분은 data/android 수정 필요 사항.md에 적어.
+- 매칭 규칙(backend/app/matching/)은 위험 영역이야. 웹은 API 결과만 보여주고 매칭을 직접 하지 마.
+````
+
+**[Y21] 11-22 12:44**
+
+````text
+1. (a)로 하되, 수정 화면에 연결된 상품은 보여주지 마. Android처럼 수정 화면은 메뉴판 이름과 옵션만 다루고, 연결은 추가할 때 "맞아요" 확인으로만 정해. "다른 상품으로 바꾸려면 삭제한 뒤 다시 추가" 안내도 빼.
+2. Android 제안 규칙을 옮기자.
+3, 4, 5, 6. android와 동일하게.
+7. 그렇게 하자. 
+8. 개수까지 보여주자
+9. 그렇게 하자
+````
+
+**[Y22] 11-22 13:06**
+
+````text
+다른 사람 매장 접근 테스트가 없는 것 같은데 이것도 추가하면 좋을 것 같아
+````
+
+**[Y23] 11-22 13:08**
+
+````text
+이제 PR 작성하자
+````
+
+**[Y24] 11-22 13:48**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y25] 11-22 13:49**
+
+````text
+1, 2, 3, 7을 수정하고, 그에 맞게 PR을 수정해줘
+````
+
+**[Y26] 11-22 18:51**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y27] 11-23 03:04**
+
+````text
+A, B를 수정하고, 그에 맞게 PR을 수정해줘
+````
+
+**[Y28] 11-23 03:23**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y29] 11-23 03:25**
+
+````text
+1, 4를 수정하고, 그에 맞게 PR을 수정해줘
+````
+
+**[Y30] 11-23 03:36**
+
+````text
+P8: Build owner-web discount, sold-out/resume, and sales-info confirmation actions. Deliverable: API tests confirming identical stored state across web, Android, and customer views.
+
+위 작업을 진행하기 전에 계획 먼저 작성. 
+
+목표: Android 사장님 화면과 같은 API로 할인, 품절/판매 재개, 판매 정보 확인을 owner web에 만든다.
+산출물: 웹, Android, 고객 화면이 같은 저장 상태를 보는지 확인하는 API 테스트.
+
+먼저 읽을 것
+- AGENTS.md의 "Owner web notes"
+- spec 3.14.2(옵션과 할인), 3.14.4(수정은 옵션 전체를 바꿈), 3.14.8(품절), 3.14.9(판매 정보 확인), 3.9(owner와 customer의 응답 차이), 3.6(currentMenu.confirmedAt)
+- Android
+  - 할인과 품절: ui/owner/OwnerManualMenuScreen.kt (할인 설정 시트, "품절 처리할까요?"/"판매를 재개할까요?" 확인, setSoldOutLive)
+  - 할인 표시: OwnerSharedMenuRow.kt (ownerOptionDiscountActive)
+  - "지금도 맞아요": OwnerManagementHomeScreen.kt (confirmMenuInformationLive)
+  - 저장 처리: data/owner/OwnerManualMenuRules.kt, LiveOwnerScreenRepository.kt
+- P7에서 만든 owner-web/src/menu/ (menuEditor.ts는 할인을 그대로 다시 보내기만 하고 P8로 미뤄 둠)
+
+해야 할 것
+1. 할인
+   - 옵션마다 할인 설정, 수정, 제거를 만든다.
+   - 저장은 3.14.4 항목 수정으로 보내고 menuVersion을 함께 보낸다. 다른 옵션의 할인은 받은 값 그대로 다시 보낸다.
+   - 기간은 Android처럼 날짜로 받아서 서울 날짜를 RFC 3339로 바꾼다(seoulTime.ts 재사용, 종료일 계산은 localDiscountEndDay를 따름).
+   - 할인 중인지는 기기 시각으로 계산하고, 화면을 띄워 둔 동안 다시 계산한다(useNow).
+   - DISCOUNT_NOT_LOWER, END_BEFORE_START, DISCOUNT_ENDED는 fieldErrors로 보여 준다.
+2. 품절/판매 재개
+   - 목록에서 확인 시트를 거쳐 PUT sold-out을 보낸다(Android 문구 사용).
+   - menuVersion은 보내지 않는다. activeMenuImport가 있어도 막지 않는다.
+   - 응답 메뉴로 캐시를 바꾼다. MENU_ITEM_NOT_FOUND를 받으면 3.9를 다시 불러온다.
+3. "지금도 맞아요"
+   - 관리 홈 메뉴 카드에서 POST menu/confirm을 menuVersion과 함께 보낸다.
+   - MENU_OUTDATED: 3.9를 다시 불러와 바뀐 메뉴를 보여 주고 다시 확인하게 한다.
+   - NO_PUBLISHED_MENU: 버튼을 숨기고 메뉴 등록으로 안내한다.
+   - "최근 갱신"은 publishedAt과 confirmedAt 중 늦은 시각으로 보여 준다.
+4. 테스트
+   - owner-web MSW 테스트
+     - 보내는 본문이 Android와 같은지 확인한다(할인 유지/제거, soldOut, menuVersion).
+     - 위 오류 코드별 처리를 확인한다.
+     - 저장 중 잠금, 응답을 못 받은 요청의 재전송을 확인한다.
+   - backend API 테스트: 이미 있는지 먼저 찾아보고 빠진 것만 추가한다.
+     - 업주가 할인, 품절, 확인을 쓴 뒤 업주 3.9, 비로그인/customer 3.9, 고객 검색 3.10이 같은 저장 상태를 보는지 확인한다.
+     - 품절 항목은 손님에게 빠지는지, 할인은 같은 값인지, 품절과 확인은 menuVersion과 publishedAt을 안 바꾸는지 확인한다.
+````
+
+**[Y31] 11-23 09:56**
+
+````text
+1. 스펙과 다르면 막고, android 문서에도 추가
+2. 권장대로 진행
+3. 웹에도 동일하게 넣어줘
+4. 권장대로 진행
+````
+
+**[Y32] 11-23 11:49**
+
+````text
+메뉴 개수를 불러오는 동안에도 홈 카드에 "메뉴 확인 - 미확인"이 보이는 문제가 있는데 이것 수정해줘
+````
+
+**[Y33] 11-23 11:51**
+
+````text
+이제 PR 작성하자
+````
+
+**[Y34] 11-23 11:58**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y35] 11-23 12:00**
+
+````text
+2, 3을 수정하고 4는 모서리만 수정해줘
+````
+
+**[Y36] 11-23 14:17**
+
+````text
+I5-P9: Build owner-web batch photo upload, progress/error/retry states, and import resume. Deliverable: E2E test that imported items append without deleting existing menu entries.
+
+위 작업을 진행하기 전에 계획 먼저 작성
+
+목표: Android 사장님 화면과 같은 API로 메뉴판 사진 등록 흐름 전체를 owner web에 만든다.
+흐름: 사진 여러 장 업로드 → AI 처리 상태 표시 → 검수 → 반영. 중간에 나갔다 와도 미완료 작업을 이어서 할 수 있어야 한다.
+
+먼저 읽을 것
+- AGENTS.md의 "Owner web notes"
+- API spec
+  - 3.6 activeMenuImport, 3.8 업장별 메뉴 등록 작업 목록
+  - 4 메뉴 등록 요청: multipart, Idempotency-Key, mode, 업로드 제한, ACTIVE_IMPORT_EXISTS
+  - 5 상태와 통합 검수 조회: 처리 중, 실패, 검수, 반영 완료, 취소, 5.7 취소
+  - 6, 7 검수 보조 검색, 8 통합 검수 제출과 반영, 10 프론트엔드 상태 처리 기준
+- docs/menu_ai_matching_flow.md
+  - 3.1~3.8: 요청과 비동기 처리, 상태 조회
+  - 13: 임시 diff. full_replace와 partial_update의 차이
+  - 14: 통합 검수 응답
+  - 17: 반영
+- Android
+  - 업로드: ui/owner/OwnerMenuPhotoStage7Screen.kt, OwnerMenuPhotoStore.kt, MenuUploadScreen.kt/ViewModel
+  - 모드: OwnerUiState.kt (ImportModeUi, 기본값 PARTIAL_UPDATE)
+  - 검수: ui/owner/review/ (PhotoReviewScreen, PhotoReviewViewModel, PhotoReviewRules 등), OwnerPhotoStage8Screen.kt
+  - 연결: navigation/VariantNavigation.kt
+- owner web
+  - P7/P8의 src/menu/: MenuPage의 MENU_LOCKED, menuWrite의 재전송 처리
+  - P6의 사진 업로드: bar/photos.ts, application/api.ts의 imageForm
+
+해야 할 것
+1. 업로드
+   - 메뉴 화면의 "사진으로 등록"에서 사진 여러 장을 골라 순서대로 보여 주고, 빼거나 순서를 바꿀 수 있게 한다.
+   - 파일 선택은 이미지만 받는다.
+   - spec 4의 제한(JPEG/PNG, 15장, 장당 10MB, 전체 60MB)을 보내기 전에 검사한다. 넘는 사진을 Android처럼 다시 압축할지는 Android 코드를 보고 따른다.
+   - mode는 Android와 같게 정한다.
+   - Idempotency-Key는 업로드를 시작할 때마다 새로 만든다. 응답을 못 받아 재시도할 때만 같은 키로 다시 보낸다.
+   - 업로드 진행률과 실패를 보여 주고, 실패하면 다시 시도할 수 있게 한다.
+2. 처리 상태
+   - 5.2 처리 중이면 GET을 주기적으로 다시 불러온다(간격은 Android를 따른다).
+   - 5.3 실패: 실패 이유와 다시 올리기를 보여 준다.
+   - 5.6 취소, 5.7 작업 취소(확인 시트)를 처리한다.
+3. 이어하기
+   - 관리 홈과 메뉴 화면에서 activeMenuImport가 있으면 그 작업으로 이어 간다.
+   - ACTIVE_IMPORT_EXISTS를 받으면 details.menuImportId의 작업으로 이동한다.
+   - 새로고침하거나 다른 탭에서 열어도 서버 상태만으로 같은 화면이 나와야 한다.
+4. 검수와 반영
+   - 5.4 응답으로 Android 검수 화면의 결정(추가, 수정, 유지, 제거, 상품 확인)을 만든다.
+   - review-draft로 입력을 저장하고, review-and-apply로 반영한다.
+   - reviewVersion 충돌, 만료된 imageUrl(같은 GET으로 새 URL 받기) 등 spec 8의 오류 코드를 모두 처리한다.
+   - 반영되면 메뉴(3.9)와 업장(3.6)을 다시 불러오고, 메뉴 잠금(MENU_LOCKED)을 푼다.
+5. 테스트
+   - owner-web MSW 테스트
+     - 업로드 본문(mode, 이미지 순서, Idempotency-Key 재사용), 제한 검사
+     - 처리 중 → 검수 → 반영, 실패 → 재시도, 취소, 이어하기, ACTIVE_IMPORT_EXISTS
+     - 응답을 못 받은 요청의 재전송, 403, 404 처리
+   - E2E 산출물
+     - 메뉴가 있는 업장에서 partial_update로 사진을 올리고 검수 후 반영하면, 새 항목이 추가되고 기존 항목, 할인, 품절이 그대로 남는지 확인한다.
+     - backend API 테스트(mock 추출기)로 업로드부터 반영까지 이어서 확인한다. 비슷한 테스트가 이미 있는지 먼저 찾고, 빠진 부분만 추가한다.
+     - owner-web에서는 같은 흐름을 MSW로 확인한다.
+````
+
+**[Y37] 11-23 14:35**
+
+````text
+1. 하나의 PR로 해서, 단계별로 커밋하도록 하자. 어차피 main에 바로 배포가 될거니까
+2. android를 따르고 스펙 수정하자
+3. 스펙을 따르고 android에 대기로 추가
+4.  android 구현을 따르자
+5. 권장 방안으로 진행
+6. 스펙을 수정하자
+7. 권장 방안으로 진행
+````
+
+**[Y38] 11-23 16:27**
+
+````text
+이제 PR 작성하자
+````
+
+**[Y39] 11-23 17:25**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘.
+````
+
+**[Y40] 11-23 23:17**
+
+````text
+codex 리뷰 사용량 테스트하느랴 리뷰가 좀 쌓였는데, 다시 처음부터 리뷰에 대해 분석하자.
+5개씩
+````
+
+**[Y41] 11-23 23:20**
+
+````text
+2, 3, 4, 5를 수정하자.
+````
+
+**[Y42] 11-23 23:28**
+
+````text
+6, 7, 8, 9, 10 모두 수정하자
+````
+
+**[Y43] 11-23 23:35**
+
+````text
+11~14까지만 수정
+````
+
+**[Y44] 11-23 23:47**
+
+````text
+16, 17, 18만 수정하자
+````
+
+**[Y45] 11-23 23:56**
+
+````text
+이제 수정된 사항에 따라 PR 반영
+````
+
+### P15: public API with all active bars so Android computes nearby bars on the device — Claude Code `2562bc78` (11-24 ~ 11-24)
+
+**[Y46] 11-24 00:39**
+
+````text
+P15: Add a public API that returns all active bars with coordinates (same item shape as map-bars) so Android can compute nearby bars, distance sort, and map area on the device without sending the user's location; keep the old lat/lng parameters for installed builds. Deliverable: API spec update, route permission test, regenerated owner-web schema.
+
+위 task를 위한 계획을 세우자. 중요한 것은 현재 기능을 유지하며 위치 정보를 서버로 보내지 않고 안드로이드 내부에서만 계산하는거야.
+
+배경 (data/iter5 plan_v3.md 3.6)
+- 원스토어에서 "수집한 위치정보를 서버로 전송"을 고르면 위치기반서비스사업 신고필증이 필요하다. 그래서 위치는 기기 안에서만 처리하기로 했다.
+- Android는 업장 전체 목록을 한 번 받아 아래 세 가지를 기기에서 계산한다. Android 작업은 P21이다.
+  - 주변 바 (nearby-bars 대신)
+  - 검색 결과 거리순 (search/bars의 lat, lng 대신)
+  - 지도 영역 (map-bars 대신)
+
+먼저 읽을 것
+- AGENTS.md: "API conventions", "Backend notes", "Git and PRs"
+- API spec
+  - 2.2 권한 표, 3장 API 요약 표, 비로그인 사용자 설명(공개 API 목록), 공개 API가 Authorization을 읽지 않는다는 규칙
+  - 3.10 고객 검색: 응답에 업장 좌표가 있는지, lat/lng, truncated
+  - 3.12 내 주변 업장 조회, 3.13 지도 영역 조회: 항목 형식, 위치 정보 절, 접근 로그에서 좌표를 지우는 규칙
+- backend
+  - app/api/routes/search.py (nearby-bars, map-bars)
+  - app/schemas/search.py
+  - 해당 서비스 코드
+  - app/core/access_log.py
+  - tests/test_route_permissions.py
+  - 기존 map-bars, nearby-bars 테스트
+
+해야 할 것
+1. API
+   - 좌표를 받지 않고 활성 업장 전체를 map-bars와 같은 항목 형태로 주는 공개 GET API를 하나 추가한다.
+   - 경로와 이름은 spec에서 정한다. 기존 /api/search/* 규칙에 맞춘 이름(예: GET /api/search/all-bars)을 제안하고 Q로 확인받는다.
+   - 항목 스키마는 map-bars의 것을 재사용해서 두 응답이 갈라지지 않게 한다.
+   - 정렬은 안정적으로 정한다(예: 이름, barId 순). 비활성 업장은 뺀다.
+   - 비로그인으로 호출할 수 있고, Authorization을 읽지 않는다(다른 공개 검색 API와 같음).
+   - 쿼리 파라미터는 받지 않는다. 모르는 파라미터가 오면 다른 공개 API처럼 처리한다.
+   - 업장이 많아질 때의 방안(지역 단위로 나눠 받기)은 spec에 "Not now"로 한 줄만 적는다.
+2. 기존 API
+   - nearby-bars, map-bars, search/bars의 lat/lng와 영역 파라미터는 이미 설치된 빌드가 쓰므로 지우지 않는다. 동작도 바꾸지 않는다.
+   - 접근 로그에서 좌표를 지우는 처리(access_log.py)도 그대로 둔다.
+   - spec에는 "새 앱은 위치를 보내지 않고 새 API를 쓴다. 기존 파라미터는 이전 빌드 호환용"이라고 적는다.
+3. 검색 거리순
+   - 기기에서 거리순으로 정렬하려면 search/bars 응답에 업장 좌표가 필요하다. 지금 응답에 좌표가 있는지 확인한다.
+   - 없으면 추가할지 Q로 묻는다(계약 변경이라 Hojin 합의가 필요하다).
+   - truncated = true일 때 받은 결과 안에서만 거리순이 되는 점은 PR에 Android가 정할 것으로 적는다.
+4. 테스트와 문서
+   - test_route_permissions.py에 새 경로를 공개로 추가한다.
+   - 서비스와 라우트 테스트
+     - 활성 업장만 오는지
+     - 항목이 map-bars 항목과 같은 형태와 값인지(같은 업장을 두 API로 비교)
+     - 업장이 없으면 빈 목록인지
+     - token이 있든 없든 결과가 같은지
+   - spec에서 2.2 권한 표, 3장 요약 표, 공개 API 목록 두 곳, 새 절(요청, 응답 예시, 오류와 프론트엔드 처리)을 고친다.
+   - owner-web에서 npm run gen:api로 schema.d.ts를 다시 만든다. 손으로 고치지 않는다. owner web 코드는 이 API를 쓰지 않는다.
+````
+
+**[Y47] 11-24 00:42**
+
+````text
+경로 이름: GET /api/search/all-bars
+Cache-Control 없이 두고, 기기 계산 기준을 spec에도 적어줘.
+작업은 커밋 단위로 진행하자
+````
+
+**[Y48] 11-24 00:58**
+
+````text
+이제 PR 작성하자
+````
+
+### A1: BottleMap launcher icon (adaptive and round) for the debug APK and release AAB — Claude Code `41eebfec` (11-24 ~ 11-24)
+
+**[Y49] 11-24 18:09**
+
+````text
+바로가기 아이콘이 안드로이드 기본 아이콘으로 생성되는 문제를 해결해야하는데, 
+지금 CI에서 빌드되는 debug apk, 그리고 release aab(직접 빌드 및 원스토어 등록용)에 아이콘이 적용되도록 하려면 어떻게 등록해야돼?
+````
+
+**[Y50] 11-24 22:36**
+
+````text
+해상도: 512x512
+포맷: PNG
+로 만들어놓은 이미지들이 있는데, 이거 어디에 둬야해?
+````
+
+**[Y51] 11-24 22:47**
+
+````text
+우선 data에 넣어뒀고, task는 A1: Add the BottleMap launcher icon (adaptive and round) so the home-screen shortcut stops showing the default Android icon.으로 정했어. 우선 리소스 먼저 생성할까?
+````
+
+**[Y52] 11-24 22:57**
+
+````text
+응 매니페스트도 연결하고 확인까지 해줘
+````
+
+**[Y53] 11-24 23:06**
+
+````text
+다른 아이콘에 대해서도 original 리소스로 만들어두기만 할 수 있어?
+````
+
+**[Y54] 11-24 23:07**
+
+````text
+이제 커밋하고 PR 간단히 작성하자
+````
+
+### P26: privacy policy draft checked against the I5 plan, served at /privacy, and the app permissions section after the One Store review — Claude Code `d0778d26` (11-25 ~ 11-27)
+
+**[Y55] 11-25 17:57**
+
+````text
+data/privacy_policy_bottlemap 에서 현재 우리 서비스의 plan(iter5 plan.md)와 맞지 않거나 결정이 추가로 필요한 부분을 찾아줘
+````
+
+**[Y56] 11-25 18:05**
+
+````text
+1. openrouter 추가.
+2. 사진 추가
+3. 이건 뭐야
+4. 적어
+5. 이것도 추천안으로 진행
+6. 일단보류
+````
+
+**[Y57] 11-25 18:07**
+
+````text
+국외 이전의 경우 하나하나 다 확인해봐야해?
+시행일은 26일로 바꿈
+````
+
+**[Y58] 11-25 18:10**
+
+````text
+국세청은 빼자.
+원스토어는 나중에 입력할게
+8장에서의 연락처를 이메일로 적어도 돼?
+````
+
+**[Y59] 11-25 18:11**
+
+````text
+이 상태에서 또 수정해야하는게 뭐가 있는지 찾아줘
+````
+
+**[Y60] 11-25 18:16**
+
+````text
+1. 반영
+2. web에서는 연령 확인 없는 것으로 유지
+3. 앱 기준으로 맞추자
+4. 반영
+5. 반영
+6. 반영
+7. "보유 기간에 따라"로 수정
+10. 반영
+11. 반영
+12. 이건 빼자
+13. Supabase의 부수적 국외 처리 여부를 확인해서 근거를 찾아줘
+````
+
+**[Y61] 11-25 18:19**
+
+````text
+일단 이대로 올려도 될 정도인 것 같은데
+````
+
+**[Y62] 11-26 21:07**
+
+````text
+몇가지 수정해서 다시 작성해뒀어. 백엔드 /privacy에 html로 올리게 해줘. 
+
+관련 task는 P26: Serve the privacy policy at /privacy (public static page with effective date and change history) and link it from the owner web sign-in screen and footer. Deliverable: page live on the deployed server, CSP reviewed.
+````
+
+
+**[Y63] 11-26 21:38**
+
+````text
+PR 본문 작성하자
+````
+
+**[Y64] 11-27 17:49**
+
+````text
+개인정보처리방침 페이지(/privacy)에 "앱 접근권한" 절을 추가해줘.
+
+배경
+- 원스토어 심사 피드백: "BottleMap(OA01012954) 상품은 접근권한(위치)을 요구하나, 이용자에게 사전 고지 및 동의 절차가 구현되어 있지 않습니다."
+- 기준: 정보통신망법 제22조의2, 시행령 제9조의2, 방송통신위원회「스마트폰 앱 접근권한 개인정보보호 안내서」(2017.3).
+  - 필수적 접근권한은 항목과 이유를 알린다.
+  - 선택적 접근권한은 항목, 이유, 그리고 "허용하지 않아도 서비스를 이용할 수 있다"는 사실까지 알린다.
+  - 시행령 제9조의2제3항: 필수인지 선택인지는 개인정보처리방침 등에 공개된 서비스 범위로도 판단한다. 그래서 방침에도 적는다.
+- 앱 안의 사전 안내 창은 Hojin Nam이, 원스토어 상품 설명은 따로 처리한다. 이 작업은 방침 페이지만 다룬다. Android 코드는 고치지 않는다.
+
+할 일
+1. 앱이 실제로 요청하는 권한을 확인한다.
+   - android/app/src/main/AndroidManifest.xml만 보지 말고, 병합된 매니페스트를 확인한다.
+     예: ./gradlew :app:processDebugMainManifest 후 android/app/build/intermediates/merged_manifests/ 아래 파일.
+     라이브러리(Firebase, Kakao Maps, Play services 등)가 추가한 권한도 포함하고, tools:node="remove"로 지운 권한은 뺀다.
+   - 런타임 동의 대상(dangerous) 권한을 필수와 선택으로 나눈다. 거부해도 앱이 계속 동작하는지 코드에서 확인한다(ui/customer/의 위치 요청과 거부 처리).
+   - 결과를 파일:줄 근거와 함께 먼저 보여 주고 멈춘다. 내가 확인한 뒤 2단계로 간다.
+2. backend/app/privacy/static/index.html에 절을 추가한다.
+   - 위치: 기존 절 구성을 보고 자연스러운 곳에 넣고, 목차도 고친다. 다른 절 번호가 바뀌면 본문의 "제N조" 참조도 모두 맞춘다.
+   - 내용:
+     - [필수적 접근권한]: 없으면 "없음"이라고 쓴다.
+     - [선택적 접근권한]: 항목, 쓰는 기능, 그리고 "허용하지 않아도 검색과 메뉴 보기 등 서비스를 이용할 수 있다"는 문장을 쓴다.
+     - 위치는 기기 안에서만 처리하고 서버로 보내거나 저장하지 않는다는 점을 쓴다. 기존 방침 문장과 같은 사실만 쓰고, 새 주장을 만들지 않는다.
+     - 철회 방법: Android 설정 > 애플리케이션 > BottleMap > 권한.
+
+브랜치는 main에서 만들고, task는 p26으로 한다
+````
+
+**[Y65] 11-27 17:50**
+
+````text
+철회 방법은 휴대폰의 설정에서 BottleMap 앱의 권한 항목으로 들어가 위치 권한을 끌 수 있다는 정도로 쓴다. (메뉴 이름은 기기마다 다르므로)
+````
+
+**[Y66] 11-27 17:56**
+
+````text
+1. 필수 접근권한은 없음으로
+2. 그렇게 작성해
+3. a로 진행하자
+````
+
+**[Y67] 11-27 17:58**
+
+````text
+1. 날짜는 오늘(11/27) 기준으로 하자
+2, 3은 신경안써도 돼
+````
+
+**[Y68] 11-27 17:59**
+
+````text
+커밋하고 PR 본문 작성해줘
+````
+
+### P27: owner contact phone shown to customers with consent, and changing the consent after the application — Claude Code `ea4e9f87` (11-27 ~ 11-29)
+
+**[Y69] 11-27 19:03**
+
+````text
+P27: Show the owner's contact phone to customers when a bar has no phone, only with the owner's consent: consent field in the application, customer bar response, spec update, owner-web checkbox. Deliverable: API tests for consented, not consented, and bar-phone-first cases.
+
+위 작업을 위한 계획 먼저 작성하자.
+
+## 목표
+업장에 매장 번호(bars.phone)가 없을 때만, 업주가 동의한 경우에 한해 업주 신청의 contactPhone을
+고객에게 보여 준다. 서버, API 명세, owner web까지 한다. Android(P32)는 Hojin Nam이 따로 하니 건드리지 않는다.
+
+## 배경 (data/iter5 plan_v4.md "전화번호 대체 표시 주의" 항목을 먼저 읽어)
+- 지금 명세(3.11.1)에서 contactPhone은 "운영자가 확인을 위해 연락할 번호"다. 고객에게 보여 주면 수집 목적이 바뀌므로 별도 동의가 필요하다.
+- 동의 전에 들어온 기존 신청의 번호는 절대 보여 주지 않는다.
+- 업주가 매장 관리에서 매장 번호를 입력하면 그 번호가 항상 우선이다.
+
+## 할 일
+1. 먼저 조사하고 멈춰서 보고해 줘. 코드는 아직 쓰지 마.
+   - 고객이 매장 번호를 받는 응답이 어디인지 확인한다: 3.9 메뉴 조회(bar_menu.py), 3.6 업장 상세(bar_detail.py), 검색 API들.
+     spec 2.2에서 각 API의 권한을 보고, 어떤 응답에 대체 번호를 넣을지 목록으로 정리한다.
+   - 대체 번호를 어디서 가져올지 정한다. 내 제안: 그 업장의 활성 bar_owners 행을 만든 승인된 신청의 contact_phone이다.
+     업주가 여러 명이면 어떤 번호를 쓸지, 업주가 해제(3.11.10)되면 번호가 사라지는지 확인해서 제안해 줘.
+   - 필드 이름과 형식을 제안한다. 예: 요청에 contactPhonePublic(boolean). 응답의 phone을 대체 번호로 채울지,
+     phoneSource 같은 필드를 따로 둘지도 장단점과 함께 제안한다. 명세에 없는 필드를 확정하지 말고 내 결정을 기다린다.
+   - 관리 화면에 "지금 고객에게 보이는 번호"를 보여 주려면 owner용 응답에 무엇이 필요한지도 적는다.
+2. 내가 결정하면 구현한다.
+   - Alembic 새 마이그레이션으로 동의 컬럼을 추가한다. 기존 행은 false다. main에 있는 마이그레이션은 고치지 않는다.
+   - 신청 요청과 응답 스키마(schemas/owner_application.py), 서비스, 고객 응답 서비스를 고친다. 라우트는 얇게 유지한다.
+   - 동의 값은 신청 때만 받는지, 나중에 바꿀 수 있는지도 1단계 결정을 따른다.
+3. 테스트 (이 작업의 산출물이다):
+   - 동의함 + 매장 번호 없음 → 고객 응답에 contactPhone이 보인다
+   - 동의 안 함 + 매장 번호 없음 → null
+   - 매장 번호 있음 → 동의 여부와 관계없이 매장 번호가 나온다
+   - 마이그레이션 전 기존 신청(기본값 false) → null
+   - 1단계에서 정한 엣지 케이스: 업주 해제, 업주 여러 명, pending이나 거절된 신청
+   - 동의 필드의 검증 오류(타입 오류 등)
+   - 새 라우트를 만들면 tests/test_route_permissions.py에도 추가한다
+   - 확인: uv run --env-file .env pytest --cov 가 98% 이상이고 ci/test_policy.json을 통과해야 한다
+4. API 명세(docs/frontend_backend_api_spec.md)를 같은 브랜치에서 고친다.
+   - 3.11.1과 3.11.2의 필드표
+   - 고객 응답 섹션의 phone 설명. 3.9.1의 "값이 없을 수 있는 필드" 문단도 고친다
+   - 필요하면 schema_draft.dbml과 schema_guide.md도 고친다
+5. owner web
+   - 신청 폼의 연락처 단계(src/application/barSteps.tsx)에 동의 체크박스를 넣는다.
+     문구 예: "매장 번호가 없으면 이 번호를 고객에게 보여 줘요". 기본값은 체크 안 함이다. 신청 확인 단계와 신청 상세에도 표시한다.
+   - npm run gen:api로 schema.d.ts를 다시 만든다. 손으로 고치지 않는다.
+   - Android 화면 문구가 아직 없으면 우리가 정한 문구를 쓰고, PR에 Hojin이 맞춰야 한다고 적는다.
+   - 화면 테스트(MSW)를 추가하고 npm run typecheck, npm test를 통과시킨다.
+6. 개인정보처리방침(backend/app/privacy/static/index.html)에서 contactPhone의 이용 목적이 바뀌는지 확인한다.
+   고칠 문장 후보만 보고하고, 직접 고치지는 마.
+````
+
+**[Y70] 11-27 19:22**
+
+````text
+phone에 대체 번호를 채우고 phoneSource: "bar" | "owner_contact" | null 추가하는 방법으로 하자.
+동의는 신청할 때만 받도록 하자.
+3.6에 customerPhone과 customerPhoneSource를 추가하고, 요청의 contactPhonePublic을 선택(기본 false)으로 하자.
+````
+
+**[Y71] 11-27 20:35**
+
+````text
+이제 개인정보 처리 방침도 처음에 제안한대로 그대로 수정하면 될 것 같아
+````
+
+**[Y72] 11-27 20:43**
+
+````text
+변경 이력을 추가하고 커밋하자.
+````
+
+**[Y73] 11-27 20:47**
+
+````text
+이제 PR 작성하자
+````
+
+**[Y74] 11-29 17:23**
+
+````text
+안드로이드 작업 P32에서 매장 전화번호 공개 설정의 api가 매장 신청할 때만 있는데 나중에 매장 정보 수정 페이지에서 이 설정을 수정할 수 있게 매장 신청 때 뿐 아니라 이후에도 가능하게 해야 할 것 같아.
+현재 main으로부터 p27에 대한 후속 작업 브랜치를 만들어서 작업 진행하자.
+우선 계획 먼저 작성해보자
+````
+
+**[Y75] 11-29 17:26**
+
+````text
+지금 작업 진행하자. 경로는 기존 PATCH /api/bars/{barId}에 필드를 추가하는 방식으로 진행하자. 
+저장 위치는 신청 행을 그대로 바꾸고, operator는 false만 보낼 수 있게 하자.
+나머지는 추천안대로 그대로 진행하면 돼.
+````
+
+**[Y76] 11-29 17:49**
+
+````text
+pr 본문 작성
+````
+
+### P30: owners end their own management or close a bar, and a bars tab in /admin — Claude Code `c7f81605` (11-27 ~ 11-27)
+
+**[Y77] 11-27 21:15**
+
+````text
+P30: Let a bar's current owner end their own management of the bar and close or hide it (set it inactive) right away, as operators already can, and add a bars tab to the admin page where operators do both. No data is deleted. Deliverable: API, permission tests, admin page, spec update.
+
+위 작업에 대한 계획 및 스펙을 먼저 작성한 뒤, 나에게 확인 받고 구현을 진행하자
+
+## 배경
+- operator가 이미 할 수 있는 것:
+  - 업주 해제: `DELETE /api/bars/{barId}/owner`
+    - 스펙 3.11.10
+    - 구현 `app/services/bar_owner_removal.py`, 테스트 `tests/test_bar_owner_removal_api.py`
+  - 업장 비활성화: `PATCH /api/bars/{barId}`의 `status` (스펙 3.7)
+    - 지금 업주가 `status`를 보내면 `403 FORBIDDEN`이다.
+- 업장은 물리 삭제하지 않는다(스펙 3.7 마지막 문단). 이 규칙은 그대로 둔다.
+- 이번 작업에서 할 것:
+  - 위 두 경로를 그 업장의 현재 업주에게도 연다. 승인 단계 없이 요청 즉시 반영한다. 새 API 경로는 만들지 않는다.
+  - admin 페이지(`/admin`)에 operator가 두 동작을 화면에서 할 수 있는 "업장" 탭을 추가한다.
+    - 지금 admin 페이지에는 업주 신청, 메뉴 확인, 요청 수 초기화 탭만 있다.
+    - 업주 해제와 비활성화를 할 화면이 없다.
+- 브랜치: `feature/i5-p30-owner-release-and-close` (main에서 시작)
+
+## 1. 업주가 자기 업주 관계를 해제
+`DELETE /api/bars/{barId}/owner`를 operator와 그 업장의 현재 업주가 호출할 수 있게 바꾼다.
+
+**동작**
+- 업주가 호출하면 자기 `bar_owners` 행의 `revoked_at`과 `revoked_by_user_id`를 채운다.
+  - `revoked_by_user_id`는 본인 user id다.
+  - 행은 지우지 않는다.
+- 나머지 동작은 operator 해제와 같다.
+  - 승인된 신청은 `approved`로 남는다.
+  - 같은 업장에 다시 신청할 수 있다.
+  - 진행 중인 메뉴 등록 작업은 남는다.
+  - 업장 행 잠금 순서(3.14.1)도 같다.
+- 권한 확인은 업장 행을 잠근 뒤 현재 업주를 다시 읽어서 한다.
+- 해제해도 업장의 `status`는 바꾸지 않는다.
+
+**오류 확인 순서**
+스펙 3.11.10의 순서를 기준으로 다시 정하고 스펙에 적는다.
+- operator도 아니고 그 업장의 현재 업주도 아니면 `403 FORBIDDEN`이다. 이미 해제된 이전 업주도 포함한다.
+- operator가 업주 없는 업장에 보내면 지금처럼 `404 BAR_OWNER_NOT_FOUND`다.
+- 업주가 응답을 받지 못해 다시 보내면 이미 업주가 아니므로 403이다.
+  - 스펙의 "프론트엔드 처리" 칸에 적는다: `GET /api/me/bars`를 다시 불러 그 업장이 빠졌으면 성공으로 본다.
+
+## 2. 업주가 업장 상태를 바꿈
+`PATCH /api/bars/{barId}`의 `status`를 업주도 보낼 수 있게 한다. 즉시 반영한다.
+- 업주는 `active`와 `inactive`를 둘 다 보낼 수 있다(숨겼다가 다시 열기).
+- 비활성 업장의 동작은 지금과 같다.
+  - 고객 검색과 고객용 상세에서 빠진다.
+  - 새 메뉴 등록을 받지 않는다(4.4).
+- 업주가 비활성 업장을 관리 화면에서 계속 보고 다시 `active`로 바꿀 수 있는지 코드로 확인한다(`/api/me/bars`, 3.6, PATCH). 막히는 곳이 있으면 고치고 테스트한다.
+- PR "Notes for reviewers"에 적는다:
+  - 업주는 operator가 비활성화한 업장도 다시 열 수 있다.
+  - 비활성화한 사람은 기록하지 않는다.
+  - 이번 범위에서는 바꾸지 않는다.
+
+## 3. admin 페이지 "업장" 탭
+`backend/app/admin/static/`(`index.html`, `app.js`, `style.css`)에 탭을 추가한다. 기존 탭의 구조와 스타일을 따르고, 필요하면 `checks.js`, `limits.js`처럼 파일을 나눈다.
+
+**목록**
+- `GET /api/bars`(operator 업장 목록)를 쓴다.
+- 이름이나 주소 검색과 상태 필터(활성, 비활성, 전체)를 둔다. 페이지 넘김은 cursor로 한다.
+- 행마다 이름, 주소, 상태를 보여 준다.
+
+**상세**
+- 행을 고르면 `GET /api/bars/{barId}`(3.6)를 불러 보여 준다: 현재 업주, 상태, 연락처, 진행 중인 메뉴 등록 작업.
+
+**버튼**
+- 활성 업장에는 "비활성화", 비활성 업장에는 "다시 활성화"를 둔다.
+  - `PATCH {"status": ...}`를 보내고 응답으로 화면을 갱신한다.
+  - 비활성화는 확인 창을 거친다: "고객 검색에서 빠지고 새 메뉴 등록을 받지 않아요."
+- 업주가 있을 때만 "업주 해제" 버튼을 둔다.
+  - 확인 창을 거친 뒤 `DELETE /api/bars/{barId}/owner`를 보낸다.
+  - 성공하면 상세를 다시 불러 업주가 비었는지 보여 준다.
+
+**오류**
+- 기존 탭처럼 `error.code`로 나눠 보여 준다.
+- `BAR_OWNER_NOT_FOUND`는 상세를 다시 불러 갱신한다.
+- `USER_NOT_FOUND`는 기존 `withUsersRow` 흐름을 따른다.
+
+**화면 규칙**
+- 데이터는 텍스트로만 넣는다. 기존 `el()` 헬퍼를 쓰고 `innerHTML`은 쓰지 않는다.
+- CSP(`app/web_pages.py`)는 바꾸지 않는다.
+- 문구에 가운뎃점(·)을 쓰지 않는다.
+- 새 API나 admin 전용 필드는 만들지 않는다. 스펙에 있는 API만 쓴다.
+
+**확인**
+- admin 페이지는 JS 테스트가 없다.
+- 로컬에서 직접 열어 목록, 필터, 상세, 비활성화, 다시 활성화, 업주 해제, 오류 표시를 확인한다.
+- 확인한 것을 PR "How it was tested"에 적는다.
+- `tests/test_admin_dashboard.py`가 새 파일 서빙도 확인하는지 보고, 필요하면 추가한다.
+
+## 4. 스펙과 문서
+- `docs/frontend_backend_api_spec.md`:
+  - 2.2 권한 표: 업주 해제를 operator와 현재 업주로 바꾼다.
+  - 3.7:
+    - `status` 행을 "operator, 업주"로 바꾼다.
+    - 403 조건에서 "업주가 `status`를 보냄"을 지운다.
+    - 마지막 문단의 "운영 중단은 operator가"를 "operator나 업주가"로 고친다.
+  - 3.11.10: 제목, 호출자, 해제한 사람 기록, 확인 순서, 오류 표, 프론트엔드 처리를 고친다.
+- 스키마는 바뀌지 않는다. 마이그레이션은 만들지 않는다.
+  - `revoked_by_user_id`가 "해제한 operator"로 적혀 있으면 "해제한 operator 또는 본인"으로 고친다.
+  - 고칠 곳: `docs/schema_guide.md`, `docs/schema_draft.dbml`, 모델 주석.
+- 코드 설명도 새 권한에 맞게 고친다.
+  - route 함수 이름(`remove_bar_owner`의 `operator` 인자 등), docstring, OpenAPI `summary`와 `description`, `responses`
+  - `bar_owner_removal.py` 모듈 docstring
+- `owner-web/src/api/schema.d.ts`는 `npm run gen:api`로 다시 만든다. 손으로 고치지 않고, 바뀐 게 없으면 그대로 둔다.
+````
+
+**[Y78] 11-27 21:19**
+
+````text
+없는 없장이면 누구든 not found를 보내주고, 상태 필터 기본값은 활성으로 하자.
+````
+
+**[Y79] 11-27 21:49**
+
+````text
+이제 pr 작성하자
+````
+
+**[Y80] 11-27 23:13**
+
+````text
+현재 PR에 달린 리뷰 분석만 해줘
+````
+
+**[Y81] 11-27 23:15**
+
+````text
+2번과 3번 고치자
+````
+
+
+### P34: sold-out bars kept in customer search with includeSoldOut — Claude Code `46b28320` (11-27 ~ 11-28)
+
+**[Y82] 11-27 23:43**
+
+````text
+P34:  distinguish sold-out from not sold in customer search. Return bars whose menu has the product but sold out, marked and listed after the bars selling it, instead of dropping them. Deliverable: API spec 3.10 update, API tests, regenerated owner-web schema.
+
+## 배경
+- `GET /api/search/bars`(스펙 3.10)는 품절 항목을 결과에서 뺀다.
+  - 필터: `app/services/search.py`의 `on_sale()`의 `BarMenuItem.sold_out_at.is_(None)`
+  - 스펙: 3.10 "품절 항목" 행
+
+## 할 일
+1. 새 쿼리 파라미터 `includeSoldOut` (boolean, 기본 `false`)
+   - `false`이거나 보내지 않으면 지금과 똑같이 동작한다. 이미 설치된 APK를 보호하기 위해서다.
+   - `true`이면 품절 항목이 있는 업장 행도 반환한다.
+2. 응답 `items[]`에 `soldOut: boolean`을 추가한다. 항상 들어간다. `includeSoldOut=false`이면 늘 `false`다.
+3. 정렬: 판매 중인 행을 모두 먼저, 품절 행을 그 뒤에 둔다. 각 묶음 안의 정렬은 지금 규칙(정확 일치 우선, 거리 또는 최신순, 동점 처리)과 같다.
+   - `limit`과 `truncated`는 합친 목록에 적용한다. 그래서 판매 중인 행이 품절 행 때문에 잘리지 않는다.
+4. 품절 행에서 업장, 상품, 가격, 옵션의 값은 판매 중인 행과 같은 형식으로 준다.
+5. 바꾸지 않는 것
+   - 인기 위스키 `barCount`(3.17.2)와 `matchedProducts[].barCount`는 계속 판매 중인 업장만 센다. `on_sale()`을 바꾸지 말고 검색 쪽만 따로 고친다.
+   - 검색 단계 규칙: 상품을 찾은 단계에서 멈추는 규칙은 그대로 둔다.
+   - 비활성 업장, 내려간 항목 등 다른 제외 조건도 그대로 둔다.
+   - 검색 수 집계(3.10.6)도 그대로 둔다.
+
+## 스펙 (3.10)
+- 요청 파라미터 표에 `includeSoldOut`을 추가한다.
+- 응답 필드 표에 `soldOut`을 추가한다.
+- "품절 항목" 행을 바꾼다: 기본은 제외하고, `includeSoldOut=true`이면 `soldOut = true`로 표시해 뒤에 둔다.
+- 정렬 기준 블록 맨 앞에 "판매 중인 행 먼저, 품절 행은 뒤"를 추가한다.
+- 3.19.4(기기에서 거리 정렬)에 한 줄을 추가한다: 앱도 품절 행을 판매 중인 행 뒤에 둔다.
+
+## 테스트
+- 기본 요청(파라미터 없음, `false`): 지금처럼 품절 업장이 빠지고, 모든 행이 `soldOut = false`다.
+- `includeSoldOut=true`인 경우
+  - 품절 업장이 `soldOut = true`로 나오고, 판매 중인 업장 뒤에 온다. 위치가 있을 때와 없을 때 둘 다 확인한다.
+  - 판매 중인 업장이 없고 품절 업장만 있는 상품도 결과가 나온다.
+  - `limit`으로 자를 때 판매 중인 행이 먼저 남는다.
+  - 판매 중으로 되돌리면 다시 `soldOut = false`가 된다.
+- 비활성 업장의 품절 항목은 `true`여도 나오지 않는다.
+- 인기 위스키 `barCount`와 `matchedProducts[].barCount`는 바뀌지 않는다.
+- 잘못된 값(예: `includeSoldOut=abc`)은 `422 VALIDATION_FAILED`다. 기존 파라미터 오류 형식을 따른다.
+- `uv run --env-file .env pytest --cov`를 통과하고 커버리지 98% 이상을 유지한다.
+
+## owner web
+- `npm run gen:api`로 `owner-web/src/api/schema.d.ts`를 다시 만든다. 손으로 고치지 않는다.
+
+## 계약 변경
+- "Contract and scope"에서 계약 변경 블록을 남긴다.
+- "What the other side must change" (Android, Hojin Nam)에 적을 것:
+  - `includeSoldOut=true`를 보낸다.
+  - `soldOut` 행에 품절을 표시한다.
+  - 기기 정렬에서 품절 행을 뒤에 둔다.
+- "Confirmed with"에는 확인 여부를 사실대로 적는다.
+- Needs human review: FE/BE contract
+````
+
+**[Y83] 11-28 01:01**
+
+````text
+이제 PR 작성하자
+````
+
+**[Y84] 11-28 02:05**
+
+````text
+PR 리뷰에서 다른 곳의 품절 설명이 안 맞는다는 문제가 있는게, PR 리뷰 확인하고 수정해줘
+````
+
+### P41, P40, P39: server auto-recovery (systemd, /health/ready, watchdog, deploy rollback), AI extraction kill switch, request timing logs — Claude Code `e166d426` (11-28 ~ 11-29)
+
+**[Y85] 11-28 15:49**
+
+````text
+P41: Server auto-recovery code: Restart=always, /health/ready with a DB check, a watchdog timer that restarts on repeated failure, and deploy.sh rollback on failed health. Deliverable: merged PR and DEPLOY.md steps.
+
+위 작업을 진행하자. 
+우선 Restart=always가 설정되어있는지 확인하자
+````
+
+**[Y86] 11-29 04:14**
+
+````text
+브랜치 만들어줬어. Restart=always와 재시작 제한부터 넣자
+````
+
+**[Y87] 11-29 04:16**
+
+````text
+좋아, /health/ready 진행하자. 서버가 실제로 요청을 처리할 수 있는지 DB까지 확인하도록
+````
+
+**[Y88] 11-29 04:31**
+
+````text
+이제 watchdog 타이머로 넘어가자. statement_timeout 3초는 쿼리가 멈췄을 때만 막아주고, 연결을 여는 단계에서 멈추면, 호출하는 쪽의 타임아웃에 기대야 해서  --max-time을 꼭 넣어.
+````
+
+**[Y89] 11-29 04:35**
+
+````text
+deploy.sh 롤백 진행하자, lock도 같이 넣어줘
+````
+
+**[Y90] 11-29 05:00**
+
+````text
+커밋은 내가 했어. 이제 PR 작성하자.
+````
+
+**[Y91] 11-29 05:36**
+
+````text
+현재 리뷰에서 롤백할 때 재시작이 거부될 수 있고, 다른 브랜치를 배포하다 롤백하면 main이 꼬인다는 분석이 있는데, 맞는 지적이라 고쳐야 할 것 같아
+````
+
+**[Y92] 11-29 06:25**
+
+````text
+P40: Check that risky features (AI extraction, LLM matching) can be turned off by server settings with manual menu entry still working, and write the rollback and halt plan. Deliverable: kill switch check record and rollback plan in DEPLOY.md.
+
+AI 메뉴 추출을 서버 설정으로 끌 수 있게 하고, 이미 써 둔 DEPLOY.md 절을 그에 맞게 고쳐 줘.
+AGENTS.md를 따르고, 지금 브랜치 feature/i5-p40-kill-switch에서 작업해 줘. 커밋과 푸시는 하지 마.
+
+이미 된 것:
+- backend/DEPLOY.md의 "7. Turning features off, rolling back, and halting" 절(아직 커밋 안 됨)에 이미 들어 있는 것:
+  - kill switch 표
+  - 빈 확인 기록 양식
+  - rollback
+  - RDS 백업 1일과 수동 스냅샷
+  - halt 규칙
+  - 지금은 "AI 메뉴 추출은 끌 수 없음"으로 적혀 있어.
+- LLM 매칭, 임베딩, similar 검색은 이미 설정으로 꺼져. 직접 입력(POST /api/bars/{barId}/menu/items)이 AI를 안 쓰는 경로야.
+
+할 일:
+1. MENU_EXTRACTOR=off를 추가해 줘(app/api/deps.py).
+   - 이 값이면 POST /api/bars/{barId}/menu-imports가 인증, 권한, 업장 확인 다음에 503 MENU_IMPORT_DISABLED를 돌려주고 아무것도 저장하지 않아.
+   - 서버가 시작할 때 import 이어서 처리하기는 건너뛰고 경고만 남겨.
+   - 다른 import API와 직접 입력은 그대로 동작해야 해.
+2. 위 동작을 테스트로 확인해 줘. API spec 에러 표, owner-web/src/api/schema.d.ts(npm run gen:api), .env.example, deploy/env.production.example 주석도 고쳐 줘. Android와 owner web 화면은 바꾸지 마.
+3. DEPLOY.md 7절에서 추출 행과 "AI menu extraction has no off switch" 단락을 MENU_EXTRACTOR=off 기준으로 고쳐 줘. 나머지 내용과 RDS 백업 문장은 그대로 둬.
+````
+
+**[Y93] 11-29 06:48**
+
+````text
+재시작 문장: 예외를 다른 단락에 따로 두지 말고, 7절 처음 문장에서 바로 고치자. 
+Halt 규칙: "AI cost" 행에 off를 넣어.
+비용만 문제면 OPENROUTER_DAILY_PHOTO_LIMIT를 먼저 낮추고, 제미나이 한도까지 없거나 AI를 바로 멈춰야 하면 off.
+````
+
+**[Y94] 11-29 14:43**
+
+````text
+PR 본문 작성해 줘
+````
+
+**[Y95] 11-29 14:58**
+
+````text
+현재 PR 리뷰에 달린 것들 분석만 해줘
+````
+
+**[Y96] 11-29 15:00**
+
+````text
+2~5번 다 문서 고쳐 줘, OCR은 menu photo로만 좁혀
+````
+
+**[Y97] 11-29 17:01**
+
+````text
+P39:Add server request timing logs (method, path template, status, ms; no query or body). Deliverable: p50/p95 and 5xx can be extracted from journald.
+
+알고 있는 사실:
+- 서비스 로그(journald)는 WARNING 이상만 보여. root logger가 WARNING이야.
+- uvicorn 접근 로그에는 응답 시간이 없고 query가 그대로 남아. app/core/access_log.py는 위치 값만 지워. 이건 그대로 둬.
+- Starlette에서는 라우팅이 끝난 뒤 scope["route"].path로 경로 템플릿을 얻을 수 있어.
+
+할 일:
+1. 순수 ASGI middleware로 요청마다 한 줄을 남겨 줘. 예: `request method=GET path=/api/bars/{barId} status=200 ms=42`
+   - path는 템플릿으로 남기고, 맞는 경로가 없으면 <unmatched>로 남겨.
+   - query, body, 헤더는 남기지 마.
+   - 예외로 끝난 요청도 status=500으로 남겨.
+   - 전용 logger와 handler를 붙여서 journald에 남게 해 줘.
+2. scripts/request_stats.py를 만들어 줘. journalctl 출력(stdin이나 파일)을 읽어서 다음을 출력하고, 읽기만 해.
+   - 경로별 요청 수, p50, p95, p99
+   - 5xx 수와 비율
+   - 분 단위 요청 수와 가장 몰린 10분
+3. 테스트를 추가해 줘: 로그 형식, query가 안 남는지, 템플릿 경로, <unmatched>, 예외 시 500, 스크립트 계산.
+4. DEPLOY.md 6절에 로그 확인 명령과 스크립트 사용법을 적어 줘.
+````
+
+**[Y98] 11-29 17:20**
+
+````text
+PR 본문 작성해 줘
+````
+
+### A3: includeSoldOut on the customer bar menu, and a public or hidden setting for the bar phone — Claude Code `2c1fd95e` (11-29 ~ 11-29)
+
+**[Y99] 11-29 23:15**
+
+````text
+목표: 고객 매장 메뉴에서도 품절 위스키를 볼 수 있게 한다.
+
+현재: GET /api/bars/{barId}/menu는 관리자가 아니면 품절 항목을 뺀다 (app/services/bar_menu.py:95-96).
+
+변경:
+- 쿼리 includeSoldOut(bool, 기본 false) 추가. 검색 API(/api/search/bars)의 includeSoldOut과 같은 방식.
+- true면 고객/비로그인에도 품절 항목을 soldOut: true로 제자리에 포함. 순서, 가격, 옵션, 용량 그대로.
+- 생략 시 지금과 동일(옛 앱 호환). 업주/운영자는 파라미터와 무관하게 지금처럼 모두 받음.
+- 전부 품절이어도 항목이 내려와야 하고, 빈 메뉴와 구분돼야 함.
+- 명세 3.9, OpenAPI 설명 갱신. owner-web은 npm run gen:api로 schema.d.ts만 재생성.
+- 테스트: 비로그인/customer 각각 섞인 메뉴, 전부 품절, 빈 메뉴, 파라미터 생략.
+````
+
+**[Y100] 11-29 23:25**
+
+````text
+목표: 매장 전화번호를 지우지 않고 고객 공개 여부만 바꿀 수 있게 한다. 
+
+현재: bar.phone이 있으면 항상 고객에게 보인다 (app/services/customer_phone.py). 업주 연락처 동의(contactPhonePublic / ownerContactPhonePublic)는 별개이고 그대로 둔다.
+
+변경:
+- 새 Alembic 마이그레이션: 매장에 phone_public(bool, NOT NULL, 기존 행 true).
+- 신청(3.11.2): phonePublic 받음. 생략 시 true. 승인 시 매장에 적용.
+- 매장 조회(3.6): phonePublic 반환. 매장 수정(3.7): phonePublic 변경 가능. 생략 시 기존 값 유지(true로 되돌리지 않음, 옛 앱 호환에 중요).
+- 수정 권한은 phone 수정 권한과 같게.
+- customerPhone 규칙: 매장 번호가 있고 공개면 매장 번호 / 있는데 비공개면 번호 없음(업주 연락처로 대신하지 않음) / 매장 번호가 없으면 지금 규칙 그대로.
+- phonePublic=false여도 신청은 정상 제출. 번호는 업주 관리 화면에 계속 보임.
+- 명세 3.6, 3.7, 3.9, 3.11.2, schema 문서(dbml, guide) 갱신. owner-web schema.d.ts 재생성.
+- 테스트: 위 규칙 각각, 수정에서 생략 시 유지, 신청에서 생략 시 true, 검색/메뉴 응답의 customerPhone.
+````
+
+**[Y101] 11-29 23:55**
+
+````text
+이제 PR 작성하자
+````
+
+### P56, A5: auto-recovery settings on AWS (uptime alerts, EC2 recover alarm, swap, RDS backups) with kill tests, and Discord notices for /admin work — Claude Code `1875e8cc` (11-30 ~ 11-30)
+
+**[Y102] 11-30 02:53**
+
+````text
+P56: Server auto-recovery settings: external uptime check with alerts, EC2 auto-recover alarm, swap file, RDS backup retention; then kill -9 and kill -STOP the service and record recovery and alerts. Deliverable: recovery check record in DEPLOY.md.
+
+위 작업을 진행하자. iter5 plan 문서에 어떤 것을 해야하는지 적혀있어. 하나씩 진행하는 방식 알려줘
+````
+
+**[Y103] 11-30 03:04**
+
+````text
+스왑은 현재 1GB.
+
+/swapfile file 1024M 49.4M   -2
+               total        used        free      shared  buff/cache   available
+Mem:           911Mi       533Mi       142Mi       2.3Mi       410Mi       378Mi
+Swap:          1.0Gi        49Mi       974Mi
+````
+
+**[Y104] 11-30 03:05**
+
+````text
+active
+NEXT                        LEFT LAST                         PASSED UNIT                         ACTIVATES            >
+Sun 2026-11-29 18:03:53 UTC   5s Sun 2026-11-29 18:02:53 UTC 54s ago bottlemap-api-watchdog.timer bottlemap-api-watchdo>
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+
+{"status":"ok","version":"d982d60"}
+````
+
+**[Y105] 11-30 03:09**
+
+````text
+팀원 메일 추가하는건 유료 플랜에서 가능한 것 같아
+````
+
+
+**[Y106] 11-30 03:12**
+
+````text
+2026 11 30 오전 03:10
+간격 5분, 
+알림을 받는 사람: 양해울
+처음 up: 2026 11 30 오전 03:10
+````
+
+**[Y107] 11-30 03:13**
+
+````text
+디스코드 연동은 어떻게 할 수 있어?
+````
+
+**[Y108] 11-30 03:15**
+
+````text
+아직 서버 권한이 없어서 나중에 할게
+````
+
+**[Y109] 11-30 03:29**
+
+````text
+EC2 알람 만드는 과정 한국어 기준으로 해줘
+````
+
+**[Y110] 11-30 03:34**
+
+````text
+주제를 생성했지만 메일 넣는 곳이 안보여
+````
+
+**[Y111] 11-30 03:35**
+
+````text
+이것도 디스코드로 가능해?
+````
+
+**[Y112] 11-30 03:40**
+
+````text
+내 메일로 받도록 만들었어
+````
+
+**[Y113] 11-30 03:42**
+
+````text
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        19G  4.4G   14G  24% /
+Setting up swapspace version 1, size = 2 GiB (2147479552 bytes)
+NAME      TYPE SIZE USED PRIO
+/swapfile file   2G   0B   -2
+               total        used        free      shared  buff/cache   available
+Mem:           911Mi       550Mi       120Mi       2.7Mi       415Mi       360Mi
+Swap:          2.0Gi          0B       2.0Gi
+/swapfile none swap sw 0 0
+
+스왑 결과
+````
+
+**[Y114] 11-30 03:43**
+
+````text
+스왑 시각은 03:42
+````
+
+**[Y115] 11-30 03:44**
+
+````text
+4단계는 건너뛰고, 5단계 진행하자
+````
+
+**[Y116] 11-30 03:52**
+
+````text
+지금 나머지는 다 성공했고, 7분 정지 기다리는 중.
+````
+
+**[Y117] 11-30 04:03**
+
+````text
+오전 3:57 메일 및 디스코드로 down 알림.
+오전 4:02 메일 및 디스코드로 up알림.
+
+18:47:06 000
+18:47:07 000
+18:47:08 000
+18:47:09 000
+18:47:10 000
+18:47:11 000
+18:48:45 000
+18:48:48 000
+18:48:51 000
+18:48:54 000
+18:48:57 000
+18:49:00 000
+[... 434 more lines of pasted output cut]
+````
+
+**[Y118] 11-30 04:05**
+
+````text
+경보의 작업 탭에 복구와 SNS가 둘 다 있어.
+SNS 구독 확인됨이고, 시험 메일도 받았어
+자동 복구 동작은 기본값
+여기까지 추가해줘
+````
+
+**[Y119] 11-30 04:05**
+
+````text
+응, 커밋하고 PR 만들어줘
+````
+
+**[Y120] 11-30 04:06**
+
+````text
+계속 진행
+````
+
+**[Y121] 11-30 04:15**
+
+````text
+PR 작성
+````
+
+**[Y122] 11-30 12:42**
+
+````text
+I5-A5: Notify the team on Discord when the operator dashboard has new work: a new owner application or a new menu item check.
+
+
+목표: 운영자가 /admin에서 처리할 일이 생기면 Discord 웹훅으로 알린다.
+
+알림 대상:
+- 업주 신청 접수 (POST /api/owner-applications, 재신청 포함)
+- 메뉴 확인 요청 생성 (app/services/menu_checks.py raise_check, 명세 3.18)
+
+변경:
+- 설정 DISCORD_ADMIN_WEBHOOK_URL. 비어 있으면 알림 꺼짐. .env.example, deploy/env.production.example에 빈 값으로 추가.
+- app/adapters/에 알림 인터페이스와 Discord 구현. 테스트는 가짜 구현만 사용하고 실제 Discord는 절대 호출하지 않음.
+- DB 커밋이 끝난 뒤 백그라운드로 전송(BackgroundTasks 등). 타임아웃 약 3초, 실패해도 API 응답은 그대로이고 경고 로그만 남김(로그에 URL 금지).
+- 메시지는 최소한만: 종류, 매장 이름(신청은 신규/기존 구분), /admin 링크. 이메일, 연락처, 사업자번호, 사진은 넣지 않음.
+- 롤백되거나 실패한 요청(검증 오류, 중복 신청 등)은 알림 없음.
+- DEPLOY.md에 웹훅 만드는 법, .env 설정, 끄는 법(값 비우고 재시작) 추가. 웹훅 URL은 비밀이라 저장소와 채팅에 넣지 않는다고 적기.
+
+테스트: 각 이벤트에서 한 번 전송, URL 없으면 전송 안 함, 실패 요청은 전송 안 함, 전송 실패해도 응답 정상, 메시지에 개인정보 없음.
+
+이미 서버 .env에 웹훅 URL 설정해둠
+````
+
+**[Y123] 11-30 12:56**
+
+````text
+이제 PR 작성하자
+````
+
+### P51, A8: operator approval for bar name, address and location changes (API, /admin, owner web), then phone approval, hiding and bar closure after a spec review — Claude Code `399c189d` (12-01 ~ 12-02)
+
+**[Y124] 12-01 11:54**
+
+````text
+P51: Require operator approval before an owner's change to bar name, address, or location takes effect: change-request table (new migration), owner request and operator approve/reject APIs with permission tests, review in /admin, owner-web request and "in review" state, API spec.  Deliverable: approval flow tests.
+
+위 작업을 진행하자. API/명세 -> /admin 페이지 -> owner web 순서로 진행할거고, 지금은 API와 명세까지만 작성하자. 
+
+현재: PATCH /api/bars/{barId}로 업주가 name, address, latitude, longitude를 바로 바꾼다 
+
+변경:
+- 새 Alembic 마이그레이션: 변경 요청 테이블. 매장, 요청한 업주, 바꿀 name/address/latitude/longitude(보낸 것만), 상태(pending/approved/rejected/canceled), 반려 사유, 처리한 운영자와 시각, 생성 시각. 매장당 pending은 하나만(부분 unique).
+- PATCH 규칙: 업주가 name/address/좌표를 현재 값과 다르게 보내면 403 CHANGE_REQUIRES_APPROVAL로 요청 전체를 거절. 현재 값과 같으면 무시. 운영자는 지금처럼 바로 반영. 다른 필드는 그대로.
+- 업주 API: 변경 요청 생성(주소와 좌표는 함께, 기존 PATCH 검증 규칙 재사용), 내 매장의 요청 조회, pending 요청 취소. 이미 pending이면 409.
+- 운영자 API: 요청 목록(상태 필터), 승인(매장 잠근 뒤 반영, updatedAt 갱신), 반려(사유 필수). pending이 아니면 409.
+- 업주가 해제되거나 매장이 비활성이 되면 pending 요청 처리 규칙도 정하기.
+- 경로 이름과 응답 모양은 기존 API 관례(명세 2.2, 3.7, 3.11)에 맞춰 제안하고 PR에 적기.
+- 새 경로를 tests/test_route_permissions.py에 추가.
+- 명세: 3.7 변경, 새 절(요청/조회/취소/승인/반려, 오류 코드, 프론트 처리), schema 문서(dbml, guide). owner-web은 npm run gen:api로 schema.d.ts만 재생성.
+
+우선 작성해둔 방향이 괜찮은지 확인하고 계획 먼저 세워줘
+````
+
+**[Y125] 12-01 13:14**
+
+````text
+422로 사용하고, 업주 해제/비활성화의 경우에는 제안한 방향으로 가자.
+````
+
+**[Y126] 12-01 22:37**
+
+````text
+이제 /admin 페이지에서 그 api를 사용하도록 구현하자.
+````
+
+**[Y127] 12-01 22:44**
+
+````text
+이제 실제로 변경 요청이 있을 때, 디스코드로 알림이 오게 구현해줘
+````
+
+**[Y128] 12-01 22:55**
+
+````text
+이제 owner web도 변경된 api에 맞춰서 수정해줘
+````
+
+**[Y129] 12-01 23:16**
+
+````text
+이제 PR 작성하자
+````
+
+**[Y130] 12-02 00:23**
+
+````text
+현재 PR 리뷰로 달린 2가지 사항에 대해 수정해줘
+````
+
+**[Y131] 12-02 06:06**
+
+````text
+이렇게 추가 구현이 필요하다는 요청이 왔어. 우선 결정해야 하는 부분 3가지 먼저 결정해보자.
+````
+
+**[Y132] 12-02 13:38**
+
+````text
+task 번호를 A8로 해서, 우선 명세 먼저 작성하자
+````
+
+**[Y133] 12-02 16:12**
+
+````text
+[pasted: a teammate's 12-item review of the spec, cut]
+
+이렇게 고쳐야한다는 리뷰가 왔는데, 각각에 대해 어떻게 할지 평가해보자
+````
+
+**[Y134] 12-02 16:14**
+
+````text
+1~4 를 먼저 수정해줘.
+````
+
+**[Y135] 12-02 16:18**
+
+````text
+5~11도 반영해줘. pr은 나중에 구현까지 완료하고 반영할 예정
+````
+
+**[Y136] 12-02 16:24**
+
+````text
+이제 API 먼저 구현하자
+````
+
+**[Y137] 12-02 16:36**
+
+````text
+계속 진행
+````
+
+**[Y138] 12-02 17:01**
+
+````text
+이제 /admin 에서 변경 요청 화면과 업장 탭에서  관련 수정사항 진행해줘
+````
+
+**[Y139] 12-02 17:07**
+
+````text
+이제 owner web에서 구현한 API를 사용하도록 해줘
+````
+
+**[Y140] 12-02 17:20**
+
+````text
+이제 PR 본문 작성하자.
+````
+
+### P49: k6 load test of the public search APIs on the deployed server — Claude Code `f8e91327` (12-03 ~ 12-04)
+
+**[Y141] 12-03 16:16**
+
+````text
+P49	Run a small load test on public search APIs (about 30 virtual users, 5 minutes, off-peak) and record p95 and errors. 
+
+위 task를 진행해보려고 하는데, 어떤 방식으로 진행하면 좋을지 추천해줘
+````
+
+**[Y142] 12-03 16:19**
+
+````text
+그 방식대로 먼저 k6 스크립트 작성해줘.
+````
+
+**[Y143] 12-03 16:36**
+
+````text
+k6 설치하고 스모크 실행 완료
+
+BottleMap public API load test: https://bottlemap.o-r.kr, mode smoke
+Started 2026-12-03T07:35:39.385Z, ran 32 s
+All requests incl. setup and ramps: 34 (1.1/s)
+
+Steady phase only:
+endpoint          requests  p50 ms  p95 ms  p99 ms  max ms  failed  unexpected
+popular_products         6      23     158     193     202   0.00%           0
+all_bars                 6      22      41      46      47   0.00%           0
+search_bars              1      50      50      50      50   0.00%           0
+bar_names                1      30      30      30      30   0.00%           0
+bar_menu                 6     108    1192    1461    1528   0.00%           0
+map_bars                 0       0       0       0       0   0.00%           0
+nearby_bars              0       0       0       0       0   0.00%           0
+all (steady)            20      27     269    1276    1528   0.00%           -
+
+Failures by status are in the warnings above and in SUMMARY_JSON (unexpected_status).
+
+running (0m31.7s), 0/1 VUs, 13 complete and 0 interrupted iterations
+smoke ✓ [======================================] 1 VUs  30s
+````
+
+**[Y144] 12-03 16:38**
+
+````text
+bar_menu가 왜 느린지 먼저 원인 분석해줘
+````
+
+**[Y145] 12-03 16:43**
+
+````text
+2026-12-03T07:35:39+00:00 <host> uvicorn[366164]: INFO:     <client-ip>:0 - "GET /health/ready HTTP/1.1" 200>
+2026-12-03T07:35:39+00:00 <host> uvicorn[366164]: request method=GET path=/health/ready status=200 ms=4
+2026-12-03T07:35:39+00:00 <host> uvicorn[366164]: INFO:     <client-ip>:0 - "GET /api/search/all-bars HTTP/1>
+2026-12-03T07:35:39+00:00 <host> uvicorn[366164]: request method=GET path=/api/search/all-bars status=200 ms=3>
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: INFO:     <client-ip>:0 - "GET /api/search/bars?query=%EB%>
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: request method=GET path=/api/search/bars status=200 ms=321
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: INFO:     <client-ip>:0 - "GET /api/search/bars?query=%EC%>
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: request method=GET path=/api/search/bars status=200 ms=18
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: INFO:     <client-ip>:0 - "GET /api/search/bars?query=%EB%>
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: request method=GET path=/api/search/bars status=200 ms=17
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: INFO:     <client-ip>:0 - "GET /api/search/bars?query=%EA%>
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: request method=GET path=/api/search/bars status=200 ms=20
+[... 58 more lines of pasted output cut]
+````
+
+**[Y146] 12-03 16:44**
+
+````text
+2026-12-03T07:35:39+00:00 <host> uvicorn[366164]: request method=GET path=/api/search/all-bars status=200 ms=325
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: request method=GET path=/api/search/bars status=200 ms=321
+2026-12-03T07:35:40+00:00 <host> uvicorn[366164]: request method=GET path=/api/bars/{barId}/menu status=200 ms=89
+2026-12-03T07:35:42+00:00 <host> uvicorn[366164]: request method=GET path=/api/search/popular-products status=200 ms=191
+2026-12-03T07:35:46+00:00 <host> uvicorn[366164]: request method=GET path=/api/bars/{barId}/menu status=200 ms=33
+2026-12-03T07:35:48+00:00 <host> uvicorn[366164]: request method=GET path=/api/bars/{barId}/menu status=200 ms=22
+2026-12-03T07:35:58+00:00 <host> uvicorn[366164]: request method=GET path=/api/bars/{barId}/menu status=200 ms=1386
+2026-12-03T07:35:59+00:00 <host> uvicorn[366164]: request method=GET path=/api/bars/{barId}/menu status=200 ms=44
+2026-12-03T07:36:02+00:00 <host> uvicorn[366164]: request method=GET path=/api/bars/{barId}/menu status=200 ms=162
+````
+
+**[Y147] 12-04 02:06**
+
+````text
+BottleMap public API load test: https://bottlemap.o-r.kr, mode load, 30 VUs for 5m (ramp 30s each way)
+Started 2026-12-03T16:47:36.591Z, ran 361 s
+All requests incl. setup and ramps: 5644 (15.6/s)
+
+Steady phase only:
+endpoint          requests  p50 ms  p95 ms  p99 ms  max ms  failed  unexpected
+popular_products       740      22      80     219     597   0.00%           0
+all_bars               740      19      79     221     397   0.00%           0
+search_bars           1438      37     147     268     373   0.00%           0
+bar_names              550      16     117     220     258   0.00%           0
+bar_menu              1476      56     269     373     921   0.00%           0
+map_bars                92      16      82     199     209   0.00%           0
+nearby_bars             80      17      43     204     208   0.00%           0
+all (steady)          5116      35     164     323     921   0.00%           -
+
+Failures by status are in the warnings above and in SUMMARY_JSON (unexpected_status).
+
+running (6m01.4s), 00/30 VUs, 4040 complete and 0 interrupted iterations
+load ✓ [======================================] 00/30 VUs  6m0s
+
+본 실험 완료했어.
+````
+
+**[Y148] 12-04 02:08**
+
+````text
+1번은 아래와 같이 나와
+No request lines found.
+0
+````
+
+**[Y149] 12-04 02:09**
+
+````text
+Local time: Fri 2026-12-04 02:08:53 KST
+           Universal time: Thu 2026-12-03 17:08:53 UTC
+                 RTC time: Thu 2026-12-03 17:08:53
+                Time zone: Asia/Seoul (KST, +0900)
+Archived and active journals take up 808.5M in the file system.
+````
+
+**[Y150] 12-04 02:09**
+
+````text
+각각 1 0
+````
+
+**[Y151] 12-04 02:11**
+
+````text
+전부 없는 결과로 떠
+````
+
+**[Y152] 12-04 02:12**
+
+````text
+내가 이전에 잘못 실행했어서 다시 보내줄게
+
+method  path                                               count     p50     p95     p99   5xx
+GET     /api/bars/{barId}/menu                              1627      30     218     322     0
+GET     /api/search/bars                                    1594      17      64     221     0
+GET     /api/search/all-bars                                 809       8      40     115     0
+GET     /api/search/popular-products                         808      12      35     126     0
+GET     /api/search/bar-names                                613       5      35     199     0
+GET     /api/search/map-bars                                 104       6      32      98     0
+GET     /api/search/nearby-bars                               88       6      27      83     0
+GET     /health/ready                                          8       5       9       9     0
+HEAD    /health/ready                                          1       1       1       1     0
+all                                                         5652      16      81     279     0
+
+5xx: 0 of 5652 (0.00%)
+
+Busiest 10 minutes: 2026-12-03 16:47 to 2026-12-03 16:56, 5652 requests
+
+Requests per minute:
+2026-12-03 16:47     166
+2026-12-03 16:48     992
+2026-12-03 16:49    1030
+2026-12-03 16:50    1026
+2026-12-03 16:51    1030
+2026-12-03 16:52    1027
+2026-12-03 16:53     381
+0
+````
+
+**[Y153] 12-04 02:15**
+
+````text
+EC2 CPUUtilization과 CPUCreditBalance: 11.7%, 288
+RDS CPUUtilization과 DatabaseConnections: 6.65%, 5
+
+CPUCreditBalance, DatabaseConnections는 실험 전과 비교했을 때 거의 변화가 없었어
+````
+
+**[Y154] 12-04 02:15**
+
+````text
+이제 커밋하고 PR 작성하자
+````
+
+### P70: app telemetry gaps from the beta readiness checklist — Claude Code `2979b27e` (12-04 ~ 12-04)
+
+**[Y155] 12-04 02:39**
+
+````text
+beta_readiness_checklist.md를 참고해서 앱 telemetry를 보완하자.
+이전에 작성한 wiki의 beta testing plan과 관련된 것.
+현재 이미 구현된 상황과 비교해서 계획 먼저 세워줘
+````
+
+**[Y156] 12-04 02:42**
+
+````text
+내가 구현하기로 했고, 메인 검색에서 바 이름만 맞은경우도 found로 칠 예정.
+3~5번도 제안대로 진행
+````
+
+**[Y157] 12-04 02:59**
+
+````text
+1. 브랜드 검색의 sold_out_only
+- 브랜드 검색(matchType = brand) 응답에 includeSoldOut=true일 때 품절 행(items[].soldOut)이 실제로 오는지 spec 3.10과 백엔드 코드로 확인해.
+- 안 오면 SearchResult.of가 "판매 바 없음, 품절 바만 있음"인 브랜드를 no_bar로 잘못 판정해. 이 경우 응답만으로 구분할 수 있는 방법이 있으면 고치고, 없으면 FIREBASE_TELEMETRY.md에 한계로 적어.
+
+2. 바 이름 결과의 바를 열 때
+- 위스키 검색으로 묶음이 열린 상태에서 메인 검색의 바 이름 결과로 바를 열면 지금은 그 묶음이 닫히고 시간이 기록돼.
+- 바 이름 결과에서 연 바는 묶음을 닫지 않고 시간도 붙이지 않게 바꿔. (바 이름 검색은 묶음을 시작하지 않으니 끝내지도 않는 게 맞음)
+- 테스트 추가.
+````
+
+### P44: owner web browser E2E test (apply, /admin approval, bar setup, menu review and publish) in CI — Claude Code `27bac2d9` (12-04 ~ 12-04)
+
+**[Y158] 12-04 16:18**
+
+````text
+I5-P44: owner web 브라우저 E2E 테스트
+
+목표: 실제 브라우저로 업주 흐름 전체를 한 번에 확인하는 E2E 테스트를 만든다. 범위는 로그인 → 업장 신청 → /admin 운영자 승인 → 매장 정보, 영업시간, 사진 → 메뉴 편집 → 메뉴판 사진 AI 검토 → 게시, 그리고 게시 뒤 공개 메뉴 API에 반영되는지까지다.
+
+- owner web(/owner/)과 /admin은 Supabase Google 로그인만 쓴다. 서버는 SUPABASE_URL의 공개키로 토큰을 검증하고, 권한은 DB에서 읽는다(users.user_type, bar_owners).
+- 백엔드 테스트는 토큰을 직접 서명하고 공개키를 메모리에서 제공한다(backend/tests/conftest.py의 supabase fixture). 같은 방식을 쓴다.
+- 로컬 백엔드는 MENU_EXTRACTOR=mock, IMAGE_STORAGE=local로 돌린다. Gemini, OpenRouter, 실제 Supabase, 운영 서버는 절대 호출하지 않는다.
+- owner web은 현재 유지보수를 멈춘 상태다. owner-web/src와 backend/app/admin 코드는 수정하지 않는다.
+
+할 일:
+1. 브랜치 feature/i5-p44-owner-web-e2e. Playwright로 작성한다. 위치는 e2e/ 같은 별도 폴더가 좋다.
+2. 로그인: 실제 Google 대신 로컬 공개키 스텁과 테스트가 서명한 토큰을 쓴다. 브라우저의 Supabase 세션은 page.route나 storage 주입으로 만든다. 업주와 운영자 계정을 각각 만든다.
+3. 전용 DB(이름은 _e2e로 끝나게)를 만들어 마이그레이션하고, 테스트마다 초기화하는 스크립트를 둔다. 운영 DB와 reset 스크립트는 건드리지 않는다.
+4. 업장 신청: 사업자 확인과 OCR은 외부 API를 부르므로, 어떻게 우회할지 조사해서 보고한다. 서버 코드를 바꿔야 한다면 바꾸지 말고 방법만 제안한다.
+5. 실행: 로컬 명령 하나로 백엔드, owner web 빌드, 테스트가 돈다. CI workflow는 만들지 말고, 추가할지만 보고한다(CI는 위험 영역이다).
+6. 사진과 메뉴판 이미지는 테스트용으로 직접 만든 이미지만 쓴다. data/ 아래 실제 사진은 쓰지 않는다.
+````
+
+**[Y159] 12-04 16:39**
+
+````text
+DB 만들었어, npm run e2e 돌려줘
+````
+
+**[Y160] 12-04 16:39**
+
+````text
+이제 커밋하고 PR 올리자
+````
+
+**[Y161] 12-04 16:42**
+
+````text
+이제 CI로 돌릴 수 있도록 만들자
+````
+
+**[Y162] 12-04 16:52**
+
+````text
+P67	Add owner-web coverage (@vitest/coverage-v8): commit the target first, then measure. 
+이제 이 작업을 진행하자.
 ````
 
 ## Hojin
