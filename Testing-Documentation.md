@@ -76,6 +76,7 @@
 | 1.20 | 2026-11-29 | Filled in the beta parts of 7.1 (Beta: Release, Beta: Participants & Schedule, Feedback & Bug Handling) with a summary and links to the new [[Beta Testing Plan]] page. |
 | 1.21 | 2026-12-03 | Added 4.6, the Iteration 5 category experiments (I5-P64, P69): categories by model, cocktail base and glass, the two Alpha table menus, the matching LLM through OpenRouter, the price-guard count, cost, AI usage and human verification. Filled in the UAT Cycle 2 results (5.2) and the Alpha plan and results (7.1, 7.2): completion, SUS, the AI-read menu, issues with severity and the changes before Beta. |
 | 1.22 | 2026-12-04 | Completed the UAT Cycle 2 results in 5.2, renamed "Results (Iterations 4 and 5)": one-lane environment with build and evidence, the acceptance rate, changes since Cycle 1, the follow-up of each tester comment (#228, #234, #235, #260, #264), differences from the criteria after Cycle 2, the criteria tally (31 of 39 met in full, none unmet) and key findings. Marked the Cycle 1 rerun action as done. |
+| 1.23 | 2026-12-04 | Updated the CI parts for Iteration 5: the owner web browser E2E workflow (1.3, 1.4, 2.1.4, 2.2.4, OW-46, I5-P44), the owner web coverage gate and its first measurement (1.3, 1.4, 2.1.4, 2.2.4, I5-P67), the Android 70% JVM line gate in the merge checks (1.4, I5-P29), and the Iteration 5 changes to the Android CI steps (2.1.1). |
 
 ---
 
@@ -118,20 +119,21 @@ Test locations and naming:
 | Every PR that changes `backend/`, `ai/catalog/`, `eval/`, or the backend workflow | Backend tests with coverage on PostgreSQL 18, then a check of the test count and skips; on a PR, the report is posted as a PR comment listing tests the base has but the PR does not | GitHub Actions (`Backend CI/CD`) |
 | Every push to `main` with the same paths | The same backend tests, then deployment to production only if they pass | GitHub Actions (`Backend CI/CD`) |
 | After each deployment | `GET /health` must report the commit that was just deployed as its `version`; otherwise the deploy job fails | GitHub Actions (`Backend CI/CD`, `deploy` job) |
-| Every Android-relevant PR and `main` push (I3 current build) | `lintDebug`, JVM unit tests with JaCoCo and inventory/skip checks; a unified debug APK on PRs, or a deployed-server debug APK on `main`. No production services are called by tests | GitHub Actions (`Android CI`, same workflow) |
-| Every Android-relevant PR (I3; also manual dispatch) | Compose instrumentation on a Google APIs API 35 emulator, JaCoCo coverage and a separate test count/skip check | GitHub Actions (`Owner Compose UI CI`, `.github/workflows/owner-compose-ui-ci.yml`) |
+| Every Android-relevant PR open/update/reopen and `main` push | `lintDebug`, JVM unit tests with JaCoCo, the 70% JVM line coverage gate (2.1.1) and inventory/skip checks; a unified debug APK on PRs, or a deployed-server debug APK on `main`. No production services are called by tests | GitHub Actions (`Android CI`, same workflow) |
+| Every Android-relevant PR open/update/reopen; manual dispatch available | Compose instrumentation on a Google APIs API 35 emulator, JaCoCo coverage and a separate test count/skip check | GitHub Actions (`Owner Compose UI CI`, `.github/workflows/owner-compose-ui-ci.yml`) |
 | Every PR open/update/reopen and `main` push (AI-relevant paths detected in-job: `ai/**`, `eval/**`, `backend/app/matching/**`, `backend/app/extraction/**`, `backend/app/core/**`, the AI workflow); manual dispatch available | All `ai/` unit tests with coverage, then a check of the test count and skips (see 2.1). Offline: no API keys or network calls | GitHub Actions (`AI CI`) |
-| Every PR open/update/reopen and `main` push (owner web paths detected in-job: `owner-web/**`, the owner web workflow); manual dispatch available | Typecheck, Vitest tests, and the production build. No real server or Supabase is called | GitHub Actions (`Owner web CI/CD`) |
+| Every PR open/update/reopen and `main` push (owner web paths detected in-job: `owner-web/**`, the owner web workflow); manual dispatch available | Typecheck, Vitest tests with coverage (fails below 80% statements, lines or functions, or 70% branches), and the production build. No real server or Supabase is called | GitHub Actions (`Owner web CI/CD`) |
 | The same events when `owner-web/**` or the backend paths that shape the OpenAPI document change (`backend/app/**`, `backend/pyproject.toml`, `backend/uv.lock`, `backend/scripts/export_openapi.py`) | Regenerates `owner-web/src/api/schema.d.ts` from the backend and fails if it differs from the committed file | GitHub Actions (`Owner web CI/CD`, `API types up to date`) |
 | Every `main` push that changes `owner-web/` | After the backend deployment has caught up, the tested build is uploaded to the server and the deployed page is checked | GitHub Actions (`Owner web CI/CD`, `deploy` job) |
+| Every PR that changes `e2e/`, `owner-web/`, `backend/app/`, `backend/alembic/`, `backend/scripts/seed_catalog.py`, `ai/catalog/`, the backend lockfiles, or the E2E workflow; manual dispatch available | One browser test of the whole owner flow in Chromium (2.1.4, I5-P44) against the real API on a PostgreSQL 18 service container, with a local Supabase stand-in and the mock menu extractor. No secret is used and nothing is deployed | GitHub Actions (`Owner web E2E`, `.github/workflows/owner-web-e2e.yml`) |
 | Before each demo | End-to-end owner flow (apply, approval, menu review and publish) and customer search and bar detail on Galaxy S22 and S23 with the build used in the demo | Manual |
 
 ### 1.4 Required Checks Before Merge
 
 - Backend: for PRs that change the backend paths in 1.3, the `backend-tests` job must pass, including a total coverage of at least 98% for `backend/app`, with line and branch coverage combined into one number (`branch = true`, `fail_under = 98`). A failing run blocks deployment of `main`. It also fails when fewer tests run than `min_tests` in `backend/ci/test_policy.json` or a test is skipped that `allowed_skips` does not list. On a PR, the tests the base has but the PR does not are listed in the report but do not fail the run.
-- Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass. From I3, `Owner Compose / changes` and `owner-compose-ui` must also pass when the UI workflow is applicable. JVM and instrumentation checks reject test counts below 396 and 94 respectively, or unapproved skips (`android/ci/test_policy.json`). The `main` push instead builds `Android / deployed-server APK`.
+- Android: for Android-relevant PRs, `Android / changes`, `Android / lint`, `Android / unit tests`, and `Android / debug APK` must pass. From I3, `Owner Compose / changes` and `owner-compose-ui` must also pass when the UI workflow is applicable. JVM and instrumentation checks reject test counts below 396 and 94 respectively, or unapproved skips (`android/ci/test_policy.json`). From I5, `Android / unit tests` also fails when JVM source-line coverage is below 70% before rounding (`android/ci/coverage_policy.json`, I5-P29, 2.1.1). The `main` push instead builds `Android / deployed-server APK`.
 - AI: for AI-relevant PRs, `AI / changes` and `AI / unit tests` must pass. `AI / unit tests` fails when a test fails, when fewer tests run than `min_tests` in `ai/ci/test_policy.json`, or when a test is skipped or xfailed without being listed there. Coverage is reported against the targets in 2.1 but does not fail the run.
-- Owner web: for PRs that change `owner-web/`, `Owner web / changes` and `Owner web / typecheck, tests, build` must pass: the type check, every Vitest test, and the production build. For PRs that change `owner-web/` or the backend paths that shape the OpenAPI document (1.3), `Owner web / API types up to date` must also pass, so a backend API change cannot be merged without regenerating the owner web's types. There is no test-count or coverage gate yet.
+- Owner web: for PRs that change `owner-web/`, `Owner web / changes` and `Owner web / typecheck, tests, build` must pass: the type check, every Vitest test, and the production build. For PRs that change `owner-web/` or the backend paths that shape the OpenAPI document (1.3), `Owner web / API types up to date` must also pass, so a backend API change cannot be merged without regenerating the owner web's types. From I5, the tests run with coverage and the job fails when statements, lines or functions fall below 80% or branches below 70% (`owner-web/vite.config.ts`, I5-P67). There is no test-count gate. `Owner web / browser E2E` (I5-P44) runs on the PRs listed in 1.3 but is not a required check: its workflow uses a path filter, so other PRs have no run.
 - These checks are not enforced by GitHub: the professor-owned repository does not let the team configure Branch Protection. The team rule is **do not merge on a failed CI check**: a PR is merged only after its checks pass, and reviewers check this.
 - Passing CI is not enough to merge: every PR also goes through the code review in 1.5.
 
@@ -253,11 +255,11 @@ These were proposed Android-only targets for the **next measured baseline**, pen
 
 The two flavors introduced in PR #53 were replaced by a **unified debug build** during I3. The former single-variant tasks of 2026-10-18 (`:app:testDebugUnitTest`, etc.) also predate the I2 flavor split. The original `Android CI` workflow and historical runs remain linked in 2.2.1.
 
-**Iteration 3 commands (current as of I3-P47, merged at `42f5710`; unchanged in Iteration 4).** Use the repository root, Gradle Wrapper 9.5.1, JDK 17 and Android SDK 37. CI uses Ubuntu 24.04. The following commands are the actual steps from `.github/workflows/android-ci.yml` and `.github/workflows/owner-compose-ui-ci.yml`; the Python helpers require Python 3 and only standard-library dependencies.
+**Iteration 3 commands (as of I3-P47, merged at `42f5710`; unchanged in Iteration 4; Iteration 5 changes below the commands).** Use the repository root, Gradle Wrapper 9.5.1, JDK 17 and Android SDK 37. CI uses Ubuntu 24.04. The following commands are the actual steps from `.github/workflows/android-ci.yml` and `.github/workflows/owner-compose-ui-ci.yml`; the Python helpers require Python 3 and only standard-library dependencies.
 
 ```bash
-./gradlew :app:lintDebug --no-daemon
-./gradlew :app:createDebugUnitTestCoverageReport --no-daemon
+./gradlew :app:lintDebug -PBOTTLEMAP_FIREBASE_ENABLED=false --no-daemon
+./gradlew :app:createDebugUnitTestCoverageReport -PBOTTLEMAP_FIREBASE_ENABLED=false --no-daemon
 python3 -m unittest discover -s android/ci -p 'test_*.py'
 python3 android/ci/report_coverage.py android/app/build/reports/coverage/test/debug
 python3 android/ci/check_test_report.py jvm
@@ -271,6 +273,8 @@ With a running Google APIs **API 35 x86_64 emulator** (CI uses the Pixel 2 profi
 python3 android/ci/check_test_report.py instrumentation
 python3 android/ci/report_coverage.py --kind instrumentation android/app/build/reports/coverage/androidTest/debug/connected
 ```
+
+**Iteration 5 changes to the CI steps.** Lint and the JVM tests run with `-PBOTTLEMAP_FIREBASE_ENABLED=false`, so no Firebase code is built into them (I5-P17/P35). CI calls each Gradle task through `python3 android/ci/gradle_retry.py <task> ...`, which retries only when a dependency download was rate-limited (HTTP 429), never after a compile or test failure (I5-P29). `Owner Compose UI CI` caches a clean API 35 emulator snapshot and starts from it with `-no-snapshot-save`, so a tested app state is never saved into the snapshot. Both Android workflows no longer rerun when a draft PR is marked ready for review.
 
 JVM and instrumentation JaCoCo HTML reports are generated under `android/app/build/reports/coverage/test/debug/` and `android/app/build/reports/coverage/androidTest/debug/connected/`. CI uploads `android-jvm-coverage` and `android-compose-coverage`, plus the JUnit reports. Both inventory checks use `android/ci/test_policy.json` (I3-P47 minima: 396 JVM tests and 94 instrumentation tests; no approved skips). Through I4 the coverage checks required valid, nonzero reports and enforced no numerical Android gate. The I5 JVM criterion above supersedes that policy; instrumentation still has no numerical gate. Tests use local fakes, do not need live credentials, and do not verify the deployed server. The deployed-server APK job uses repository secrets only after merge; it is a build check, not a live integration test. The design screenshots are opt-in and not part of CI: `./gradlew :app:testDebugUnitTest --tests '*UxV18ScreenshotTest*' -PbmUxScreenshots=true` (PNGs in `android/app/build/ux-screenshots/`).
 
@@ -385,12 +389,12 @@ The owner web (`owner-web/`, Iteration 4) is a React + Vite + TypeScript client 
 
 ##### Coverage Goals
 
-Coverage is not collected in Iteration 4: no coverage tool is set up for the owner web yet. The merge gate is the type check, every test passing, the production build, and the API type check (1.4). Coverage measurement (`@vitest/coverage-v8`) with per-layer goals is planned for Iteration 5, declared before the first measurement.
+Coverage was not collected in Iteration 4. From Iteration 5 (I5-P67), `@vitest/coverage-v8` measures `src/**/*.{ts,tsx}`, and CI fails below **80% statements, lines and functions and 70% branches** (`owner-web/vite.config.ts`). The targets were committed before the first measurement, so they state what the tests should reach rather than what they happened to reach. The results are in 2.2.4.
 
 ##### Scope & Exclusions
 
 - **Included:** all of `owner-web/src`.
-- **Excluded:** the generated API types (`src/api/schema.d.ts`) and the entry point (`src/main.tsx`).
+- **Excluded:** test files, the test helpers in `src/test/` (MSW server, fake sign-in gateway, render helpers), the generated API types (`*.d.ts`) and the entry point (`src/main.tsx`). Files that are hard to test in jsdom, such as the real Supabase client and the Kakao address search, stay in the measurement.
 - **External dependencies:** the API is mocked with MSW and sign-in with `FakeGateway`. Tests never call a real server, Supabase or the Kakao address search.
 - **Unit and integration.** Rules ported from the app (input checks, entry routing, error mapping) have unit tests. Screen tests render the whole app with `renderOwnerWeb`, so routing, the session, the API client and the screens run together against the mocked API; this is the owner web's integration test. The contract with the real backend is kept by the API type check, which regenerates `schema.d.ts` from the backend's OpenAPI document.
 
@@ -401,7 +405,7 @@ Run in `owner-web/` with Node 22 (`owner-web/.nvmrc`); no environment variables 
 ```bash
 npm ci
 npm run typecheck
-npm test
+npm run coverage   # Vitest with coverage; `npm test` runs the same tests without it
 npm run build
 ```
 
@@ -411,6 +415,32 @@ The API type check needs the backend's dependencies (`uv sync` in `backend/`):
 npm run gen:api
 git diff --exit-code -- src/api/schema.d.ts
 ```
+
+##### Browser E2E (I5-P44)
+
+One Playwright test in `e2e/tests/owner-flow.spec.ts` runs the whole owner flow in Chromium, across the owner web, the operator dashboard `/admin/`, the API and the database:
+
+1. A new owner signs in with "Google로 로그인" on `/owner/` and applies for a new bar (business details, cover photo, address, phones, menu photo).
+2. The operator approves the application on `/admin/`.
+3. The owner sets the bar's intro, default pour and regular hours, and adds a second bar photo.
+4. The owner reviews the AI reading of the menu photo from the first import and publishes it.
+5. The owner changes a published item's price and marks another sold out.
+
+`GET /api/bars/{barId}/menu`, called as a guest, is checked before publishing, after publishing and after the edits.
+
+- **Real:** the owner web build, `/admin/`, the API and its database, which is rebuilt from the migrations with the catalogue on each run and reset before each test. The database name must end with `_e2e` and its host must be local, or the scripts stop.
+- **Replaced:** Supabase sign-in by a local stand-in that serves the sign-in endpoints and its own signing key; the NTS business check by an override that always matches; menu reading by the mock extractor; image storage by local files. All API keys are removed from the API's environment, and a request to any non-local host fails the test.
+- **Not covered:** the certificate OCR photo path and the Kakao address search and map, which need keys.
+
+Run in `e2e/` with Node 22, `uv` and a local PostgreSQL (create `bottlemap_e2e` once; see `e2e/README.md`):
+
+```bash
+npm ci
+npm run typecheck
+npm run e2e        # builds the owner web, prepares the database, runs the test
+```
+
+In CI (`Owner web E2E`), the database is a PostgreSQL 18 service container. When the test fails, the HTML report, the traces and the API request log are uploaded as `owner-web-e2e-report` for 7 days.
 
 ### 2.2 Results
 
@@ -776,12 +806,25 @@ Known skip: `ai/ocr/test_ocr.py::test_live_clova_call` calls the real CLOVA OCR 
 | Date (KST) | Revision / event | Command or check | Result | Evidence |
 |---|---|---|---|---|
 | 2026-11-20 | `d490865` / push to `main` (PR #195 merged, end of Iteration 4) | `Owner web CI/CD`: type check, tests and build; API types up to date; wait for the backend deployment; deploy | Passed; 146 tests in 12 files, 0 failed; deployed to `/owner/` | [Owner web CI/CD #15](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44704071475) |
+| 2026-12-04 | `a88faf5` / PR #270 (I5-P44) | `Owner web E2E`: type check and the browser test | Passed; 1 test | [Owner web E2E #1](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47291534758) |
+| 2026-12-04 | `7a69f85` / push to `main` (PR #271 merged, I5-P67) | `Owner web CI/CD`: type check, tests with coverage and build; API types up to date; deploy | Passed; 639 tests in 30 files, 0 failed; coverage above every threshold | [Owner web CI/CD #262](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47294349264) |
 
 ##### Coverage by Component
 
-Not collected in Iteration 4 (see 2.1.4).
+Not collected in Iteration 4. First measurement in Iteration 5 (2026-12-04, `7a69f85`, [Owner web CI/CD #262](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47294349264), artifact `owner-web-coverage`):
+
+| Metric | Target | Result |
+|---|---:|---:|
+| Statements | ≥ 80% | **89.77%** (4,046 / 4,507) |
+| Lines | ≥ 80% | **92.27%** (3,414 / 3,700) |
+| Functions | ≥ 80% | **88.78%** (1,219 / 1,373) |
+| Branches | ≥ 70% | **84.63%** (3,272 / 3,866) |
+
+The lowest-covered files are app wiring that the tests replace (`App.tsx`, `queryClient.ts`), the real Supabase client (`auth/supabaseGateway.ts`), the Kakao address search (`application/kakaoAddress.ts`) and canvas image re-encoding that jsdom cannot run (`images/prepare.ts`). They stay in the measurement.
 
 ##### Test Counts & Known Failures
+
+**Iteration 5 (2026-12-04, `7a69f85`): 639 tests in 30 files, all passing**, and the browser E2E test passing in `Owner web E2E`. The table below is the Iteration 4 breakdown.
 
 **Iteration 4 (2026-11-20, `d490865`): 146 tests in 12 files, all passing.**
 
@@ -806,7 +849,7 @@ Every test case in Sections 3.3 to 3.6 uses the fields below. Each section lists
 | ID | `<Area>-<NN>`. Areas: `CS` customer search (3.3), `BD` bar detail and location (3.4), `LG` login (3.5), `OW` owner flows (3.6) | `CS-07` |
 | Title | The behavior checked, in one line | Known product with no bars returns an empty result |
 | Basis | The requirements and spec sections the case verifies. Functional requirements are written as `FR<section>-AC<n>` (acceptance criterion `n` of that section in [[Requirements and Specifications]]), non-functional ones as `NFR-<n>`, and API spec sections as `API <section>`, where the section number refers to [`docs/frontend_backend_api_spec.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/docs/frontend_backend_api_spec.md) in the repository | `FR4.1-AC10`, `NFR-8`, `API 3.10.4` |
-| Level | `Unit` (runs without a device or a database: backend and AI pytest unit tests, and Android JVM local tests in `src/test`, including mappers and ViewModels), `Integration` (API with the test database), `UI` (Android Compose UI tests in `src/androidTest`, run on a device or an emulator), or `Device` (manual on Galaxy S22 and S23) | `Integration` |
+| Level | `Unit` (runs without a device or a database: backend and AI pytest unit tests, and Android JVM local tests in `src/test`, including mappers and ViewModels), `Integration` (API with the test database), `UI` (Android Compose UI tests in `src/androidTest`, run on a device or an emulator), `E2E` (the owner web browser test against the API and its own database, from I5), or `Device` (manual on Galaxy S22 and S23) | `Integration` |
 | Preconditions | The data and app state before the test | Glenfiddich 15 is an active product, and no current menu board lists it |
 | Steps | The request sent or the user actions | `GET /api/search/bars?query=글렌피딕 15년` |
 | Expected Result | What can be observed when the case passes: HTTP status, `error.code`, response fields, or the screen state. Never the message text | `200`; one product in `matchedProducts` with `resultCount` 0; `items` is empty |
@@ -1094,6 +1137,7 @@ The server-side cases OW-01 to OW-13 are retained from I2. From I3, the owner sc
 | `OW-43` | A partial update keeps the items not in the photos | `FR4.5-AC7` | `Unit` | A menu of A, B, and C | Plan a `partial_update` from photos with D and a new price for B | The menu becomes A, B, C, D; B gets the new price; A and C are unchanged | Haeul Yang | `backend/tests/test_menu_publish.py::test_partial_update_keeps_board_order_and_appends_adds` | `Automated` |
 | `OW-44` | Publishing keeps a discount only where the option is unchanged | `FR4.5-AC7` | `Integration` | Every option of the published menu has a running discount | Apply a review that changes one option's price | The changed option loses its discount; the unchanged options keep theirs | Haeul Yang | `backend/tests/test_menu_review_apply_api.py::test_a_publish_keeps_a_discount_only_where_the_option_is_unchanged` | `Automated` |
 | `OW-45` | Items whose photo price differs from the menu are counted once per product | `FR4.5-AC8` | `Unit` | A menu item with a 30 ml option and a bottle; a reviewed line selects that product | Count the price mismatches for the same prices, then with a different 30 ml price | 0 for the same prices in any order; 1 when the 30 ml price differs, also for a line first read as unknown | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage8Test.kt::retainedPriceMismatchCountsEveryMatchingServingOncePerProduct` | `Automated` |
+| `OW-46` | A new owner applies on the web, is approved, sets up the bar, and publishes a reviewed menu that guests can see | `FR4.9`, `FR4.4`, `FR4.5-AC5`, `FR4.10` | `E2E` | Empty `bottlemap_e2e` database with the catalogue; local Supabase stand-in; mock extractor | Sign in on `/owner/`, apply for a new bar, approve on `/admin/`, set the bar's details and hours, review and publish the first import, then edit a price and mark an item sold out | The guest menu API shows nothing before publishing, the published menu after it, and after the edits the new price, with the sold-out item left out of the guest menu | Haeul Yang | `e2e/tests/owner-flow.spec.ts` | `Automated` |
 
 **P47 evidence and remaining UI checks.** The added test is `ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess` in PR #145; its API 35 run executed 94 tests with no failures or skips ([run #42049735892](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892)). Existing tests cover the camera PreviewReady/acceptance state, empty selection (OW-15), and the Stage 7 failure screen (OW-17); however, `CameraCaptureSessionTest.successfulCaptureNeedsUserAcceptanceThenAddsToExistingGallery` does not assert the rendered image preview (OW-14). Processing is recorded as `PROCESSING` by `OwnerPhotoStage7Test.queuePersistsImageIdentityAndOrderWithoutTouchingPublishedRows`, and `OwnerPhotoStage7ComposeTest.processingJobStateIsDistinctFromRepositoryLoading` verifies that a repository-loading screen is not confused with processing; neither positively asserts a visible post-upload processing screen (OW-16). `OwnerPhotoReviewPolicyTest.alreadyUnmatchedOrUnpricedLinesRemainOwnerReview` checks review-needed data, but not visual highlighting (OW-18). `OwnerPhotoStage8ComposeTest.catalogSelectionAfterAbandonedNewProductDraftUsesSelectedProduct` and the `OwnerPhotoStage8Test` corrections check selected products and values, but not a single UI path that edits and saves all three name, price and pour-size fields (OW-19). These four remaining **UI assertions (OW-14, OW-16, OW-18, OW-19) are Planned**, not falsely marked Automated because related unit or partial UI tests exist. The owner-flow result is a deterministic mock UI and repository check, not a live Backend/AI integration or a Galaxy S22/S23 device result. Pass counts and coverage belong in 2.2.1, not in the case rows above.
 
