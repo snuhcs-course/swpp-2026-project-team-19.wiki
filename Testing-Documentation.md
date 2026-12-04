@@ -8,7 +8,7 @@
   - [1.2 Policy for New Code](#12-policy-for-new-code)
   - [1.3 When Tests Run](#13-when-tests-run)
   - [1.4 Required Checks Before Merge](#14-required-checks-before-merge)
-  - [1.5 Code Review (from Iteration 3)](#15-code-review-from-iteration-3)
+  - [1.5 Code Review](#15-code-review)
 - [2. Unit & Integration Testing (from Iteration 2)](#2-unit--integration-testing-from-iteration-2)
   - [2.1 Plan](#21-plan)
     - [2.1.1 Android](#211-android)
@@ -41,6 +41,7 @@
   - [6.1 Iteration 3 Heuristic Evaluation](#61-iteration-3-heuristic-evaluation)
   - [6.2 Changes and Results](#62-changes-and-results)
   - [6.3 Unresolved Issues](#63-unresolved-issues)
+  - [6.4 Iteration 5 Follow-up](#64-iteration-5-follow-up)
 - [7. Alpha & Beta Testing (Iteration 5)](#7-alpha--beta-testing-iteration-5)
   - [7.1 Plan](#71-plan)
   - [7.2 Results](#72-results)
@@ -77,6 +78,7 @@
 | 1.21 | 2026-12-03 | Added 4.6, the Iteration 5 category experiments (I5-P64, P69): categories by model, cocktail base and glass, the two Alpha table menus, the matching LLM through OpenRouter, the price-guard count, cost, AI usage and human verification. Filled in the UAT Cycle 2 results (5.2) and the Alpha plan and results (7.1, 7.2): completion, SUS, the AI-read menu, issues with severity and the changes before Beta. |
 | 1.22 | 2026-12-04 | Completed the UAT Cycle 2 results in 5.2, renamed "Results (Iterations 4 and 5)": one-lane environment with build and evidence, the acceptance rate, changes since Cycle 1, the follow-up of each tester comment (#228, #234, #235, #260, #264), differences from the criteria after Cycle 2, the criteria tally (31 of 39 met in full, none unmet) and key findings. Marked the Cycle 1 rerun action as done. |
 | 1.23 | 2026-12-04 | Updated the CI parts for Iteration 5: the owner web browser E2E workflow (1.3, 1.4, 2.1.4, 2.2.4, OW-46, I5-P44), the owner web coverage gate and its first measurement (1.3, 1.4, 2.1.4, 2.2.4, I5-P67), the Android 70% JVM line gate in the merge checks (1.4, I5-P29), and the Iteration 5 changes to the Android CI steps (2.1.1). |
+| 1.24 | 2026-12-04 | Added the Iteration 5 results of the unit and integration tests (2.2): backend at 3988 tests and 99.80% (run #389), AI at 454 tests with the `ai/eval` shortfall and its fix in PR #273 (2.1.3, 2.2.3), Android at 971 JVM and 148 instrumentation tests with the I5 JVM criterion at 76.32% (2.2.1), and coverage screenshots for every component, including the owner web. Added the I5 test cases CS-37 to CS-39, BD-38 to BD-45, LG-23 to LG-30 and OW-47 to OW-81 and matched the matrix to [[Requirements and Specifications]] v1.16 (new criteria of 4.3, 4.4, 4.5, 4.8, 4.9 and 4.10, NFR-11 to NFR-13, the sold-out criterion 4.3 AC4); BD-22, OW-14, OW-16, OW-18 and OW-19 are Manual after UAT Cycle 2 (3.1–3.6). Added the heuristic-evaluation follow-up (6.4), the beta build sent to ONE store (7.1), placeholders for the Beta results (7.2) and the I5-P49 load test (8.3). Fixed the table of contents link of 1.5. |
 
 ---
 
@@ -188,7 +190,7 @@ Codex reviews every PR automatically whenever commits are pushed to it. Its inst
 - **Android:** JUnit 4 (4.13.2) and `kotlinx-coroutines-test`, with in-memory fake sources and gateways. UI models and HTTP DTOs are checked with mapping assertions and Moshi deserialization tests; no MockK. From I4, Robolectric 4.17 with the Compose UI test library runs some Compose screens on the JVM (for example `UxV18ComposeTest`, at API 35 and 390 dp width). I2 had no coverage collector. From I3, JaCoCo reports JVM and API 35 Compose instrumentation coverage separately, with inventory and skip checks (`android/ci/`).
 - **Backend:** pytest 9.1.1 and pytest-cov 7.1.0, with API tests through FastAPI's `TestClient` against a PostgreSQL 18 test database. A mock menu extractor, local photo storage in a temporary directory or a fake S3 client, Supabase tokens signed in the test, NTS and CLOVA OCR responses served by httpx `MockTransport`, and fake Gemini clients for the matching layers replace the external services.
 - **AI:** pytest 9.1.1 and pytest-cov 7.1.0, with a fake Gemini client, CLOVA OCR responses from fixture files, a fake LLM for matching, and `time.sleep` replaced so retry tests do not wait.
-- **Owner web:** Vitest 5 with jsdom, Testing Library (`@testing-library/react`, `user-event`, `jest-dom`), and MSW 3 for the API (`src/test/server.ts`; an unhandled request fails the test). Sign-in is replaced by `FakeGateway`, and screen tests render the whole app with `renderOwnerWeb`. TypeScript's type check (`tsc`) runs as a separate step.
+- **Owner web:** Vitest 5 with jsdom, Testing Library (`@testing-library/react`, `user-event`, `jest-dom`), and MSW 3 for the API (`src/test/server.ts`; an unhandled request fails the test). Sign-in is replaced by `FakeGateway`, and screen tests render the whole app with `renderOwnerWeb`. TypeScript's type check (`tsc`) runs as a separate step. From I5, `@vitest/coverage-v8` measures coverage (2.1.4), and one browser E2E test uses Playwright with Chromium against the real API (2.1.4, I5-P44).
 
 No test calls a real external service (Gemini, CLOVA OCR, NTS, Supabase, Google, Kakao, S3) or the deployed backend.
 
@@ -338,7 +340,7 @@ The code that runs on the server (`backend/app/extraction`, `backend/app/matchin
 ##### Scope & Exclusions
 
 - **Included:** the five directories above and the CI check (`ai/ci`). Each directory is a coverage source root, so a new module that no test imports is reported at 0% instead of being left out.
-- **Excluded on purpose** (listed in `ai/ci/coveragerc`): test files, and 13 one-off experiment runners and report scripts that are run by hand (for example `ai/eval/e2e_report.py`, `ai/extract/run_experiment.py`).
+- **Excluded on purpose** (listed in `ai/ci/coveragerc`): test files, and 13 one-off experiment runners and report scripts that are run by hand (for example `ai/eval/e2e_report.py`, `ai/extract/run_experiment.py`). From Iteration 5 (PR #273), also the 12 hand-run I5 runners that call the model APIs or produce the experiment reports (for example `ai/eval/i5_category_run.py`, `ai/eval/i5_route_stage_check.py`); the I5 scripts that have tests stay measured (2.2.3).
 - **Covered elsewhere:** `ai/catalog` is seed data, checked by the backend seed tests.
 - **Live test:** `test_live_clova_call` calls the real CLOVA OCR API and runs only when CLOVA keys are set; CI does not set them.
 
@@ -446,6 +448,32 @@ In CI (`Owner web E2E`), the database is a PostgreSQL 18 service container. When
 
 #### 2.2.1 Android
 
+##### Iteration 5 results (end of Iteration 5, 2026-12-04)
+
+JVM results are from `main` `d7bc72d` (PR #272 merged), [Android CI #2184](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47319855117): lint, the JVM tests with coverage and the deployed-server APK passed. Instrumentation results are from the PR #272 head `3c9e41a`, [Owner Compose UI CI #1761](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47317101381); its Android code is the same as `d7bc72d`. The two collectors are separate, and their percentages must not be added or averaged.
+
+| Component | Frameworks | Target | Actual | Date | Command / Report |
+|---|---|---|---|---|---|
+| **I5 JVM criterion** (60 Compose presentation files excluded, 2.1.1) | JUnit 4, Robolectric, JaCoCo | **≥ 70% lines (enforced)** | **76.32%** (9,174 / 12,020), **pass** | 2026-12-04 | `:app:createDebugUnitTestCoverageReport`, `android/ci/report_coverage.py`; [main run](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47319855117) |
+| Excluded Compose presentation, JVM | Same | Diagnostic only | 22.36% (3,585 / 16,031) | 2026-12-04 | Same |
+| Whole app, JVM (I4-style comparison) | Same | No whole-app goal | 45.49% lines (12,759 / 28,051); branches 38.26%; instructions 39.32% | 2026-12-04 | Same |
+| ViewModel-related, JVM | JUnit 4, JaCoCo | Proposed ≥ 80% (I2) | 78.12% (1,871 / 2,395), below proposal | 2026-12-04 | Same run, exploratory class-name grouping |
+| Mapper / DTO-related, JVM | JUnit 4, Moshi, JaCoCo | Proposed ≥ 85% (I2) | 92.69% (406 / 438), meets proposal | 2026-12-04 | Same |
+| Repository / Source-related, JVM | Local fakes, JaCoCo | Proposed ≥ 70% (I2) | 70.21% (2,213 / 3,152), meets proposal | 2026-12-04 | Same |
+| Whole app, Compose UI | Compose instrumentation, JaCoCo, API 35 | No numerical gate | 38.68% lines (10,850 / 28,051); branches 24.78% | 2026-12-04 | `:app:createDebugAndroidTestCoverageReport`; [PR run](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47317101381) |
+
+![Android CI #2184 job summary: JVM coverage, the I5 criterion and the class-name grouping](docs/images/testing/android-i5-jvm-ci-summary-run2184.png)
+
+![JaCoCo JVM report of Android CI #2184 (main, d7bc72d), from the android-jvm-coverage artifact](docs/images/testing/android-i5-jvm-jacoco.png)
+
+![Owner Compose UI CI #1761 job summary: instrumentation test count and coverage](docs/images/testing/android-i5-compose-ci-summary-run1761.png)
+
+The JaCoCo HTML report's `Cov.` columns are instruction and branch coverage; the line figures above come from the job summary and `coverage-summary.json` in the same artifact.
+
+**Against the targets.** The I5 JVM line criterion is met (76.32% ≥ 70%). It is lower than the P29 local result of 78.16% because the included code grew from 9,370 to 12,020 lines with the Iteration 5 work. Two of the three I2 layer proposals are met for the first time; the ViewModel group is 1.88 points (about 45 lines) short. The I2 proposals are diagnostic, not gates (2.1.1).
+
+**Test counts.** **971 JVM tests, 971 executed, 0 failed, 0 skipped** (minimum 396), and **148 instrumentation tests on the API 35 emulator, 0 failed, 0 skipped** (minimum 94, 17 test files). Both passed the inventory policy. Since Iteration 4 (699 JVM and 109 instrumentation tests), the new tests cover telemetry and its consent (events, search episodes, API errors, the analytics switch), the owner repositories against the HTTP API (P29), the all-bars cache and on-device nearby and search results, sold-out items in search and on the bar page, bar change requests and phone visibility, the problem report and privacy settings, the light theme and touch-target sizes, and the final check board and menu tabs. `UxV18ScreenshotTest` stays excluded unless `-PbmUxScreenshots=true` is set. These tests use local fakes; they do not verify the deployed server or a real device.
+
 ##### Iteration 5 local verification (I5-P29, 2026-11-29 KST)
 
 Local Windows verification of the P29 changes, subsequently committed as [`0b6a9226`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/0b6a9226a92bea0336f445ce8cc9f67dfd5f4b7b) on `feature/i5-p29-android-coverage` (base `df73ec94`); JDK 21, Gradle 9.5.1, SDK 37 and `-PBOTTLEMAP_FIREBASE_ENABLED=false`. This is **local evidence**, not GitHub Actions or a device check. Historical I3/I4 evidence below is unchanged.
@@ -481,6 +509,8 @@ All evidence below is GitHub-hosted Actions execution, not local-only YAML revie
 | 2026-11-06 | `42f5710` / push to `main` (PR #145 merged) | Unified lint, JVM JaCoCo, deployed-server debug APK | Passed; 396 JVM tests, 0 failed and 0 skipped; lint and signed deployed-server APK build passed | [Android CI #42051776745](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42051776745) |
 | 2026-11-18 | `097128f` / PR #188, I4-P43 (last Android PR of I4) | API 35 `createDebugAndroidTestCoverageReport`, 94-test inventory check | Passed; 109 Compose/instrumentation tests, 0 skipped; coverage and result artifacts uploaded | [Owner Compose UI CI #44159213543](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44159213543) |
 | 2026-11-18 | `2d47082` / push to `main` (PR #188 merged) | Unified lint, JVM JaCoCo, 396-test inventory check, debug and deployed-server APK | Passed; 699 JVM tests, 0 skipped; lint and deployed-server APK build passed | [Android CI #44161124050](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44161124050) |
+| 2026-12-04 | `3c9e41a` / PR #272, I5-A10 (latest Android PR, 2026-12-04) | API 35 `createDebugAndroidTestCoverageReport`, 94-test inventory check | Passed; 148 Compose/instrumentation tests, 0 skipped; coverage and result artifacts uploaded | [Owner Compose UI CI #1761](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47317101381) |
+| 2026-12-04 | `d7bc72d` / push to `main` (PR #272 merged) | Unified lint, JVM JaCoCo with the 70% line gate, 396-test inventory check, deployed-server APK | Passed; 971 JVM tests, 0 skipped; I5 JVM criterion 76.32%; lint and deployed-server APK build passed | [Android CI #2184](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47319855117) |
 
 No later Iteration 4 merge changed Android code, so `main` at the end of Iteration 4 (`d490865`) has the same Android code as `2d47082`.
 
@@ -615,10 +645,29 @@ All runs are GitHub-hosted `Backend CI/CD` runs. The table keeps a pull-request 
 | 2026-10-23 | `9f71adc` / push to `main` (PR #60 merged) | `backend-tests`, then `deploy` | 918 passed, coverage 98.95%; deployed, and `/health` reported the new commit | [Run #62](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/39949819819) |
 | 2026-11-06 | `42f5710` / manual run on `main` (after PR #145) | `backend-tests`, then `deploy` | 2503 passed, 0 failed, 0 skipped (minimum 1602), coverage 99.62%; deployed | [Run #141](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42192782080) |
 | 2026-11-20 | `d490865` / push to `main` (PR #195 merged, end of Iteration 4) | `backend-tests`, then `deploy` | 3158 passed, 0 failed, 0 skipped (minimum 2578), coverage 99.74%; deployed | [Backend CI/CD run](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44704071456) |
+| 2026-12-04 | `38e9144` / push to `main` (PR #265 merged, I5-P49) | `backend-tests`, then `deploy` | 3988 passed, 0 failed, 0 skipped (minimum 2578), coverage 99.80%; deployed | [Backend CI/CD run #389](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47161625085) |
+
+No backend path changed on `main` after `38e9144` up to `d7bc72d` (2026-12-04), so run #389 is the backend of the Iteration 5 build.
 
 A failing `backend-tests` job marks the PR check as failed. On `main`, the same failure would also stop the deployment, because `deploy` needs `backend-tests`. The coverage check compares the total at two decimals (PR #57).
 
 ##### Coverage by Component
+
+**Iteration 5 (2026-12-04, `38e9144`).** The total is from [run #389](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47161625085); the layers were measured locally with the commands in 2.1 on the same backend code, and the totals match that run (3988 tests, 99.80%).
+
+| Component | Frameworks | Target | Actual | Date | Command / Report |
+|---|---|---|---|---|---|
+| Routes (`app/api`) | pytest, pytest-cov | 100% | 100% | 2026-12-04 | `pytest --cov` |
+| Schemas and core (`app/schemas`, `app/core`) | pytest, pytest-cov | 100% | 100% | 2026-12-04 | Same |
+| Services (`app/services`) | pytest, pytest-cov | 98% | 99.96% | 2026-12-04 | Same |
+| Matching (`app/matching`) | pytest, pytest-cov | 95% | 99.20% | 2026-12-04 | Same |
+| Extraction (`app/extraction`) | pytest, pytest-cov | 95% | 99.93% | 2026-12-04 | Same |
+| Adapters (`app/adapters`) | pytest, pytest-cov | 95% | 99.82% | 2026-12-04 | Same |
+| **Whole backend (`backend/app`)** | pytest, pytest-cov | **98% (enforced)** | **99.80%** | 2026-12-04 | `pytest --cov`; CI enforces it in every `backend-tests` run |
+
+![Backend CI/CD run #389 job summary: 3988 tests, the files below 100% and the total of 99.80%](docs/images/testing/backend-i5-ci-summary-run389.png)
+
+All layers meet their goals. The job summary lists only the 8 files below 100%; the other 169 are fully covered. `app/matching` is still the lowest: 19 of 2,384 lines and branches, in `staged.py`, `resolve.py` and `memory_catalog.py`. The other misses are one line each in `adapters/storage.py` and `extraction/gemini.py` (the `MENU_EXTRACTOR=gemini` path) and one branch each in `services/catalog_search.py` and `services/menu_import_upload.py`. The privacy page added in Iteration 5 (`app/privacy`), outside the layer goals, is at 100%. `app/db/session.py` (76.47%) still holds only the production engine settings.
 
 **Iteration 4 (2026-11-20, `d490865`).** Measured locally with the commands in 2.1 at the commit of the I4 run above; the totals match that run (3158 tests, 99.74%).
 
@@ -649,6 +698,21 @@ All layers meet their goals. `app/matching` is still the lowest: 19 of 2,330 lin
 All layers met their goals. `app/matching` was the lowest: 18 of 1,848 lines and branches, mostly rare branches in `staged.py` and `resolve.py`. Outside the goals, `app/db/session.py` (70.59%) holds the production engine settings.
 
 ##### Test Counts & Known Failures
+
+**Iteration 5 (2026-12-04, `38e9144`): 3988 tests in 140 files, all passing in run #389.** Since Iteration 4, I5 added 23 test files: bar change requests and their operator review, bar closure and reopening, hiding a bar's phone and showing the owner's contact phone with their consent, the all-bars list, the OpenRouter extraction route with its circuit breaker and daily paid-photo budget, PDF pages through that route, the daily menu-photo limit per account, the AI switch (`MENU_EXTRACTOR=off`), the facing-page edge guard, menu categories (non-whisky types), accepted ages, concurrent extractions, adding menu photos to a bar that already has a menu, the Discord notices to operators, the privacy page, the request log and its statistics script, and the deploy script and watchdog.
+
+| Backend test area | Test files | Tests | CI result |
+|---|---:|---:|---|
+| Authentication and permissions (Supabase tokens, temporary login, `/api/me` and `PATCH /api/me`, owner access, the permission table of every route) | 9 | 638 | Passed |
+| Customer search and bars (product search, aliases, nearby bars, map area, all bars, bar names, bar menu and sold-out items, popular products, search counts, similar products) | 15 | 477 | Passed |
+| Owner onboarding and bar management (owner applications and their review, the NTS check, certificate OCR, business number encryption, bar info, change requests, closure, phones, hours and closures, bar photos, owner removal, daily limits and their reset) | 28 | 879 | Passed |
+| Menu import, review, publishing, and editing (upload, the daily photo limit, the AI switch, processing, cancel, recovery, adding photos to an existing menu, review, apply, draft diff, menu categories, menu edit and its concurrency, menu checks, unlinked items, catalog search) | 35 | 647 | Passed |
+| Extraction and storage (Gemini, hybrid with CLOVA OCR, prompt v2, the OpenRouter route and its budget, the edge guard, menu types, PDF menus and their limits, concurrency, photo storage) | 14 | 526 | Passed |
+| Matching and normalization (exact alias, rules S1–S3, accepted ages, catalog lookups, alias renormalization, the LLM layer, the tool-calling layer, embedding candidates, linking guards, review states) | 18 | 530 | Passed |
+| Platform and scripts (errors, OpenAPI, access and request logs, request statistics, health, settings, admin dashboard, Discord notices, owner web serving, the privacy page, CI test report, seed, reset, key rotation and UAT input scripts, deploy files, the deploy script and watchdog) | 21 | 291 | Passed |
+| **Backend total** | **140** | **3988** | **3988 passed, 0 failed** |
+
+Each file is counted in one area; the new files were put in the closest one. `min_tests` in `backend/ci/test_policy.json` is still 2578; the run's report says it can be raised to 3988.
 
 **Iteration 4 (2026-11-20, `d490865`): 3158 tests in 117 files, all passing in the I4 run above.** Since Iteration 3, I4 added 26 test files: rematching after a name edit, server review drafts, unlinked menu items and their operator linking, the operator menu check list, business number encryption and key rotation, owner application warnings, the daily-limit reset API, the owner web serving at `/owner/`, PDF menus, prompt v2 extraction, the linking guards and review states, and the UAT input runner.
 
@@ -690,6 +754,8 @@ Known slow runs: from PR #37 until PR #59, the test step sometimes took 5–14 m
 | 2026-11-05 | `54368b4` / `main` at the end of Iteration 3 | The CI commands in 2.1 (`pytest ai … --cov`, then `ai/ci/check_test_report.py`), run locally on Python 3.13 with no API keys | **253 tests: 252 passed, 0 failed, 1 skipped (allowed); check passed** | Local run (same commands and `min_tests` 141 as CI) |
 | 2026-11-18 | `3649140a` / push to `main` (PR #193, I4-P46) | `AI / unit tests` (commands in 2.1) | Passed; `min_tests` is 381 | [AI CI run #1856](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/44262343991) |
 | 2026-11-20 | `d490865` / `main` at the end of Iteration 4 (no AI-relevant path changed since `3649140a`) | The CI commands in 2.1, run locally on Python 3.12 with no API keys | **381 tests: 380 passed, 0 failed, 1 skipped (allowed); check passed** | Local run (same commands and `min_tests` 381 as CI) |
+| 2026-12-04 | `d7bc72d` / manual run on `main` (end of Iteration 5) | `AI / unit tests` (commands in 2.1) | **454 tests: 453 passed, 0 failed, 1 skipped (allowed); check passed** (`min_tests` 381) | [AI CI run #2121](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47333912372); a local run of the same commands on the same commit gave the same counts |
+| 2026-12-04 | `53b051e` / push to `main` (PR #273 merged: the 12 hand-run I5 scripts left out of coverage) | `AI / unit tests` (commands in 2.1) | **454 tests: 453 passed, 0 failed, 1 skipped (allowed); check passed**; every component meets its coverage target | [AI CI run #2123](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47339593321) |
 
 Later pushes to `main` that change no AI-relevant path (for example `15cae69`, an Android change) run only `AI / changes`, and `AI / unit tests` is skipped by design. The AI code is the same at `15cae69` as at `3690b8b`.
 
@@ -704,6 +770,23 @@ The check was also run locally against weakened tests on 2026-10-20 (not on GitH
 | Break `ai/eval/score.py` | pytest fails (4 tests) |
 
 ##### Coverage by Component
+
+**Iteration 5 (2026-12-04, `d7bc72d`).** Same commands, local run on the commit of AI CI run #2121:
+
+| Component | Frameworks | Target | Actual | Change since Iteration 4 |
+|---|---|---|---|---|
+| `ai/match_llm` | pytest, pytest-cov | 90% | 90.5% | — |
+| `ai/ocr` | pytest, pytest-cov | 55% | 62.6% | — |
+| `ai/eval` | pytest, pytest-cov | 55% | **46.9%, below target** | −30.9 points: 21 Iteration 5 experiment scripts were added (see below) |
+| `ai/extract` | pytest, pytest-cov | 55% | 88.2% | — |
+| `ai/regression` | pytest, pytest-cov | 90% | 96.0% | — |
+| **All AI code** | | | 55% (7,864 statements, 2,488 branches) | |
+
+Four of the five components meet their targets. **`ai/eval` does not.** The Iteration 5 experiments (4.5, 4.6) added 21 scripts to `ai/eval`, and the coverage settings still measure them. The scripts with tests of their own are partly covered (`i5_p59_*` 88–96%, `i5_spend_guard.py` 100%, the others 27–64%), and 12 runners that are run by hand, such as `i5_category_run.py`, `i5_route_stage_check.py` and `i5_server_route_regression.py`, are at 0%. In Iterations 2 to 4, runners of this kind were listed in `ai/ci/coveragerc` and left out of the measurement (2.1.3), and the Iteration 5 runners were not added there. The coverage of `ai/eval` is reported, not enforced, so the CI run passes.
+
+**Action and result.** PR [#273](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/273) (`53b051e`) added the 12 hand-run runners to `ai/ci/coveragerc`, the same rule as in Iterations 2 to 4; the target of 55% was not changed, and no test or other script was left out. [AI CI run #2123](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47339593321) on that commit gives `ai/eval` **65.4%**, and all five components meet their targets; the other four are unchanged.
+
+![AI CI run #2123 job summary: 454 tests, the allowed skip and coverage per component](docs/images/testing/ai-i5-ci-summary-run2123.png)
 
 **Iteration 4 (2026-11-20, `d490865`).** Same commands, local run:
 
@@ -744,6 +827,21 @@ All four meet their targets. The server-side matching code (`backend/app/matchin
 All four meet their targets. `ai/eval` is close to its target; most of its uncovered code is in the labeling tools `label_ocr_check.py` and `build_labels_v1_1.py`. `ai/extract` was at 52% before retry and timeout tests were added on 2026-10-20.
 
 ##### Test Counts & Known Failures
+
+**Iteration 5 (2026-12-04, `d7bc72d`): 454 tests in 26 files, all passing except the same allowed skip.** New since Iteration 4:
+
+| AI test area | Test file | Tests | Result |
+|---|---|---:|---|
+| Accepted ages and "The" in edition names (I5-P59) | `ai/eval/test_i5_p59.py` | 15 | Passed |
+| Model and fallback ladder runner (I5-P18) | `ai/eval/test_i5_fallback_ladder.py` | 14 | Passed |
+| Kind dictionary for menu categories (I5-P64) | `ai/eval/test_i5_kind_dictionary.py` | 29 | Passed |
+| Matching LLM through OpenRouter (4.6) | `ai/eval/test_i5_match_openrouter.py` | 6 | Passed |
+| Spending cap of the category experiments | `ai/eval/test_i5_category_spend.py` | 2 | Passed |
+| Added to existing files (the regression check, the I3 matching harness, the P30 runner and others) | | 7 | Passed |
+| The 21 Iteration 4 files | | 381 | 380 passed, 1 skipped |
+| **AI total** | **26 files** | **454** | **453 passed, 0 failed, 1 skipped** |
+
+The regression checks of 2.1.3 run inside these tests, so a regression in the server's extraction conversion or matching rules would have failed the run. The accuracy of the Iteration 5 changes on new photos is in 4.5 and 4.6.
 
 **Iteration 4 (2026-11-20, `d490865`): 381 tests in 21 files, all passing except the same allowed skip.** New since Iteration 3:
 
@@ -820,6 +918,8 @@ Not collected in Iteration 4. First measurement in Iteration 5 (2026-12-04, `7a6
 | Functions | ≥ 80% | **88.78%** (1,219 / 1,373) |
 | Branches | ≥ 70% | **84.63%** (3,272 / 3,866) |
 
+![Owner web coverage report of Owner web CI/CD #262 (main, 7a69f85), from the owner-web-coverage artifact](docs/images/testing/owner-web-i5-coverage-run262.png)
+
 The lowest-covered files are app wiring that the tests replace (`App.tsx`, `queryClient.ts`), the real Supabase client (`auth/supabaseGateway.ts`), the Kakao address search (`application/kakaoAddress.ts`) and canvas image re-encoding that jsdom cannot run (`images/prepare.ts`). They stay in the measurement.
 
 ##### Test Counts & Known Failures
@@ -849,7 +949,7 @@ Every test case in Sections 3.3 to 3.6 uses the fields below. Each section lists
 | ID | `<Area>-<NN>`. Areas: `CS` customer search (3.3), `BD` bar detail and location (3.4), `LG` login (3.5), `OW` owner flows (3.6) | `CS-07` |
 | Title | The behavior checked, in one line | Known product with no bars returns an empty result |
 | Basis | The requirements and spec sections the case verifies. Functional requirements are written as `FR<section>-AC<n>` (acceptance criterion `n` of that section in [[Requirements and Specifications]]), non-functional ones as `NFR-<n>`, and API spec sections as `API <section>`, where the section number refers to [`docs/frontend_backend_api_spec.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/docs/frontend_backend_api_spec.md) in the repository | `FR4.1-AC10`, `NFR-8`, `API 3.10.4` |
-| Level | `Unit` (runs without a device or a database: backend and AI pytest unit tests, and Android JVM local tests in `src/test`, including mappers and ViewModels), `Integration` (API with the test database), `UI` (Android Compose UI tests in `src/androidTest`, run on a device or an emulator), `E2E` (the owner web browser test against the API and its own database, from I5), or `Device` (manual on Galaxy S22 and S23) | `Integration` |
+| Level | `Unit` (runs without a device or a database: backend and AI pytest unit tests, and Android JVM local tests in `src/test`, including mappers and ViewModels; from I5 also the owner web Vitest tests, which run in jsdom with the API mocked), `Integration` (API with the test database), `UI` (Android Compose UI tests in `src/androidTest`, run on a device or an emulator), `E2E` (the owner web browser test against the API and its own database, from I5), or `Device` (manual on Galaxy S22 and S23) | `Integration` |
 | Preconditions | The data and app state before the test | Glenfiddich 15 is an active product, and no current menu board lists it |
 | Steps | The request sent or the user actions | `GET /api/search/bars?query=글렌피딕 15년` |
 | Expected Result | What can be observed when the case passes: HTTP status, `error.code`, response fields, or the screen state. Never the message text | `200`; one product in `matchedProducts` with `resultCount` 0; `items` is empty |
@@ -886,7 +986,7 @@ A case for the Android side looks like this:
 
 Built from the Basis column of every case in 3.3–3.6. A requirement with no case is listed as a gap.
 
-**Customer requirements (FR 4.1–4.3, 4.7, 4.8; NFR 6–10)**
+**Customer requirements (FR 4.1–4.3, 4.7, 4.8; NFR 6–11)**
 
 | Requirement | Android cases | Backend cases | Gap |
 |---|---|---|---|
@@ -907,29 +1007,34 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | FR4.2-AC5 Distance unavailable | — | CS-33 |  |
 | FR4.2-AC6 Preserving user selection | CS-36 | — |  |
 | FR4.2-AC7 Representative serving option | CS-34 | — |  |
-| FR4.3-AC1 Opening the correct bar | BD-01, BD-03, BD-05, BD-06, BD-23 (Manual) | BD-09 |  |
+| FR4.3-AC1 Opening the correct bar | BD-01, BD-03, BD-05, BD-06, BD-23 (Manual), BD-42 | BD-09 |  |
 | FR4.3-AC2 Operating information and menu freshness | BD-23 (Manual) | BD-11, BD-12, BD-13, BD-14, BD-33 |  |
 | FR4.3-AC3 Searching within the bar menu | — | — | No case |
-| FR4.3-AC4 Sold-out items are not publicly offered | — | BD-31 |  |
+| FR4.3-AC4 Sold-out items are shown as sold out | CS-38, BD-39 | CS-37, BD-31, BD-38 |  |
 | FR4.3-AC5 Active and expired discounts | — | BD-32 |  |
 | FR4.3-AC6 Location and address copy | BD-07, BD-24 (Manual), BD-25 (Manual) | BD-09 |  |
 | FR4.3-AC7 Missing information and empty menus | BD-02 | BD-10, BD-11, BD-18, BD-34 |  |
 | FR4.3-AC8 Bar detail failure and retry | BD-04, BD-08, BD-25 (Manual) | BD-15, BD-16, BD-17, BD-30 |  |
-| FR4.7-AC1 Map discovery | BD-27 (Manual) | BD-20 |  |
+| FR4.3-AC9 Browsing menu categories and views | BD-40, BD-41, BD-42 | — |  |
+| FR4.7-AC1 Map discovery | BD-27 (Manual), BD-44 | BD-20, BD-43 |  |
 | FR4.7-AC2 Place and bar search | BD-28 (Manual) | BD-21 |  |
-| FR4.7-AC3 Nearby information | BD-26 (Manual), BD-29 (Manual) | BD-19 |  |
-| FR4.7-AC4 Map errors and empty areas | BD-25 (Manual), BD-35, BD-36 | — |  |
+| FR4.7-AC3 Nearby information | BD-26 (Manual), BD-29 (Manual), BD-44 | BD-19 |  |
+| FR4.7-AC4 Map errors and empty areas | BD-25 (Manual), BD-35, BD-36, BD-45 | — |  |
 | FR4.7-AC5 Selecting a map result | BD-26 (Manual), BD-27 (Manual), BD-37 | — |  |
 | FR4.8-AC1 Guest access | LG-01, LG-18 (Manual) | CS-23 |  |
 | FR4.8-AC2 Optional Google sign-in | LG-03, LG-08, LG-18 (Manual) | LG-09, LG-10, LG-11, LG-12, LG-13, LG-14 |  |
 | FR4.8-AC3 Cancel, failure, and sign-out | LG-04, LG-05, LG-07, LG-18 (Manual) | — |  |
 | FR4.8-AC4 Session restoration | LG-01, LG-02, LG-06, LG-18 (Manual) | LG-19 |  |
 | FR4.8-AC5 Owner entry point | LG-22 | LG-20, LG-21 |  |
-| NFR-6 Recoverable failures | CS-12, CS-27 (Manual), BD-04, BD-25 (Manual), BD-35, LG-06, OW-17 | CS-06, BD-17, OW-05 |  |
+| FR4.8-AC6 First launch and Welcome | LG-23, LG-27 | — |  |
+| FR4.8-AC7 Shared bottom navigation | LG-28, LG-29 | — |  |
+| FR4.8-AC8 Age confirmation and appearance | LG-23, LG-24, LG-25, LG-26 | — |  |
+| NFR-6 Recoverable failures | CS-12, CS-27 (Manual), BD-04, BD-25 (Manual), BD-35, BD-45, LG-06, OW-17, OW-52 | CS-06, BD-17, OW-05 |  |
 | NFR-7 Menu update date in results | CS-10, CS-25 (Manual), BD-23 (Manual) | CS-18, CS-22, BD-12, BD-14 |  |
 | NFR-8 Explicit empty states | CS-08, CS-09, CS-26 (Manual), BD-02 | CS-07, CS-16, BD-10, BD-11, BD-34 |  |
-| NFR-9 Galaxy S22 and S23 | BD-22 (Planned; S23 developer flavor checked separately) | — | S22 not tested; customer-flavor cross-device requirement remains unverified |
+| NFR-9 Galaxy S22 and S23 | BD-22 (Manual) | — | BD-22 was checked by hand in UAT Cycle 2 (2026-11-23) on Galaxy S22 and S23, where stories 4.1 and 4.3 were accepted (5.2); there is no automated device test |
 | NFR-10 Search response time on the deployed server | — | — | No case; measured on the deployed server ([[Requirements and Specifications]] 5.3) |
+| NFR-11 Discovery without sign-in or location | CS-39 | BD-43 |  |
 
 **Permissions and search cost (no FR; API spec and tasks I2-05B, I2-20B)**
 
@@ -939,23 +1044,28 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | API 3.1.4 Roles come from the database | — | LG-15 |
 | API 3.10 Search queries do not grow with the results | — | CS-29 |
 
-**Owner requirements (FR 4.4–4.6, 4.9, 4.10; NFR-5)**
+**Owner requirements (FR 4.4–4.6, 4.9, 4.10; NFR-5, NFR-12, NFR-13)**
+
+The owner web and browser E2E cases are listed in the Android column, marked (web) or (E2E).
 
 | Requirement | Android cases | Backend cases | Gap |
 |---|---|---|---|
-| FR4.4-AC1 Selecting photos | OW-14 (Planned) | — | No automated case |
+| FR4.4-AC1 Selecting photos | OW-14 (Manual) | — | No automated case |
 | FR4.4-AC2 Protecting existing menu entries | — | OW-09 |  |
-| FR4.4-AC3 Validation and upload | OW-15, OW-16 (Planned) | OW-01, OW-02, OW-03 |  |
+| FR4.4-AC3 Validation and upload | OW-15, OW-16 (Manual) | OW-01, OW-02, OW-03 |  |
 | FR4.4-AC4 Processing and resume | — | OW-04 |  |
 | FR4.4-AC5 Failure handling | OW-17 | OW-05 |  |
+| FR4.4-AC6 Daily quota and extraction availability | — | OW-47, OW-48, OW-49, OW-50 |  |
 | FR4.5-AC1 Reviewing extracted lines | — | OW-03, OW-06 |  |
-| FR4.5-AC2 Resolving uncertain products | OW-18 (Planned), OW-19 (Planned) | OW-06, OW-07, OW-13 |  |
-| FR4.5-AC3 Correcting prices and pour sizes | OW-19 (Planned) | OW-07 |  |
-| FR4.5-AC4 Publication confirmation | OW-20 | OW-09 |  |
+| FR4.5-AC2 Resolving uncertain products | OW-18 (Manual), OW-19 (Manual) | OW-06, OW-07, OW-13 |  |
+| FR4.5-AC3 Correcting prices and pour sizes | OW-19 (Manual) | OW-07 |  |
+| FR4.5-AC4 Publication confirmation | OW-20, OW-56 | OW-09 |  |
 | FR4.5-AC5 Successful publication | OW-21 | OW-08 |  |
 | FR4.5-AC6 Failed publication | — | OW-10 |  |
 | FR4.5-AC7 Preserving existing menu items | — | OW-43, OW-44 |  |
 | FR4.5-AC8 Different price for an existing item | OW-45 | — |  |
+| FR4.5-AC9 Default serving size and recoverable review drafts | OW-51, OW-52, OW-53, OW-80, OW-81 | — |  |
+| FR4.5-AC10 Carrying menu categories into publication | OW-56 | OW-54, OW-55 |  |
 | FR4.6-AC1 Resolving supported aliases | — | OW-11 |  |
 | FR4.6-AC2 Keeping different products separate | — | OW-12 |  |
 | FR4.6-AC3 Uncertain resolution | — | OW-13 |  |
@@ -966,7 +1076,10 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | FR4.9-AC5 Required photo upload failure without duplicate application | — | OW-28, OW-29 |  |
 | FR4.9-AC6 Completed registration creates pending, not approval | — | OW-30 |  |
 | FR4.9-AC7 Application status and next actions | — | OW-31 |  |
-| FR4.9-AC8 Approval and bar-specific authorization | — | OW-22, OW-32, OW-33 |  |
+| FR4.9-AC8 Approval and bar-specific authorization | OW-46 (E2E) | OW-22, OW-32, OW-33 |  |
+| FR4.9-AC9 Applying from the owner website | OW-46 (E2E), OW-73 (web), OW-74 (web) | — |  |
+| FR4.9-AC10 Restoring web drafts and editing from review | OW-75 (web) | — |  |
+| FR4.9-AC11 Web submission and remaining-photo recovery | OW-76 (web), OW-77 (web) | — |  |
 | FR4.10-AC1 Editing bar information | — | OW-34 |  |
 | FR4.10-AC2 Managing hours and closures | — | OW-35, OW-36 |  |
 | FR4.10-AC3 Managing bar photos | — | OW-37 |  |
@@ -974,7 +1087,13 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | FR4.10-AC5 Discounts and sold-out items | — | OW-39, OW-40 |  |
 | FR4.10-AC6 Confirming sales information | — | OW-41 |  |
 | FR4.10-AC7 Destructive actions and conflicts | — | OW-42 |  |
+| FR4.10-AC8 Requesting changes to public bar information | OW-72, OW-79 (web) | OW-57, OW-58, OW-59, OW-60, OW-61, OW-62, OW-63, OW-64 |  |
+| FR4.10-AC9 Changing visibility or ending management | — | OW-65, OW-66, OW-67, OW-68, OW-69 |  |
+| FR4.10-AC10 Finding and adding items in menu management | OW-70, OW-71 | — |  |
+| FR4.10-AC11 Managing a bar from the owner website | OW-46 (E2E), OW-78 (web), OW-79 (web) | — |  |
 | NFR-5 Human confirmation before publication | OW-20 | OW-09 |  |
+| NFR-12 Permissions, private contact details and request logs | — | LG-16, LG-17, LG-30, OW-63, OW-64 |  |
+| NFR-13 Readiness check and pausing AI imports | — | OW-49, OW-50 | The readiness check (`/health/ready`) is tested in `backend/tests/test_health.py`, a platform test with no case here |
 
 ### 3.3 Customer Search Cases (FR 4.1, 4.2)
 
@@ -1016,6 +1135,9 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `CS-34` | The card shows the 30 ml option, or the nearest size with the larger one on a tie | `FR4.2-AC7` | `Unit` | A result's options are 15 ml, 45 ml, 30 ml, and a bottle | Pick the representative option, then again without the 30 ml, then with only the bottle | 30 ml; then 45 ml; then the bottle's price | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerP18PolicyTest.kt::representativeServingPrefers30MlThenNearestLargerOnTie` | `Automated` |
 | `CS-35` | Price sorting uses the price shown on each card | `FR4.2-AC2` | `Unit` | Bar A at 350 m for 17,000 KRW and bar B at 410 m for 15,000 KRW | Sort by price, then by distance | Price order B, A; distance order A, B | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerP18PresentationTest.kt::priceSortUsesVisibleServingPriceNotPricePerMilliliter` | `Automated` |
 | `CS-36` | A location that arrives later adds distance without changing the result | `FR4.2-AC6` | `Unit` | An exact-product search result shown without a location | Supply the device location afterwards | No distance before; a distance after; the resolved result is the same search | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/CustomerP18SearchStabilityTest.kt::aLateGpsFixCanSupplyDistanceWithoutChangingQueryResult` | `Automated` |
+| `CS-37` | Sold-out bars are listed after every selling bar when the app asks for them | `FR4.3-AC4`, `API 3.10.2` | `Integration` | Glenfiddich 12 is sold at some bars and marked sold out at another | `GET /api/search/bars` for it with `includeSoldOut=true` | `200`; the sold-out bar comes after every selling bar, with `soldOut` true | Haeul Yang | `backend/tests/test_search_api.py::test_sold_out_bars_come_after_every_selling_bar` | `Automated` |
+| `CS-38` | The app always asks for sold-out rows and reads their flag | `FR4.3-AC4`, `API 3.10.3` | `Unit` | A search response with a sold-out row, served to the real Retrofit client | Search as a guest | The request carries `includeSoldOut=true` and no coordinates or token; the row is read with `soldOut` true | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/SearchSoldOutWireTest.kt::realRetrofitQueryOptsIntoSoldOutAndDecodesItsFlagWithoutCoordinatesOrAuth` | `Automated` |
+| `CS-39` | Without a location, results keep the server order and show no distance | `NFR-11`, `API 3.19.4` | `Unit` | Search results and no usable device location | Order the results on the device | The response order is kept and no distance is shown | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/OnDeviceSearchTest.kt::distanceTiesUseCompleteSpecOrderAndNoLocationPreservesResponseOrder` | `Automated` |
 
 ### 3.4 Bar Detail and Location Cases (FR 4.3, 4.7)
 
@@ -1042,7 +1164,7 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `BD-19` | Nearby bars returns every active bar within the radius | `FR4.7-AC3`, `API 3.12`, `I2-A9` | `Integration` | Active and inactive bars inside and outside the radius | `GET /api/search/nearby-bars?lat=…&lng=…&radiusMeters=…` | Only active bars within the radius, nearest first, with `distanceMeters` and `menuUpdatedAt` | Haeul Yang | `backend/tests/test_nearby_bars_api.py::test_returns_every_active_bar_in_the_radius_with_its_fields` | `Automated` |
 | `BD-20` | Map area returns every active bar inside it | `FR4.7-AC1`, `API 3.13`, `I2-A20` | `Integration` | Bars inside and outside the area | `GET /api/search/map-bars?south=…&west=…&north=…&east=…` | Every active bar inside the area, edges included, with coordinates and `menuUpdatedAt` | Haeul Yang | `backend/tests/test_map_bars_api.py::test_returns_every_active_bar_inside_the_area_with_its_fields` | `Automated` |
 | `BD-21` | Bar-name search returns the bar with its coordinates | `FR4.7-AC2`, `API 3.11.11`, `I2-A20` | `Integration` | A bar whose name contains the query | `GET /api/search/bar-names?query=…` | The bar with `latitude` and `longitude` | Haeul Yang | `backend/tests/test_bar_names_api.py::test_finds_a_bar_by_part_of_its_name_with_every_field` | `Automated` |
-| `BD-22` | Customer search and bar detail work end to end on Galaxy S22 and S23 | `NFR-9`, `I2-22A` | `Device` | The customer build installed on each device | Search a whisky, open a bar, open its map, go back | Each step works on both devices | Hojin Nam | Manual | `Planned` |
+| `BD-22` | Customer search and bar detail work end to end on Galaxy S22 and S23 | `NFR-9`, `I2-22A` | `Device` | The customer build installed on each device | Search a whisky, open a bar, open its map, go back | Each step works on both devices | Hojin Nam | Manual | `Manual` |
 | `BD-23` | Bar detail presents whole menu, prices, options and update date | `FR4.3-AC1`, `FR4.3-AC2`, `NFR-7` | `Device` | S23 developer build and a bar with a published menu | Open bar detail and inspect the full menu, options and date | Entries, prices, pour sizes and update date are displayed as supplied | Hojin Nam | Manual | `Manual` |
 | `BD-24` | Copy bar address with feedback | `FR4.3-AC6` | `Device` | S23 developer build; bar location screen has an address | Tap the address card | Address is copied to clipboard and a confirmation is displayed | Hojin Nam | Manual | `Manual` |
 | `BD-25` | Missing coordinates and recoverable bar-detail failure | `FR4.3-AC6`, `FR4.3-AC8`, `FR4.7-AC4`, `NFR-6` | `Device` | S23 developer build; missing-coordinate and failing-load scenarios available | Open these states; use the recovery action | No fabricated map location; recoverable failure offers working recovery | Hojin Nam | Manual | `Manual` |
@@ -1051,13 +1173,21 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `BD-28` | Map search finds bars and places | `FR4.7-AC2` | `Device` | S23 developer build; map open | Search for a bar name and a place | Map responds to each supported search | Hojin Nam | Manual | `Manual` |
 | `BD-29` | Location denial provides an alternative path | `FR4.7-AC3` | `Device` | S23 developer build; location permission denied | Open nearby/map discovery | App provides a usable state instead of blocking guest use | Hojin Nam | Manual | `Manual` |
 | `BD-30` | A deactivated bar leaves every customer view | `FR4.3-AC8`, `API 3.9.3`, `I2-20B` | `Integration` | A bar with a published menu, listed in every view, is then made inactive | Get the menu, search, nearby bars, map area, and bar names | `404 BAR_NOT_FOUND` for the menu; the bar is in none of the four lists, so reloading the results after the 404 drops it | Haeul Yang | `backend/tests/test_bar_menu_across_apis.py::test_a_deactivated_bar_leaves_every_view` | `Automated` |
-| `BD-31` | A sold-out item leaves the public menu and search but stays for the bar's managers | `FR4.3-AC4`, `API 3.14.8` | `Integration` | A bar's published menu lists Glenfiddich 12 and 15 | Mark the 12 sold out with `soldOut: true`, then get the menu as an operator and as a guest, and search for it | `200`; the operator still sees the 12 with `soldOut` true, and `menuVersion` and `publishedAt` do not move; the guest menu lists only the 15; the search returns no rows | Haeul Yang | `backend/tests/test_menu_status_api.py::test_marking_sold_out_hides_the_item_from_customers_only` | `Automated` |
+| `BD-31` | Without `includeSoldOut`, a sold-out item leaves the guest menu and search but stays for the bar's managers | `FR4.3-AC4`, `API 3.14.8` | `Integration` | A bar's published menu lists Glenfiddich 12 and 15 | Mark the 12 sold out with `soldOut: true`, then get the menu as an operator and as a guest, and search for it | `200`; the operator still sees the 12 with `soldOut` true, and `menuVersion` and `publishedAt` do not move; the guest menu lists only the 15; the search returns no rows. The app asks with `includeSoldOut=true` and shows the item marked sold out (BD-38, CS-37) | Haeul Yang | `backend/tests/test_menu_status_api.py::test_marking_sold_out_hides_the_item_from_customers_only` | `Automated` |
 | `BD-32` | Running and upcoming discounts are sent, ended ones are not | `FR4.3-AC5`, `API 3.9` | `Integration` | One item with four options: a running discount, an upcoming discount, an ended discount, and no discount | `GET /api/bars/{barId}/menu` | The running and upcoming options carry `discount` with `discountedPriceKrw`, `startsAt`, and `endsAt`; the other two have `discount` `null`; `priceKrw` stays the list price | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_running_and_upcoming_discounts_are_sent_but_ended_ones_are_not` | `Automated` |
 | `BD-33` | A temporary closure is shown until the day after it ends | `FR4.3-AC2`, `API 3.15.4` | `Integration` | A vacation that has not started or is running, a closure for today, or one that ended yesterday | Get the bar detail, the customer bar menu, and my bars | All three send the same `operatingException` with its `kind` and `endDate` | Haeul Yang | `backend/tests/test_operating_exception_api.py::test_a_closure_is_sent_through_the_day_after_it_ends` | `Automated` |
 | `BD-34` | A bar with no optional data or menu sends empty values, not invented ones | `FR4.3-AC7`, `NFR-8`, `API 3.9.1` | `Integration` | An active bar with no phone, description, tags, hours, closure, or published menu | `GET /api/bars/{barId}/menu` | Every field is present; `phone`, `description`, `operatingException`, `menuBoardId`, `menuVersion`, and `publishedAt` are `null`; `tags`, `weeklyHours`, and `items` are empty | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_a_bar_with_nothing_optional_still_sends_every_field` | `Automated` |
 | `BD-35` | A map loading error offers Retry without changing the nearby cards | `FR4.7-AC4`, `NFR-6` | `Unit` | Precise location; nearby bars load, the map-area request fails | Move the map, then retry after the request works again | The map shows an error while the nearby cards stay; after Retry the map is ready | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/MapDiscoveryViewModelTest.kt::mapErrorAndRetryDoNotChangeCarousel` | `Automated` |
 | `BD-36` | An area that is too wide asks to zoom in without calling the API | `FR4.7-AC4` | `Unit` | The map showed one bar in a normal area | Zoom out past the area limit, then move to a normal area | `TooWide` with no request and the earlier marker kept; the next normal area is requested and its bar shown | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/MapDiscoveryViewModelTest.kt::oversizedAreaSkipsApiShowsZoomInAndKeepsPriorMarkers` | `Automated` |
 | `BD-37` | A carousel card and a map marker select the same bar | `FR4.7-AC5` | `Unit` | Nearby bars a and b are loaded | Select b from the carousel, a from a map marker, then an unknown marker | The selected bar becomes b, then a, and is saved; the unknown marker changes nothing | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/customer/NearbyBarsViewModelTest.kt::carouselAndMarkerSelectionBothUseSameSavedBarId` | `Automated` |
+| `BD-38` | With `includeSoldOut=true`, a sold-out item stays in place on the bar menu | `FR4.3-AC4`, `API 3.9`, `API 3.14.8` | `Integration` | A published menu with one item marked sold out | `GET /api/bars/{barId}/menu?includeSoldOut=true` as a guest | `200`; the item stays at its place with `soldOut` true | Haeul Yang | `backend/tests/test_bar_menu_api.py::test_include_sold_out_returns_sold_out_items_in_place` | `Automated` |
+| `BD-39` | The sold-out mark sits next to the item and keeps its price visible | `FR4.3-AC4` | `UI` | A bar menu with a sold-out item | Open the bar page | The "품절" mark is inline with the item and the original price stays visible | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/customer/CustomerStockBadgeComposeTest.kt::detailMenuBadgeIsInlineAndOriginalPriceRemainsVisible` | `Automated` |
+| `BD-40` | A bar page opens on the whisky shelf with every category counted | `FR4.3-AC9` | `UI` | A published menu with whisky, other drinks and food | Open the bar page without a searched product | The whisky shelf opens and each category tab shows its count | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/customer/BarDetailMenuTabsComposeTest.kt::aVisitOpensTheWhiskyBackBarWithEveryTypeCounted` | `Automated` |
+| `BD-41` | A bottle opens its prices, and the list view shows them in place | `FR4.3-AC9` | `UI` | A whisky with several serving prices | Tap the bottle, then switch to the list view | The bottle shows its serving prices; the list shows the same prices in its row | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/customer/BarDetailMenuTabsComposeTest.kt::aBottleOpensItsPricesAndTheListShowsThemInPlace` | `Automated` |
+| `BD-42` | A bar opened from a product search marks the product used to reach it | `FR4.3-AC9`, `FR4.3-AC1` | `UI` | The bar was opened from a search for a product on its menu | Open the bar page, then switch to the list view | The shelf of that product opens and the list marks its row | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/customer/BarDetailMenuTabsComposeTest.kt::aProductSearchOpensTheShelfAndTheListStillMarksTheFoundRow` | `Automated` |
+| `BD-43` | The all-bars list holds only active bars, for every caller | `FR4.7-AC1`, `NFR-11`, `API 3.19.1` | `Integration` | Active and inactive bars | `GET /api/search/all-bars` as a guest and as an operator | `200`; only active bars, the same for both callers | Haeul Yang | `backend/tests/test_all_bars_api.py::test_inactive_bars_are_left_out_even_for_an_operator` | `Automated` |
+| `BD-44` | Nearby bars and the map share one all-bars list on the device | `FR4.7-AC1`, `FR4.7-AC3`, `API 3.19.4` | `Unit` | A fake all-bars source | Open nearby bars and the map | One request serves both screens, and each keeps the fields it shows | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/data/AllBarsRepositoryTest.kt::nearbyAndMapReuseOneCatalogAndPreserveMetadata` | `Automated` |
+| `BD-45` | A failed all-bars request is not cached and can be retried | `FR4.7-AC4`, `NFR-6`, `API 3.19.5` | `Unit` | The all-bars request fails or returns a malformed body | Load the list, then retry | The failure is not cached, and the retry sends a new request | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/data/AllBarsRepositoryTest.kt::failedOrMalformedResponseIsNotCachedAndCanBeRetried` | `Automated` |
 
 ### 3.5 Login Cases (FR 4.8)
 
@@ -1085,6 +1215,14 @@ Built from the Basis column of every case in 3.3–3.6. A requirement with no ca
 | `LG-20` | My bars lists the bars I manage with their management state | `FR4.8-AC5`, `API 3.11.9` | `Integration` | A signed-in user owns two bars; one has a menu import ready for review and a published menu | `GET /api/me/bars` | `200`; both bars, by name; the busy bar carries `activeMenuImport`, `currentMenu`, and `owner`, the other has `activeMenuImport` and `currentMenu` `null` | Haeul Yang | `backend/tests/test_my_bars_api.py::test_lists_my_bars_with_their_management_state` | `Automated` |
 | `LG-21` | My bars leaves out revoked bars and other owners' bars | `FR4.8-AC5`, `API 3.11.9` | `Integration` | The user's ownership of one bar was revoked, and another user owns a second bar | `GET /api/me/bars` | `200`; `items` is empty | Haeul Yang | `backend/tests/test_my_bars_api.py::test_revoked_and_other_owners_bars_are_not_listed` | `Automated` |
 | `LG-22` | A signed-in owner with a bar stays on the management dashboard | `FR4.8-AC5` | `Unit` | The production owner API is used; the user owns one bar and has no application or draft | Open the owner entry | The registration intro does not open automatically; the dashboard stays | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/owner/OwnerEntryRoutingTest.kt::productionEntryKeepsDashboardWhenOwnedBarsArrive` | `Automated` |
+| `LG-23` | First launch needs the age confirmation before continuing | `FR4.8-AC8`, `FR4.8-AC6` | `Unit` | A first launch on the JVM (Robolectric) | Try to continue on Welcome with and without confirming the age | The app continues only after the age is confirmed; sending usage data stays optional | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ux/UxV18ComposeTest.kt::firstLaunchSubmitsOptionalUsageOnlyWithAgeConfirmation` | `Automated` |
+| `LG-24` | A Welcome completed before the age confirmation existed does not skip it | `FR4.8-AC8` | `Unit` | Stored settings from a build without the age confirmation | Open the app | The age confirmation is still asked | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/auth/UserPrivacySettingsTest.kt::oldWelcomeCompletionDoesNotBypassNewSelfConfirmation` | `Automated` |
+| `LG-25` | Appearance follows the system setting by default | `FR4.8-AC8` | `Unit` | No stored appearance choice | Read the theme | It follows the system setting | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/theme/ThemePreferenceTest.kt::defaultFollowsTheSystemSetting` | `Automated` |
+| `LG-26` | An explicit light or dark choice is remembered | `FR4.8-AC8` | `Unit` | The user picked light or dark | Create a new settings instance and read the theme | The choice is read back | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/theme/ThemePreferenceTest.kt::choiceIsWrittenAndANewInstanceReadsItBack` | `Automated` |
+| `LG-27` | Each Welcome button reports its own choice | `FR4.8-AC6` | `Unit` | The Welcome screen on the JVM (Robolectric) | Tap Google sign-in, guest browsing and "매장 등록하기" | Each tap reports its own choice | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ux/UxV18ComposeTest.kt::welcomeButtonsReportEachChoice` | `Automated` |
+| `LG-28` | Each bottom tab returns to where it was left | `FR4.8-AC7` | `Unit` | Screens opened in "검색" and in "내 정보" | Switch tabs and come back | Each tab shows the screen it was left on | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/navigation/MainTabsNavigationTest.kt::eachTabReturnsToWhereItWasLeft` | `Automated` |
+| `LG-29` | The photo flow and sign-in hide the bottom tabs | `FR4.8-AC7` | `Unit` | Signed in as an owner | Open sign-in and the menu-photo flow | The bottom tabs are hidden on those screens | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/navigation/MainTabsNavigationTest.kt::photoFlowAndSignInHideTheTabs` | `Automated` |
+| `LG-30` | The request log has no query string, IDs, headers or body | `NFR-12` | `Integration` | A request with a query string and IDs in the path | Send it and read the log line | The line has the method, route template, status and duration only | Haeul Yang | `backend/tests/test_request_log.py::test_the_query_and_the_ids_are_not_logged` | `Automated` |
 
 ### 3.6 Owner Flow Cases
 
@@ -1105,12 +1243,12 @@ The server-side cases OW-01 to OW-13 are retained from I2. From I3, the owner sc
 | `OW-11` | Korean and English names of one product resolve to the same product | `FR4.6-AC1`, `API 3.10.1` | `Unit` | A line written as "Korean / English" for one product | Resolve it | `exact_match` to that product | Haeul Yang | `backend/tests/test_resolve.py::test_bilingual_both_parts_same_product` | `Automated` |
 | `OW-12` | Different ages stay separate products | `FR4.6-AC2` | `Unit` | A line whose age differs from the matched product | Resolve it | `ambiguous`, never `exact_match` | Haeul Yang | `backend/tests/test_resolve_staged.py::test_age_conflict_is_never_exact` | `Automated` |
 | `OW-13` | An unknown name is left for review instead of a guessed match | `FR4.6-AC3`, `FR4.5-AC2` | `Unit` | A name with no alias in the catalog | Resolve it | `unmatched`, so the reviewer decides | Haeul Yang | `backend/tests/test_resolve.py::test_no_alias_match_is_unmatched` | `Automated` |
-| `OW-14` | The selected photo is shown for confirmation before upload | `FR4.4-AC1` | `UI` | A captured photo is waiting for owner confirmation | Open the captured-photo preview before accepting or uploading | The actual photo is visible for inspection before the owner explicitly accepts it | Hojin Nam | — | `Planned` |
+| `OW-14` | The selected photo is shown for confirmation before upload | `FR4.4-AC1` | `UI` | A captured photo is waiting for owner confirmation | Open the captured-photo preview before accepting or uploading | The actual photo is visible for inspection before the owner explicitly accepts it | Hojin Nam | Manual | `Manual` |
 | `OW-15` | The upload action is unavailable without a photo | `FR4.4-AC3` | `UI` | Registered mock bar; no selected photos | Open the Stage 7 selection screen | Submit remains disabled with zero photos; the photo-add control remains available | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage7ComposeTest.kt::emptySelectionDisablesAnalysisAndShowsFifteenImageCap` | `Automated` |
-| `OW-16` | A processing state is shown after upload | `FR4.4-AC3` | `UI` | Mock photo import has status processing after a queued upload | Open the Stage 7 job screen for that import | Processing state is visible and distinct from a repository-loading state | Hojin Nam | — | `Planned` |
+| `OW-16` | A processing state is shown after upload | `FR4.4-AC3` | `UI` | Mock photo import has status processing after a queued upload | Open the Stage 7 job screen for that import | Processing state is visible and distinct from a repository-loading state | Hojin Nam | Manual | `Manual` |
 | `OW-17` | An upload or extraction failure offers retry or another photo | `FR4.4-AC5`, `NFR-6` | `UI` | Mock menu extraction has failed | Open the Stage 7 failed-job screen | Failure explanation and a fresh-photo action are shown; no fabricated review results | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage7ComposeTest.kt::failedImportMatchesActionFirstV4ErrorCopyWithoutExtraDiagnostics` | `Automated` |
-| `OW-18` | Lines that need review are highlighted | `FR4.5-AC2` | `UI` | Mock extraction includes a line without a confirmed decision | Open the Stage 8 review summary | The undecided line is visibly distinguished from reviewed lines | Hojin Nam | — | `Planned` |
-| `OW-19` | The owner can correct the name, price, or pour size of a line | `FR4.5-AC2`, `FR4.5-AC3` | `UI` | Mock review contains a product line with an editable name and serving option | Edit its name, price, and pour size; save and inspect the decision | Each edited value is retained in the review decision and the original product identity is not silently replaced | Hojin Nam | — | `Planned` |
+| `OW-18` | Lines that need review are highlighted | `FR4.5-AC2` | `UI` | Mock extraction includes a line without a confirmed decision | Open the Stage 8 review summary | The undecided line is visibly distinguished from reviewed lines | Hojin Nam | Manual | `Manual` |
+| `OW-19` | The owner can correct the name, price, or pour size of a line | `FR4.5-AC2`, `FR4.5-AC3` | `UI` | Mock review contains a product line with an editable name and serving option | Edit its name, price, and pour size; save and inspect the decision | Each edited value is retained in the review decision and the original product identity is not silently replaced | Hojin Nam | Manual | `Manual` |
 | `OW-20` | Publishing needs an explicit confirmation step | `FR4.5-AC4`, `NFR-5` | `UI` | One extracted line has been explicitly reviewed; the mock published menu is empty | Finish review and inspect the publish page before tapping Publish | The publish CTA is available, but completing review alone does not write a customer-visible menu | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage8ComposeTest.kt::ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess` | `Automated` |
 | `OW-21` | A success state shows that the menu is searchable | `FR4.5-AC5` | `UI` | The same reviewed import is ready to publish and has no published row | Tap the Publish CTA; inspect the done screen, persisted import and mock customer preview | The done screen reports one added item, the import records the added count, and the item is visible in the mock customer menu; real-server search is covered separately by OW-08 | Hojin Nam | `android/app/src/androidTest/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage8ComposeTest.kt::ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess` | `Automated` |
 | `OW-22` | Approving an existing-bar application makes the applicant its owner | `FR4.9-AC8`, `API 3.11.7` | `Integration` | A pending existing-bar application from a signed-in user | An operator sends `POST /api/owner-applications/{id}/approve`; then the applicant gets `GET /api/me/bars` | `200`; `status` `approved` with `reviewedAt` and the bar; a `bar_owners` row links the applicant to the bar; the applicant's next `GET /api/me/bars` lists that bar | Haeul Yang | `backend/tests/test_owner_application_review_api.py::test_approves_an_existing_bar_application` | `Automated` |
@@ -1138,14 +1276,49 @@ The server-side cases OW-01 to OW-13 are retained from I2. From I3, the owner sc
 | `OW-44` | Publishing keeps a discount only where the option is unchanged | `FR4.5-AC7` | `Integration` | Every option of the published menu has a running discount | Apply a review that changes one option's price | The changed option loses its discount; the unchanged options keep theirs | Haeul Yang | `backend/tests/test_menu_review_apply_api.py::test_a_publish_keeps_a_discount_only_where_the_option_is_unchanged` | `Automated` |
 | `OW-45` | Items whose photo price differs from the menu are counted once per product | `FR4.5-AC8` | `Unit` | A menu item with a 30 ml option and a bottle; a reviewed line selects that product | Count the price mismatches for the same prices, then with a different 30 ml price | 0 for the same prices in any order; 1 when the 30 ml price differs, also for a line first read as unknown | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/owner/OwnerPhotoStage8Test.kt::retainedPriceMismatchCountsEveryMatchingServingOncePerProduct` | `Automated` |
 | `OW-46` | A new owner applies on the web, is approved, sets up the bar, and publishes a reviewed menu that guests can see | `FR4.9`, `FR4.4`, `FR4.5-AC5`, `FR4.10` | `E2E` | Empty `bottlemap_e2e` database with the catalogue; local Supabase stand-in; mock extractor | Sign in on `/owner/`, apply for a new bar, approve on `/admin/`, set the bar's details and hours, review and publish the first import, then edit a price and mark an item sold out | The guest menu API shows nothing before publishing, the published menu after it, and after the edits the new price, with the sold-out item left out of the guest menu | Haeul Yang | `e2e/tests/owner-flow.spec.ts` | `Automated` |
+| `OW-47` | A photo batch over what is left today is refused whole | `FR4.4-AC6`, `API 4.5` | `Integration` | The owner has fewer photos left today than the batch | Upload the batch | `429`; nothing is stored, and the response says how many photos fit | Haeul Yang | `backend/tests/test_menu_photo_limit.py::test_an_upload_over_what_is_left_is_refused_whole_and_told_how_many_fit` | `Automated` |
+| `OW-48` | The daily photo count starts over at midnight in Seoul | `FR4.4-AC6`, `API 4.5` | `Unit` | The owner used today's 30 photos | Ask for one more photo before midnight KST, then 30 at midnight | The one photo is refused with `retryAfter` at midnight KST; the 30 at midnight are accepted | Haeul Yang | `backend/tests/test_menu_photo_limit.py::test_the_count_starts_over_at_midnight_kst` | `Automated` |
+| `OW-49` | With extraction paused, a new photo upload is refused and stores nothing | `FR4.4-AC6`, `NFR-13`, `API 4.4` | `Integration` | `MENU_EXTRACTOR=off` | Upload a menu photo | `503 MENU_IMPORT_DISABLED`; no import or file is stored | Haeul Yang | `backend/tests/test_menu_import_kill_switch.py::test_an_upload_is_refused_and_stores_nothing` | `Automated` |
+| `OW-50` | With extraction paused, direct menu entry still works | `FR4.4-AC6`, `NFR-13` | `Integration` | `MENU_EXTRACTOR=off` | Add a menu item directly | The item is added | Haeul Yang | `backend/tests/test_menu_import_kill_switch.py::test_direct_entry_still_works` | `Automated` |
+| `OW-51` | A saved review draft is restored, and an unchanged save is not sent again | `FR4.5-AC9` | `Unit` | A review draft saved on the server | Reopen the review and save without changes | The draft is restored and no second save is sent | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/data/owner/review/LivePhotoReviewRepositoryTest.kt::savedDraftIsRestoredAndRepeatedUnchangedSaveDoesNotPutAgain` | `Automated` |
+| `OW-52` | A save made offline survives and is retried against the same version | `FR4.5-AC9`, `NFR-6` | `Unit` | The device is offline while the owner edits | Recreate the screen, then go back online | The device copy is kept and the save is retried with the same draft version | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/data/owner/review/LivePhotoReviewRepositoryTest.kt::offlineSaveSurvivesRecreationAndRetriesAgainstSameCasVersion` | `Automated` |
+| `OW-53` | A newer draft saved elsewhere is not overwritten | `FR4.5-AC9` | `Unit` | Another device saved a newer draft | Save from this device | The save is refused, the device copy is kept, and no further save is sent | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/data/owner/review/LivePhotoReviewRepositoryTest.kt::foreignCasConflictPreservesDeviceCopyAndBlocksFurtherPuts` | `Automated` |
+| `OW-54` | A line published without changes keeps the category the AI read | `FR4.5-AC10`, `API 2.3` | `Integration` | An import line the AI read as a non-whisky category | Publish it without sending the category fields | The published item has the category the AI read | Haeul Yang | `backend/tests/test_menu_type_api.py::test_a_line_published_without_the_fields_takes_what_the_ai_said` | `Automated` |
+| `OW-55` | The reviewer's category wins over the AI's | `FR4.5-AC10`, `API 2.3` | `Integration` | An import line with a category from the AI | Publish it with another category | The published item has the reviewer's category | Haeul Yang | `backend/tests/test_menu_type_api.py::test_the_reviewers_menu_type_wins_and_is_made_consistent` | `Automated` |
+| `OW-56` | The final check lists non-whisky lines under their category | `FR4.5-AC10`, `FR4.5-AC4` | `Unit` | Reviewed lines of several categories | Build the final check board | Each non-whisky line stands in the section of its category | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/owner/review/FinalCheckRulesTest.kt::nonWhiskyLinesStandInTheSectionOfTheirCategory` | `Automated` |
+| `OW-57` | An owner cannot rename the bar directly | `FR4.10-AC8`, `API 3.7` | `Integration` | An approved owner | `PATCH /api/bars/{barId}` with a new name and a description | The field error `CHANGE_REQUIRES_APPROVAL` on `name`; the whole request is refused, the description too | Haeul Yang | `backend/tests/test_bar_change_requests_api.py::test_an_owner_cannot_rename_the_bar_with_patch` | `Automated` |
+| `OW-58` | A bar has at most one pending change request | `FR4.10-AC8`, `API 3.20.2` | `Integration` | The bar has a pending change request | Ask for another change | `409 BAR_CHANGE_REQUEST_EXISTS` | Haeul Yang | `backend/tests/test_bar_change_requests_api.py::test_one_pending_request_per_bar` | `Automated` |
+| `OW-59` | Approval applies the requested name | `FR4.10-AC8`, `API 3.20.6` | `Integration` | A pending request for a new name | An operator approves it | The bar has the new name and the request is approved | Haeul Yang | `backend/tests/test_bar_change_requests_api.py::test_approval_applies_the_new_name` | `Automated` |
+| `OW-60` | Rejection keeps the bar and tells the owner why | `FR4.10-AC8`, `API 3.20.7` | `Integration` | A pending request | An operator rejects it with a reason | The bar is unchanged; the owner sees the request rejected with the reason | Haeul Yang | `backend/tests/test_bar_change_requests_api.py::test_rejection_keeps_the_bar_and_tells_the_owner_why` | `Automated` |
+| `OW-61` | The owner cancels a pending request and may ask again | `FR4.10-AC8`, `API 3.20.4` | `Integration` | A pending request | The owner cancels it, then asks again | The cancel succeeds and a new request is accepted | Haeul Yang | `backend/tests/test_bar_change_requests_api.py::test_the_owner_cancels_and_may_ask_again` | `Automated` |
+| `OW-62` | A hidden bar phone is not replaced by the contact phone | `FR4.10-AC8`, `API 3.6` | `Integration` | The owner hid the bar's phone, with or without consent to show their contact phone | Get the bar as a customer | No phone is shown | Haeul Yang | `backend/tests/test_bar_phone_public_api.py::test_a_hidden_bar_phone_shows_no_phone_not_the_contact_phone` | `Automated` |
+| `OW-63` | The owner's contact phone is shown only with consent, when the bar has no phone | `FR4.10-AC8`, `NFR-12`, `API 3.6` | `Integration` | A bar with no phone; its owner consented | Get the bar as a guest | The owner's contact phone is shown | Haeul Yang | `backend/tests/test_customer_phone_api.py::test_a_consented_contact_phone_is_shown_when_the_bar_has_no_phone` | `Automated` |
+| `OW-64` | Without consent, the contact phone is never shown | `FR4.10-AC8`, `NFR-12`, `API 3.6` | `Integration` | A bar with no phone; its owner did not consent | Get the bar as a guest | No phone is shown | Haeul Yang | `backend/tests/test_customer_phone_api.py::test_without_consent_the_contact_phone_is_not_shown` | `Automated` |
+| `OW-65` | An owner deactivates the bar and still manages it | `FR4.10-AC9`, `API 3.7` | `Integration` | An approved owner of an active bar | Set the bar inactive, then open it as the owner | The bar is inactive and the owner can still manage it | Haeul Yang | `backend/tests/test_bar_detail_api.py::test_the_owner_deactivates_the_bar_and_still_manages_it` | `Automated` |
+| `OW-66` | An owner ends their own management | `FR4.10-AC9`, `API 3.11.10` | `Integration` | An approved owner | `DELETE /api/bars/{barId}/owner` as the owner | `204`; the bar has no current owner, and the ownership record is kept as revoked | Haeul Yang | `backend/tests/test_bar_owner_removal_api.py::test_the_owner_ends_their_own_ownership` | `Automated` |
+| `OW-67` | Ending management cancels the pending change request | `FR4.10-AC9`, `API 3.20.8` | `Integration` | The owner has a pending change request | End the ownership | The request is canceled | Haeul Yang | `backend/tests/test_bar_change_requests_api.py::test_ending_the_ownership_cancels_the_pending_request` | `Automated` |
+| `OW-68` | Customers no longer find a closed bar | `FR4.10-AC9`, `API 3.21.1` | `Integration` | An approved owner closes the bar for good | Search bar names, get its menu and get all bars | The bar-name search and all bars no longer list it; its menu is `404 BAR_NOT_FOUND` | Haeul Yang | `backend/tests/test_bar_closure_api.py::test_customers_no_longer_find_a_closed_bar` | `Automated` |
+| `OW-69` | An operator reopens a closed bar as inactive and without its former owner | `FR4.10-AC9`, `API 3.21.2` | `Integration` | A closed bar | An operator reopens it | `200`; the bar is `inactive` with no owner, and the former owner does not get it back | Haeul Yang | `backend/tests/test_bar_closure_api.py::test_an_operator_reopens_a_closed_bar_as_inactive` | `Automated` |
+| `OW-70` | The sale filter shows all, selling or sold-out items | `FR4.10-AC10` | `Unit` | A menu with selling and sold-out items | Pick each sale filter | Each filter shows only its items | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/owner/OwnerMenuSwitchListTest.kt::stockDropdownFiltersEachSaleState` | `Automated` |
+| `OW-71` | Each serving option shows its own price and active discount | `FR4.10-AC10` | `Unit` | An item whose middle option has an active discount | Show the item in menu management | That option shows its discount and sale price | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/owner/OwnerMenuSwitchListTest.kt::aMiddleOptionAloneShowsItsActiveDiscountAndSalePrice` | `Automated` |
+| `OW-72` | A typed new address needs a resolved position before it is sent | `FR4.10-AC8`, `API 3.20.2` | `Unit` | The owner types a new address in the change request | Submit before and after a position is resolved | It is sent only with one resolved position | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/data/owner/OwnerBarChangeTest.kt::typedAddressNeedsOneResolvedPositionBeforeSubmission` | `Automated` |
+| `OW-73` | The web application for a new bar is sent | `FR4.9-AC9` | `Unit` | A signed-in applicant on the owner web; API mocked with MSW | Fill in a new bar application and submit | The application is sent with its details | Haeul Yang | `owner-web/src/application/application.test.tsx::sends a new bar` | `Automated` |
+| `OW-74` | The web bar search works from one character | `FR4.9-AC9` | `Unit` | A bar whose name is one character | Search for it on the application form | The bar is offered | Haeul Yang | `owner-web/src/application/application.test.tsx::asks about a bar whose name is one character` | `Automated` |
+| `OW-75` | Web drafts are kept per account and cleared on sign-out | `FR4.9-AC10` | `Unit` | Drafts saved for two accounts | Sign one account out, then sign out of all | Only the signed-out account's draft is cleared, then every draft | Haeul Yang | `owner-web/src/application/draft.test.ts::clears one account, or every account on sign-out` | `Automated` |
+| `OW-76` | A failed web photo upload is retried without a new application | `FR4.9-AC11`, `API 3.11.15` | `Unit` | The application was created and one photo upload failed | Retry | Only the failed upload is sent again; no second application is created | Haeul Yang | `owner-web/src/application/application.test.tsx::retries only the failed photo upload, never the application` | `Automated` |
+| `OW-77` | After the web application exists, only its photos can change | `FR4.9-AC11` | `Unit` | A created application with photos left to send | Return to the form | Text details are locked; photos can still be changed | Haeul Yang | `owner-web/src/application/application.test.tsx::keeps the created application as it is and lets only the photos change` | `Automated` |
+| `OW-78` | A pending application can be canceled on the web | `FR4.10-AC11`, `API 3.11` | `Unit` | A pending application | Cancel it from the application list | The application shows as canceled | Haeul Yang | `owner-web/src/owner/owner.test.tsx::cancels, shows the application canceled, and drops this browser` | `Automated` |
+| `OW-79` | A change request sent on the web shows as in review | `FR4.10-AC8`, `FR4.10-AC11`, `API 3.20.2` | `Unit` | An approved owner on the web bar page | Ask for a new name | The request is sent and shown as in review | Haeul Yang | `owner-web/src/bar/change.test.tsx::sends a new name and shows it in review` | `Automated` |
+| `OW-80` | The default serving size accepts whole values up to 999 ml | `FR4.5-AC9` | `Unit` | Review rules on the JVM | Check 999 and 1000 ml as the default serving size | 999 is accepted and 1000 is refused | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/owner/review/PhotoReviewRulesTest.kt::numberParsingFollowsThePrototype` | `Automated` |
+| `OW-81` | A missing default serving size blocks publishing | `FR4.5-AC9` | `Unit` | Every line is checked, but the bar has no default serving size | Ask whether the review can be published | Publishing is blocked until the default serving size is set | Hojin Nam | `android/app/src/test/java/com/zerotoone/bottlemap/ui/owner/review/PhotoReviewRulesTest.kt::missingDefaultPourBlocksPublishingEvenWhenEverythingIsChecked` | `Automated` |
 
-**P47 evidence and remaining UI checks.** The added test is `ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess` in PR #145; its API 35 run executed 94 tests with no failures or skips ([run #42049735892](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892)). Existing tests cover the camera PreviewReady/acceptance state, empty selection (OW-15), and the Stage 7 failure screen (OW-17); however, `CameraCaptureSessionTest.successfulCaptureNeedsUserAcceptanceThenAddsToExistingGallery` does not assert the rendered image preview (OW-14). Processing is recorded as `PROCESSING` by `OwnerPhotoStage7Test.queuePersistsImageIdentityAndOrderWithoutTouchingPublishedRows`, and `OwnerPhotoStage7ComposeTest.processingJobStateIsDistinctFromRepositoryLoading` verifies that a repository-loading screen is not confused with processing; neither positively asserts a visible post-upload processing screen (OW-16). `OwnerPhotoReviewPolicyTest.alreadyUnmatchedOrUnpricedLinesRemainOwnerReview` checks review-needed data, but not visual highlighting (OW-18). `OwnerPhotoStage8ComposeTest.catalogSelectionAfterAbandonedNewProductDraftUsesSelectedProduct` and the `OwnerPhotoStage8Test` corrections check selected products and values, but not a single UI path that edits and saves all three name, price and pour-size fields (OW-19). These four remaining **UI assertions (OW-14, OW-16, OW-18, OW-19) are Planned**, not falsely marked Automated because related unit or partial UI tests exist. The owner-flow result is a deterministic mock UI and repository check, not a live Backend/AI integration or a Galaxy S22/S23 device result. Pass counts and coverage belong in 2.2.1, not in the case rows above.
+**P47 evidence and remaining UI checks.** The added test is `ownerFlowRequiresExplicitPublishBeforeShowingSavedSuccess` in PR #145; its API 35 run executed 94 tests with no failures or skips ([run #42049735892](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/42049735892)). Existing tests cover the camera PreviewReady/acceptance state, empty selection (OW-15), and the Stage 7 failure screen (OW-17); however, `CameraCaptureSessionTest.successfulCaptureNeedsUserAcceptanceThenAddsToExistingGallery` does not assert the rendered image preview (OW-14). Processing is recorded as `PROCESSING` by `OwnerPhotoStage7Test.queuePersistsImageIdentityAndOrderWithoutTouchingPublishedRows`, and `OwnerPhotoStage7ComposeTest.processingJobStateIsDistinctFromRepositoryLoading` verifies that a repository-loading screen is not confused with processing; neither positively asserts a visible post-upload processing screen (OW-16). `OwnerPhotoReviewPolicyTest.alreadyUnmatchedOrUnpricedLinesRemainOwnerReview` checks review-needed data, but not visual highlighting (OW-18). `OwnerPhotoStage8ComposeTest.catalogSelectionAfterAbandonedNewProductDraftUsesSelectedProduct` and the `OwnerPhotoStage8Test` corrections check selected products and values, but not a single UI path that edits and saves all three name, price and pour-size fields (OW-19). These four remaining **UI assertions (OW-14, OW-16, OW-18, OW-19) are Planned**, not falsely marked Automated because related unit or partial UI tests exist. **Iteration 5:** the four behaviors were checked by hand in UAT Cycle 2 (2026-11-23) on Galaxy S22 and S23, where stories 4.4 and 4.5 were accepted (5.2), so they are now `Manual`; no automated test asserts them yet. The owner-flow result is a deterministic mock UI and repository check, not a live Backend/AI integration or a Galaxy S22/S23 device result. Pass counts and coverage belong in 2.2.1, not in the case rows above.
 
 ## 4. AI Module Testing (from Iteration 3)
 
 Task I3-P30 tests the two AI steps of menu import on bars the pipeline has never seen: **extraction** (menu photo → menu lines) and **matching** (menu line → catalog product). Everything below was fixed in [`ai/docs/i3_eval_freeze.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/i3_eval_freeze.md) before the first run on these bars (section 3 for extraction, 2026-10-28; sections 4.1–4.10 for matching, 2026-10-29), and the results were not used to pick runs or change code.
 
-> **Status (2026-11-05).** Both halves are complete. Matching (P10, label input) and extraction (hybrid extraction r1–r3, NFR-1/NFR-2, run after the Heuristic Evaluation on 2026-11-04 with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md)) are reported in 4.2. A first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The end-to-end matching runs (extraction output as input instead of the labels, r1–r3) ran on 2026-11-05 and are reported in 4.2 under End-to-End Matching. The Iteration 4 re-evaluation on the same set (I4-P46, 2026-11-17) is in 4.4. The Iteration 5 extraction model change and matching fixes (2026-11-21 to 11-27) are in 4.5.
+> **Status (2026-11-05).** Both halves are complete. Matching (P10, label input) and extraction (hybrid extraction r1–r3, NFR-1/NFR-2, run after the Heuristic Evaluation on 2026-11-04 with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md)) are reported in 4.2. A first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The end-to-end matching runs (extraction output as input instead of the labels, r1–r3) ran on 2026-11-05 and are reported in 4.2 under End-to-End Matching. The Iteration 4 re-evaluation on the same set (I4-P46, 2026-11-17) is in 4.4. The Iteration 5 extraction model change and matching fixes (2026-11-21 to 11-27) are in 4.5, and the menu-category experiments, the table menus from the Alpha and the matching LLM through OpenRouter are in 4.6.
 
 ### 4.1 Plan
 
@@ -2183,6 +2356,20 @@ Status at the end of Iteration 4 (`main` `d490865`), checked against the code an
 
 Of the 16 issues above, 6 are done (one with two tabs instead of three, one through the system font size, one with a warning instead of a block), 1 is partly done, 3 are planned or in progress (including favorites in Iteration 5), 4 are deferred and 2 are not planned. The four deferred items were put off so that the UAT stories came first, and will be considered in Iteration 5.
 
+### 6.4 Iteration 5 Follow-up
+
+Status of the deferred and planned items at the end of Iteration 5 (`main` `d7bc72d`). The tables in 6.2 and 6.3 are kept as they were at the end of Iteration 4.
+
+| Issue (heuristic) | Status at the end of Iteration 4 | What was done in Iteration 5 | Status |
+|---|---|---|---|
+| Owner cannot ask to stop managing a bar (User control) | Deferred | The owner can end their own management of a bar in the app (API 3.11.10, case OW-66); their pending change requests are canceled (OW-67) | Done |
+| Key bar information changes without approval (Error prevention) | Deferred | A change to the name, address or public phone is a change request that an operator approves or rejects, and the public details stay until then (API 3.20, I5-P51, cases OW-57 to OW-61) | Done |
+| Missing shop phone is not prompted (Error recovery) | Deferred | Not prompted. When a bar has no shop phone, customers see the owner's contact phone if the owner consented (OW-63) | Partly done |
+| "문의하기" is not available (Help) | Deferred | "내 정보" has "문제 신고하기", which opens the problem report form also used for the Beta (7.1) | Done, as a problem report |
+| Favorites (Flexibility) | Planned for Iteration 5 | Not done; Iteration 5 went to the Alpha fixes and the Beta | Not done |
+| Scrolling back up to search again (Consistency) | Planned | The results screen keeps its editable search field above the list while the list scrolls (`OwnerUxConsistencyComposeTest.selectedWhiskyResultsKeepEditableSearchAboveScrolledRows`); the bar page keeps its scroll-to-top button | Done |
+| Missing drink-type icons (Match) | In progress | The remaining drink-type icons were added to the app | Done |
+
 ## 7. Alpha & Beta Testing (Iteration 5)
 
 ### 7.1 Plan
@@ -2209,6 +2396,8 @@ Of the 16 issues above, 6 are done (one with two tabs instead of three, one thro
 #### Beta: Release
 
 The full beta plan, with its objectives, success criteria and telemetry, is on its own page: [[Beta Testing Plan]]. The beta build is the alpha build with the alpha fixes and the added telemetry, uploaded to ONE store with a higher `versionCode` on December 3, after an upgrade install over the alpha build is checked on a real phone ([Beta Testing Plan 3.2](Beta-Testing-Plan#32-distribution-and-schedule)).
+
+**The build sent to ONE store.** The beta build was sent to ONE store for review on 2026-12-04, a day after the planned date: versionName `0.1.0`, versionCode `218550946`, built from `main` [`d7bc72d`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/d7bc72d4) with `BOTTLEMAP_RELEASE_CHANNEL=beta` and Firebase enabled. The release date will be added when ONE store approves it.
 
 #### Beta: Participants & Schedule
 
@@ -2280,7 +2469,11 @@ All nine issues were closed before the Beta build: eight fixed and one (#244) ke
 
 #### Beta Results
 
+To be completed after the Beta (December 7–11, 2026).
+
 #### Beta Bugs & Fixes
+
+To be completed after the Beta (December 7–11, 2026).
 
 ## 8. Telemetry (Iteration 5)
 
@@ -2328,3 +2521,5 @@ These guardrails apply to every story ([Beta Testing Plan 4.4](Beta-Testing-Plan
 | App cold start, 5 runs on a real phone | `adb shell am start -W` | Below 1.5 s |
 | API errors seen by the app, by endpoint and code | `api_error {endpoint, http_status, code}` | Reported |
 | Menu extraction p95 per photo | Extraction record | Reported; 60 s reference (4.5) |
+
+**Load test before the Beta (I5-P49, [#265](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/265)).** On 2026-12-04, 01:47 to 01:53 KST, 30 virtual users ran for 5 minutes against the deployed server (`39b951a`, 17 active bars) with the public customer APIs. None of 5,644 requests failed and the server logged no `5xx`. The server p95 was 81 ms over all endpoints and 218 ms for the slowest, the bar menu; the client p95, including the network, was 164 ms. This is well under the 2 s p95 guardrail above and the 500 ms target of NFR-10. The script, the commands and the table per endpoint are in [`backend/loadtest/README.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/backend/loadtest/README.md).
