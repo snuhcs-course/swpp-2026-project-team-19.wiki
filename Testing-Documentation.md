@@ -44,6 +44,10 @@
 - [7. Alpha & Beta Testing (Iteration 5)](#7-alpha--beta-testing-iteration-5)
   - [7.1 Plan](#71-plan)
   - [7.2 Results](#72-results)
+- [8. Telemetry (Iteration 5)](#8-telemetry-iteration-5)
+  - [8.1 What Is Collected](#81-what-is-collected)
+  - [8.2 Metrics by User Story](#82-metrics-by-user-story)
+  - [8.3 Stability and Performance](#83-stability-and-performance)
 
 ## Document Revision History
 
@@ -2156,7 +2160,7 @@ Of the 16 issues above, 6 are done (one with two tabs instead of three, one thro
 | S4 | After approval, check only the lines the AI is unsure about and publish the menu | 4.4, 4.5 | 6 min |
 | S5 | As a customer, find a whisky just published and see the bar's price | 4.1, 4.3 | 3 min |
 
-Each tester also filled in the SUS questionnaire and three questions about the AI-read menu.
+**What was recorded.** Each tester filled in their own worksheet in a shared sheet: a short profile (experience with this kind of app, how well they match the target user, whether setup finished before testing), and for each scenario the completion (success unaided, success with help, or failed), where they got stuck, and other comments. After the scenarios they filled in the SUS questionnaire, three questions (Q1: was the AI-read menu correct; Q2: would you upload a menu this way as an owner; Q3: the most confusing moment) and free comments. There was no separate free-exploration task.
 
 #### Beta: Release
 
@@ -2168,11 +2172,15 @@ The beta runs from December 7 to December 11, 2026. Testers are about 3 in-class
 
 #### Feedback & Bug Handling
 
-Problems are reported in the app ("문제 신고하기", a form with the app version and device filled in) and found in Crashlytics and the server request log. Every bug becomes a GitHub issue with a severity from 1 to 4, triaged daily by the PM, and is closed with the PR of a fix verified on a real phone ([Beta Testing Plan 6](Beta-Testing-Plan#6-feedback-and-bug-handling)).
+**Alpha.** Feedback came from the testers' worksheets and the class Slack channel. The PM turned each problem into a GitHub issue labelled `alpha` with a severity from 1 to 4 (I5-P61), and an issue was closed after its fix was checked on a real phone.
+
+**Beta.** Problems are reported in the app ("문제 신고하기", a form with the app version and device filled in) and found in Crashlytics and the server request log. Every bug becomes a GitHub issue with a severity from 1 to 4, triaged daily by the PM, and is closed with the PR of a fix verified on a real phone ([Beta Testing Plan 6](Beta-Testing-Plan#6-feedback-and-bug-handling)).
 
 ### 7.2 Results
 
 #### Alpha Results
+
+2026-11-30, in class, 4 testers from other teams (T1–T4).
 
 **Task completion**
 
@@ -2185,43 +2193,94 @@ Problems are reported in the app ("문제 신고하기", a form with the app ver
 | S5 | 4 / 4 | 0 | 0 |
 
 - 20 of 20 scenario runs succeeded without help. One tester (T1) had not finished setup before testing started.
-- Time on task was not measured: the sheet has no time column, and telemetry results are not part of this report.
 
 **SUS:** 85.0, 92.5, 75.0, 85.0 (mean **84.4**, n = 4). The lowest scores were on "use frequently" and "functions well integrated" (T3: 3 = neutral on "felt confident" and "cumbersome").
 
 **The AI-read menu (S4).** All four testers said the menu was read correctly; T3 checked the 6 cards the app asked about and all six were right. T4 noted that "잭다니엘 싱글배럴" was linked to the right catalog product, and asked whether same-age releases (Glenfiddich 12 vs 12 Sherry) and old vs new bottlings are told apart. No AI extraction failure was reported in the sheet. Two web-sample menus a tester uploaded (a table with a 200 ml column) became new evaluation cases (I5-P64, 4.6 Result 3).
 
+**Would owners upload a menu this way (Q2).** T2, T3 and T4 would; T4 would upload the steady sellers on the menu this way, and T2 would type the menu in by hand if a photo were not read well, since it is done once. T1 noted that an owner who does not trust the reading still has to check every line. T3 asked for whisky-specific information, such as flavor, that would draw both owners and customers.
+
+**Most confusing moment (Q3).** Three testers named none. T3 found important information hard to spot because colors and text looked alike in the dark UI.
+
 **What testers liked:** search that understands differently written whisky names (T1, T2), opening a bar straight at the searched whisky (T3), how fast the menu was read (T4), and that the app could be used without help (T3).
+
+**Other comments, not filed as issues:** the owner's opening-hours form looks sparse (T1), and T2 wanted to search by bar name, which was already on `main` ([#234](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/234)) but not in the Alpha build.
 
 **Issues found** (triaged by the PM into GitHub issues with severity 1–4, I5-P61)
 
 | Issue | Severity | Area | Problem | Status |
 |---|---|---|---|---|
-| [#239](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/239) | 2 | Android | The adults-only notice on the first screen is easy to miss |  |
-| [#242](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/242) | 3 | Android | Confirming a whisky in manual add replaces the typed Korean name with the English catalog name | Fixed in [#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258), checked on a Galaxy S23 |
-| [#241](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/241) | 3 | Android | Too much scrolling to reach the bar info; the scroll-to-top button has the background color (2 testers) | Open; the bar page of [#260](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/260) moves bar info to its own tab |
-| [#244](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/244) | 3 | Android, backend | Owners cannot add a missed item during menu review (2 testers); needs an API change | Closed as completed by Hojin Nam on 2026-12-03 (no linked PR) |
-| [#247](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/247) | 3 | Android | The owner menu shows "21" for "스카치블루 21" (brand removed); found by the team | Fixed in [#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258), checked on a Galaxy S23 |
-| [#240](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/240) | 4 | Android | A closed bar shows only "영업 종료", not the next opening time | Open |
-| [#243](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/243) | 4 | Android | Scroll position resets after editing an item on the application review step | Closed 2026-12-02 |
-| [#245](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/245) | 4 | Android | The opening-hours box on bar detail does not stand out | Open |
-| [#246](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/246) | 4 | Android | Long names wrap in "요즘 많이 찾는 위스키"; general UI polish | Open; the light theme ([#259](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/259)) and the new bar page are part of the UI work |
+| [#239](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/239) | 2 | Android | The adults-only notice on the first screen is easy to miss | Fixed in [#261](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/261): an age confirmation dialog on first launch |
+| [#242](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/242) | 3 | Android | Confirming a whisky in manual add replaces the typed Korean name with the English catalog name | Fixed in [#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258) |
+| [#241](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/241) | 3 | Android | Too much scrolling to reach the bar info; the scroll-to-top button has the background color (2 testers) | Fixed in [#261](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/261) (outlined scroll-to-top button); the bar page of [#260](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/260) also moves bar info to its own tab |
+| [#244](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/244) | 3 | Android, backend | Owners cannot add a missed item during menu review (2 testers) | Not changed, by design: right after publishing, the owner can add items in menu management |
+| [#247](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/247) | 3 | Android | The owner menu shows "21" for "스카치블루 21" (brand removed); found by the team | Fixed in [#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258) |
+| [#240](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/240) | 4 | Android | A closed bar shows only "영업 종료", not the next opening time | Fixed in [#261](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/261): shows the next opening time |
+| [#243](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/243) | 4 | Android | Scroll position resets after editing an item on the application review step | Fixed in [#253](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/253) |
+| [#245](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/245) | 4 | Android | The opening-hours box on bar detail does not stand out | Closed with [#261](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/261): the existing weekly-hours expander is kept |
+| [#246](https://github.com/snuhcs-course/swpp-2026-project-team-19/issues/246) | 4 | Android | Long names wrap in "요즘 많이 찾는 위스키"; general UI polish | Fixed in [#261](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/261); the light theme ([#259](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/259)) and the new bar page are part of the UI work |
 
-No severity 1 issue and no crash was reported by the testers. Crashlytics and Analytics data were not analysed for this report.
-
+All nine issues were closed before the Beta build: eight fixed and one (#244) kept as designed. Every fix was checked on a Galaxy S23. No severity 1 issue was found, and no crash was reported by the testers or appeared in Crashlytics.
 
 **Alpha exit criteria** (Week 11-2, p.24)
 
 | Criterion | Result |
 |---|---|
-| No open severity 1 or 2 defect |  |
+| No open severity 1 or 2 defect | Met: no severity 1; the only severity 2 issue (#239) fixed in [#261](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/261) |
 | Core stories pass on classmates' phones | Met: 20 of 20 scenario runs unaided |
-| Every key event reaches the dashboard | Not measured in this report |
-| Every crash classified with its exposure | No crash reported by testers; Crashlytics not analysed |
-| The fix release installs cleanly over the previous version | Not checked yet: planned with the Beta upload (I5-P72) |
+| Every key event reaches the dashboard | Met: the search events and the `release_channel` user property checked in Firebase DebugView on a Galaxy S23, 2026-12-04 (I5-P70, [#267](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/267)) |
+| Every crash classified with its exposure | Met: no crash reported by testers or shown in Crashlytics |
+| The fix release installs cleanly over the previous version | Met: the Beta build installed over the Alpha build on a Galaxy S23, and sign-in, search and the owner flow worked (I5-P72) |
 
-**Changes before the Beta.** UI was the main Alpha feedback, so the bar page was rebuilt: the menu is split into tabs by drink type with bar info in its own tab (mockup 14), the owner sees the whole menu as a board before publishing (mockup 12), and a light theme follows the phone's setting ([#260](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/260), [#259](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/259)). Every menu line now gets its type from extraction with prompt v2.2 ([#254](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/254), 4.6). Manual entry keeps the owner's wording and the owner menu shows full names ([#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258)).
+**Changes before the Beta.** UI was the main Alpha feedback, so the bar page was rebuilt: the menu is split into tabs by drink type with bar info in its own tab (mockup 14), the owner sees the whole menu as a board before publishing (mockup 12), and a light theme follows the phone's setting ([#260](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/260), [#259](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/259)). Every menu line now gets its type from extraction with prompt v2.2 ([#254](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/254), 4.6). Manual entry keeps the owner's wording and the owner menu shows full names ([#258](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/258)). The first launch asks for age confirmation in a dialog and the bar page shows the next opening time ([#261](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/261)), and text sizes and touch targets were enlarged after a UI review ([#263](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/263)).
 
 #### Beta Results
 
 #### Beta Bugs & Fixes
+
+## 8. Telemetry (Iteration 5)
+
+This chapter summarizes the usage data BottleMap collects, the metrics computed from it, and the user stories each metric checks. The full definitions, thresholds and privacy rules are in [Beta Testing Plan 4](Beta-Testing-Plan#4-telemetry-and-instrumentation-plan), and the event implementation in `android/FIREBASE_TELEMETRY.md`. The measured values are reported with the Beta results in 7.2.
+
+### 8.1 What Is Collected
+
+| Source | What it records |
+|---|---|
+| Google Analytics for Firebase | The app events in 8.2, and the automatic `first_open` and `session_start` |
+| Firebase Crashlytics | Crashes and ANRs, with the screen route, app version and device |
+| Server request log (journald) | One line per request: method, route template, status and duration in ms; no query, body or headers |
+| Database, read-only queries | Owner applications, menu imports, review decisions and publishes, so the owner web is counted too |
+
+- **Consent:** Analytics and Crashlytics send nothing until the user turns on "사용 기록 보내기" on the first screen or in My Info; the same switch turns both off. The [privacy policy](https://bottlemap.o-r.kr/privacy) lists what is collected.
+- **No personal data:** every event parameter is an enum, a Boolean or a bucket, so no free text can be sent. Search text, coordinates, addresses, names, email addresses and account IDs are never sent, and the advertising ID is not collected.
+- **Which data counts:** every event carries the user property `release_channel` (`dev`, `alpha` or `beta`, set per build), and only `beta` is counted, so team phones are left out. Debug builds contain no Firebase code.
+- **Exposure:** rates are given per user-day (the devices that opened the app, summed over days), because with a few testers one event moves a rate a lot.
+
+### 8.2 Metrics by User Story
+
+| Story ([[Requirements and Specifications]]) | Events and parameters | Metric | Beta objective |
+|---|---|---|---|
+| 4.1 Searching for a specific bottle | `search_completed {kind, result, starts_episode}` | Search success: product and brand searches with `result = found` ÷ all of them. Why a search failed: `no_product` (not in the catalog), `no_bar` (no bar serves it), `sold_out_only`. Abandoned searches: search episodes that end without a bar page | O1: at least 70% `found` |
+| 4.1 and 4.3 Viewing bar details | `bar_detail_opened {source, seconds_since_search}` | Time to a bar: search episodes whose first bar page opens within 60 s of the episode's first search ÷ episodes that reach a bar page. Bar pages by source (search, popular, map, nearby) | O2: at least 70% within 60 s |
+| 4.7 Discovering nearby bars | `nearby_opened {permission}`, `bar_detail_opened {source: nearby, map}` | Nearby and map use, and the share of nearby openings with location denied | Context for O2 |
+| 4.9 Applying to manage a bar | `owner_application_started`, `owner_application_submitted`, `owner_application_failed {error_code}` | Application completion: submitted ÷ started, by type (claim or new bar) | O3 |
+| 4.4 Registering a menu from a photo | `menu_import_started {source, photos}`, `menu_import_failed {stage, error_code}` | Menu import success: imports that reach review ÷ imports started; failures by stage and code | O3 |
+| 4.5 Reviewing and publishing | `menu_review_opened`, `menu_published {minutes, needed_check}`, `menu_publish_failed {error_code}` | Review to publish: publishes ÷ reviews opened. Review time: publishes within 10 minutes of opening the review ÷ publishes | O3: at least 90% of reviews published, 70% of publishes under 10 min |
+| 4.4 and 4.5, AI quality | Review records in the database and our check of every published line against the photo | Wrong auto-confirmed lines, price corrections, lines needing a check, work the AI saved ([Beta Testing Plan 5.2](Beta-Testing-Plan#52-during-the-beta-real-menus)) | O3 |
+| All stories | `report_problem_opened`, and every event above counted per user-day | Feature usage and problem reports | Reported |
+
+Stories 4.2 (comparing bars), 4.6 (different names for the same whisky), 4.8 (guest or member) and 4.10 (managing bar information and menus) have no metric of their own. A whisky name the app fails to resolve shows up in 4.1 as `result = no_product`.
+
+### 8.3 Stability and Performance
+
+These guardrails apply to every story ([Beta Testing Plan 4.4](Beta-Testing-Plan#44-stability-and-performance)):
+
+| Signal | Source | Threshold |
+|---|---|---|
+| ANR rate (user-days with an ANR ÷ user-days) | Crashlytics | Below 1% |
+| Crash-affected user-days ÷ user-days | Crashlytics | Below 1%; any crash in a core task is severity 2 or higher |
+| Search and bar page p95 response time | Request log, `backend/scripts/request_stats.py` | At most 2 s |
+| 5xx responses ÷ all responses | Request log | At most 1% |
+| App cold start, 5 runs on a real phone | `adb shell am start -W` | Below 1.5 s |
+| API errors seen by the app, by endpoint and code | `api_error {endpoint, http_status, code}` | Reported |
+| Menu extraction p95 per photo | Extraction record | Reported; 60 s reference (4.5) |
