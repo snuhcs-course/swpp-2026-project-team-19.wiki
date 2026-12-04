@@ -128,7 +128,7 @@ Bottles sold in one or two bars rarely appear in reviews, so a review-based agen
 
 ## 4. Functional Requirements
 
-Stories marked **[UAT]** (4.1, 4.3, 4.4, 4.5 and 4.9) are the key user stories for user acceptance testing. They were chosen in Iteration 3 and stay fixed from then on; their test procedures are in [[Testing Documentation]] 5.1, and the results will be in 5.2 (Iteration 4).
+Stories marked **[UAT]** (4.1, 4.3, 4.4, 4.5 and 4.9) are the key user stories for user acceptance testing. They were chosen in Iteration 3 and stay fixed from then on; their test procedures are in [[Testing Documentation]] 5.1, and the results are in 5.2.
 
 ### 4.1 Searching for a Specific Bottle [UAT]
 
@@ -485,7 +485,7 @@ As a bar owner, I want to apply to register my bar or claim an existing register
 11. **Web Submission and Remaining-photo Recovery**
    - **Given** a web application has been created but one of its required photo uploads fails
    - **When** the applicant retries or returns to the unfinished application
-   - **Then** the website reuses the saved application identity and retries the remaining uploads without recreating the application. Once the application exists, text details are locked and only supported photo corrections remain editable. A replaced cover is sent again. Completion appears only after all required uploads succeed; a pending application with unfinished photo uploads returns to the form. Business mismatch, verification limits, an already-owned/missing bar, duplicate pending applications and invalid fields receive their corresponding correction or status-check action. The web application-status and bar-management pages remain preparation screens at this version.
+   - **Then** the website reuses the saved application identity and retries the remaining uploads without recreating the application. Once the application exists, text details are locked and only supported photo corrections remain editable. A replaced cover is sent again. Completion appears only after all required uploads succeed; a pending application with unfinished photo uploads returns to the form. Business mismatch, verification limits, an already-owned/missing bar, duplicate pending applications and invalid fields receive their corresponding correction or status-check action.
 
 ### 4.10 Managing Bar Information and Menus
 
@@ -546,6 +546,8 @@ As an approved bar owner, I want to update my bar information, operating status,
 ## 5. Non-Functional Requirements
 
 ### 5.1 AI Output Quality
+
+The status column is as of Iteration 4; the Iteration 5 re-evaluation follows the table.
 
 | ID | Requirement | Target | Status (Iteration 4) |
 |---|---|---|---|
@@ -669,7 +671,7 @@ Android My Page distinguishes pending, approved, rejected and canceled requests.
 | Gallery | Add, select cover, reorder or delete supported bar photos | At most 15 gallery photos; Android prevents deleting the final photo. Gallery preparation is separate from menu-import limits. |
 | Manual menu | Search own menu; add/edit/delete supported category entries; change serving prices, discounts or sold-out state; confirm/reset where offered | Integer price, distinct-serving and discount rules from 4.10 apply. Android blocks conflicting edits during unfinished photo imports. Destructive changes ask for confirmation and show only confirmed results. |
 | Freshness confirmation | Dashboard → “지금도 맞아요” for a confirmable published menu | Updates the confirmation time rather than menu content/publication time; absent or empty published menu is not confirmable. |
-| Operator support | Separate `/admin` dashboard → inspect/recheck/approve/reject ownership applications; resolve menu catalog checks | Operator-only actions. Catalog linking/creation requires valid current data; stale/unauthorized requests cannot claim success. |
+| Operator support | Separate `/admin` dashboard → inspect/recheck/approve/reject ownership applications; approve or reject bar change requests; reopen closed bars; resolve menu catalog checks | Operator-only actions. Catalog linking/creation requires valid current data; stale/unauthorized requests cannot claim success. |
 | Owner-web application | Google sign-in → business input or certificate OCR → check/result → bar name → existing-bar claim or new-bar cover/address/shop phone → menu photos → private contact → review → completion | Both paths require menu photos; new bars require a cover. Invalid or stale business data is corrected before submission. Shop phone may be skipped; the applicant contact number is required. |
 | Owner-web name matching | Enter a bar name; confirm an exact-name match | Web lookup starts at one character, Android at two. Web keeps the confirmation card for an owned-bar match: “우리 매장이에요” shows the operator-contact notice and “아니에요” chooses a new bar. Current Android blocks Next for that owned-bar match. |
 | Owner-web draft and upload recovery | Resume the same account’s text/checkpoint; pick missing photos again after a reload; retry remaining required uploads for the existing application | Browser photo selections are not persisted. Once created, application text is locked; supported photo correction remains available. Explicit sign-out clears drafts. Stale OCR/check results cannot overwrite newer input. |
