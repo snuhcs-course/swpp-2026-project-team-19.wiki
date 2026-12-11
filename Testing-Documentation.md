@@ -1,9 +1,9 @@
 # BottleMap — Testing Documentation
 
 **In short**
-- Every part of BottleMap has automated tests that run on each pull request. On the Iteration 5 build they all passed: backend 3,988 tests, Android 971 JVM and 148 device tests, AI 454, owner web 639 (2.2).
-- The AI reads whisky names and prices above our targets. It confirms 77.7% of menu lines by itself, short of our 90% target, and since PR #276 it confirms no wrong whisky on our test set (0 of 675 lines) (4).
-- People outside the team could use it without help. The acceptance test passed 42 of 42 rows, and in the alpha 4 testers finished 20 of 20 tasks unaided, with a SUS score of 84.4 (5, 7).
+- Every part of BottleMap has automated tests that run on each pull request. All reported component CI checks passed at the end of Iteration 5: backend 3,988 tests, Android 971 JVM and 148 device tests, AI 453 passed with 1 allowed skip, owner web 639. Each ran on its own commit (2.2).
+- The AI read whisky names and prices above our targets in the I3 and I4 evaluations (not rerun on the final build). It confirms 77.7% of menu lines by itself, short of our 90% target, and since PR #276 none of its automatic confirmations on our labeled set is wrong (0 of 675 lines) (4).
+- People outside the team could use it without help. UAT Cycle 2 accepted all 42 executed rows (31 of 39 criteria fully verified), and in the alpha 4 testers finished 20 of 20 tasks unaided, with a SUS score of 84.4 (5, 7).
 
 ## Table of Contents
 
@@ -86,6 +86,7 @@
 | 1.23 | 2026-12-04 | Updated the CI parts for Iteration 5: the owner web browser E2E workflow (1.3, 1.4, 2.1.4, 2.2.4, OW-46, I5-P44), the owner web coverage gate and its first measurement (1.3, 1.4, 2.1.4, 2.2.4, I5-P67), the Android 70% JVM line gate in the merge checks (1.4, I5-P29), and the Iteration 5 changes to the Android CI steps (2.1.1). |
 | 1.24 | 2026-12-04 | Added the Iteration 5 results of the unit and integration tests (2.2): backend at 3988 tests and 99.80% (run #389), AI at 454 tests with the `ai/eval` shortfall and its fix in PR #273 (2.1.3, 2.2.3), Android at 971 JVM and 148 instrumentation tests with the I5 JVM criterion at 76.32% (2.2.1), and coverage screenshots for every component, including the owner web. Added the I5 test cases CS-37 to CS-39, BD-38 to BD-45, LG-23 to LG-30 and OW-47 to OW-81 and matched the matrix to [[Requirements and Specifications]] v1.16 (new criteria of 4.3, 4.4, 4.5, 4.8, 4.9 and 4.10, NFR-11 to NFR-13, the sold-out criterion 4.3 AC4); BD-22, OW-14, OW-16, OW-18 and OW-19 are Manual after UAT Cycle 2 (3.1–3.6). Added the heuristic-evaluation follow-up (6.4), the beta build sent to ONE store (7.1), placeholders for the Beta results (7.2) and the I5-P49 load test (8.3). Fixed the table of contents link of 1.5. |
 | 1.25 | 2026-12-11 | Added a short summary at the top of the page and of chapters 4 and 7. Added 4.7 (PR #276 and the test on 10 unseen menus). Put the beta release date and the participants in the past tense (7.1). Added the Beta results and the beta bugs (7.2) and the measured guardrails (8.3). |
+| 1.26 | 2026-12-11 | Review fixes: the test counts in the summary (AI 453 passed with 1 allowed skip; each component on its own commit), UAT as 42 executed rows with 31 of 39 criteria fully verified, the release-channel filter that was planned but not applied (8.1), and the beta user-days with the limits of the crash, ANR and 5xx evidence (7.2, 8.3). |
 
 ---
 
@@ -2526,7 +2527,7 @@ All nine issues were closed before the Beta build: eight fixed and one (#244) ke
 **What the telemetry shows** (Firebase and Crashlytics, 12/7–12/11; full analysis in the [[Release Readiness Report]] section 2):
 - 31 of 38 searches found a bar that serves the whisky (82%; plan O1: at least 70%). Of the other 7, 5 were whiskies not in our catalog and 2 were whiskies no bar serves.
 - 7 of the 8 searches that led to a bar page got there within 60 seconds (88%; plan O2: at least 70%).
-- No crash and no ANR. No owner application failed.
+- No crash and no ANR in 15 user-days (installs with usage data turned on). No owner application failed.
 - The owner tester published one menu, a beer menu. No whisky menu was published during the beta, so the AI could not be checked on real owner menus (see [[Release Readiness Report]] section 3).
 - Most of the use came on 12/10.
 
@@ -2565,7 +2566,7 @@ This chapter summarizes the usage data BottleMap collects, the metrics computed 
 
 - **Consent:** Analytics and Crashlytics send nothing until the user turns on "사용 기록 보내기" on the first screen or in My Info; the same switch turns both off. The [privacy policy](https://bottlemap.o-r.kr/privacy) lists what is collected.
 - **No personal data:** every event parameter is an enum, a Boolean or a bucket, so no free text can be sent. Search text, coordinates, addresses, names, email addresses and account IDs are never sent, and the advertising ID is not collected.
-- **Which data counts:** every event carries the user property `release_channel` (`dev`, `alpha` or `beta`, set per build), and only `beta` is counted, so team phones are left out. Debug builds contain no Firebase code.
+- **Which data counts:** every event carries the user property `release_channel` (`dev`, `alpha` or `beta`, set per build). The plan was to analyze the `beta` channel on its own. The Firebase console view used for the beta results did not apply this filter, so the team's installs are included. Even with the filter, team members using the beta build would still be counted. Debug builds contain no Firebase code.
 - **Exposure:** rates are given per user-day (the devices that opened the app, summed over days), because with a few testers one event moves a rate a lot.
 
 ### 8.2 Metrics by User Story
@@ -2599,4 +2600,4 @@ These guardrails apply to every story ([Beta Testing Plan 4.4](Beta-Testing-Plan
 
 **Load test before the Beta (I5-P49, [#265](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/265)).** On 2026-12-04, 01:47 to 01:53 KST, 30 virtual users ran for 5 minutes against the deployed server (`39b951a`, 17 active bars) with the public customer APIs. None of 5,644 requests failed and the server logged no `5xx`. The server p95 was 81 ms over all endpoints and 218 ms for the slowest, the bar menu; the client p95, including the network, was 164 ms. This is well under the 2 s p95 guardrail above and the 500 ms target of NFR-10. The script, the commands and the table per endpoint are in [`backend/loadtest/README.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/backend/loadtest/README.md).
 
-**Measured during the beta (12/7–12/11).** No crash and no ANR in Crashlytics, so both rates are 0% (the one crash in the 30-day view is the deliberate test crash of `DebugCrashReceiver`). The app recorded no `api_error` event, so no tester saw a failed call or a 5xx. Server p95 during the beta was not measured (no duration in any Firebase event, and no Performance Monitoring SDK), so the load test above stands for latency. Cold start on a real phone was not measured. The analysis is in [Release Readiness Report 2](Release-Readiness-Report#2-quantitative-telemetry-analysis).
+**Measured during the beta (12/7–12/11).** Daily active installs were 3, 1, 3, 7 and 1, so 15 user-days (12/11 up to the time of reading). Crashlytics showed no crash and no ANR from users, so the observed crash-affected and ANR user-day rates are 0 of 15; this is too small a sample to prove the rates are under 1%. The one crash in the 30-day view is the deliberate test crash of `DebugCrashReceiver`. The app recorded no `api_error` event; this does not establish the server-wide 5xx rate. Only installs with usage data turned on are counted. Server p95 and the 5xx rate during the beta were not read from the request log, and Firebase has no duration (no Performance Monitoring SDK), so the load test above stands for latency. Cold start on a real phone was not measured. The analysis is in [Release Readiness Report 2](Release-Readiness-Report#2-quantitative-telemetry-analysis).

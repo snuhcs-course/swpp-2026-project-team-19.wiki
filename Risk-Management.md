@@ -1,6 +1,6 @@
 **In short**
 - Six risks were set at the start. The two biggest were about the AI: reading menus, and matching the many spellings of one whisky.
-- At the end of the course, reading meets its target and matching confirms no wrong whisky, but it still leaves about a fifth of the lines for the owner.
+- At the end of the course, reading met its targets in earlier evaluations and matching has no wrong confirmation on our labeled set, but it still leaves about a fifth of the lines for the owner.
 - One risk we did not list at first turned out to matter most: owners may not upload menus. Final status is at the bottom.
 
 Likelihood and Impact are rated High / Medium / Low. Level is derived from both: A = act quickly, B = monitor and mitigate, C = accept and watch.
@@ -27,7 +27,7 @@ This table is reviewed at every iteration review.
 | S/N | Status | What happened |
 |---|---|---|
 | 1 | Mitigated | We built the contingency: CLOVA OCR plus an LLM (now Gemini 3.8 Flash), and an owner review step before publishing. Names F1 0.931 and prices 0.966 on unseen photos ([[Testing Documentation]] 4.2, 4.5). |
-| 2 | Partly open | The rules, an LLM that looks up the catalog, and a similarity step together give the right whisky with at most one tap for 94.9% of lines, and the rules confirmed no wrong whisky. They confirm only 77.7% alone, short of 90% ([[Testing Documentation]] 4.5, 4.7). Missing bottles still have to be added to the catalog. |
+| 2 | Partly open | The rules, an LLM that looks up the catalog, and a similarity step together give the right whisky with at most one tap for 94.9% of lines, and after PR #276 none of the rules' confirmations on the labeled set is wrong. They confirm only 77.7% alone, short of 90% ([[Testing Documentation]] 4.5, 4.7). Missing bottles still have to be added to the catalog. |
 | 3 | Closed | Schema and API changes went through PRs with the API spec updated, for example the menu categories of PR #260 with their migration. |
 | 4 | Accepted | Owners can edit and republish their menu, and sold-out items are shown as sold out. Prices stay current only if owners keep them current. |
 | 5 | Partly open | The acceptance test (42 of 42, satisfaction 4.95), the alpha (SUS 84.4) and the beta gave good feedback, but from few people. |

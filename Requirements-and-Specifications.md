@@ -1,9 +1,9 @@
 # BottleMap — Requirements & Specifications
 
 **In short**
-- BottleMap lets a customer find a bar that serves a specific whisky, and lets a bar owner put a menu online from one photo. There are 10 user stories; 5 of them (4.1, 4.3, 4.4, 4.5, 4.9) are the key stories for acceptance testing, which passed 42 of 42 rows.
-- The AI meets its reading targets and confirms no wrong whisky (0 of 675 lines). It confirms 77.7% of lines by itself, short of the 90% target, and 94.9% with one owner tap (5.1).
-- Search is fast: p95 147 ms under load against a 500 ms target (5.3).
+- BottleMap lets a customer find a bar that serves a specific whisky, and lets a bar owner put a menu online from one photo. There are 10 user stories; 5 of them (4.1, 4.3, 4.4, 4.5, 4.9) are the key stories for acceptance testing. UAT Cycle 2 accepted all 42 executed rows; 31 of 39 acceptance criteria were fully verified ([[Testing Documentation]] 5.2).
+- The I3 and I4 extraction evaluations met the name and price targets. On the labeled matching set, the AI confirms 77.7% of lines correctly by itself (target 90%), gets 94.9% right with at most one owner tap, and after PR #276 has 0 false merges in 675 lines (5.1).
+- Search is fast: client p95 147 ms in the pre-beta load test, against a 500 ms target (5.3).
 
 ## Table of Contents
 
@@ -64,6 +64,7 @@
 | 1.15 | 2026-12-04 | Updated Android flows, owner and operator controls, and AI extraction and evaluation for Iteration 5. |
 | 1.16 | 2026-12-04 | Replaced the five UAT figures with I5 Android wireframes and updated the supporting UI flows. |
 | 1.17 | 2026-12-11 | Final status of NFR-1 to NFR-4 in 5.1: NFR-3 0.777 (I5), NFR-4 0/675 after PR #276, and the result on 10 unseen menus. Added a short summary at the top. |
+| 1.18 | 2026-12-11 | Review fixes: the summary and 5.1 now say which evaluation each AI result comes from, UAT as 42 executed rows with 31 of 39 criteria fully verified, and the unseen-menu result as 66 correct, 0 shown wrong and 2 unclear. |
 
 ---
 
@@ -557,14 +558,14 @@ The status column gives the final values at the end of Iteration 5. NFR-1 and NF
 
 | ID | Requirement | Target | Status (final) |
 |---|---|---|---|
-| NFR-1 | Line-level whisky-name extraction quality from menu images | F1 ≥ 0.90 by Iteration 3 | **Met**: prompt v1 (server) 0.931 (I3-P30), prompt v2 0.935 (I4-P46) |
-| NFR-2 | Price extraction accuracy from menu images | ≥ 0.95 by Iteration 3 | **Met**: v1 0.966, v2 0.959 |
+| NFR-1 | Line-level whisky-name extraction quality from menu images | F1 ≥ 0.90 by Iteration 3 | **Met** in the I3 and I4 evaluations: prompt v1 (server) 0.931 (I3-P30), prompt v2 0.935 (I4-P46); not rerun on the final build |
+| NFR-2 | Price extraction accuracy from menu images | ≥ 0.95 by Iteration 3 | **Met** in the I3 and I4 evaluations: v1 0.966, v2 0.959; I5 regression 572/572 price cells |
 | NFR-3 | Entity-resolution Top-1 matching accuracy | ≥ 0.90 by Iteration 3 | **Not met**: 0.777 (502/646 lines, `full` catalog, I5). With correct one-tap recommendations added: 0.949 (613/646) |
-| NFR-4 | Entity-resolution false-merge rate | ≤ 2% by Iteration 3 | **Met**: 0 (0/675 lines) after PR #276; 0.0015 (1/675) before it |
+| NFR-4 | Entity-resolution false-merge rate | ≤ 2% by Iteration 3 | **Met** on the labeled set: 0 (0/675 lines) with catalog v2.8 after PR #276; 0.0015 (1/675) before it |
 
 The status is measured on the frozen Iteration 3 set (8 bars, 33 photos). Iteration 4 reused this set after its earlier results had informed development. These results describe performance on previously seen menus and do not establish improvement on unseen menus. The methods, catalogs and limits are in [[Testing Documentation]] 4.2 and 4.4.
 
-NFR-3 is not met because only deterministic rules may confirm a line, which keeps NFR-4 safe. The LLM layer and the embedding step reduce the owner's work instead: the lines per photo the owner must choose or register fell to 1.68 on the `full` catalog (reference: fewer than 5). On 10 menus the pipeline had never seen (2026-12-11, whole pipeline from photo to review state), 68 of 135 whisky lines were confirmed and none of them was wrong; 41 of 48 one-tap recommendations were right ([[Testing Documentation]] 4.7).
+NFR-3 is not met because only deterministic rules may confirm a line, which reduces the false-merge risk. The LLM layer and the embedding step reduce the owner's work instead: the lines per photo the owner must choose or register fell to 1.68 on the `full` catalog (reference: fewer than 5). On 10 menus the pipeline had never seen (2026-12-11, whole pipeline from photo to review state), 68 of 135 whisky lines were confirmed automatically: 66 verified correct, none shown to be wrong and 2 unclear; 41 of 48 one-tap recommendations were right ([[Testing Documentation]] 4.7).
 
 Extraction values are means of three runs; the v1 values are the historical baseline, while v2 was evaluated in Iteration 4. NFR-3 is judged on known-product label lines with the `full` catalog: only correct automatic confirmations count, not a correct candidate awaiting owner confirmation. NFR-4 divides incorrect automatic confirmations by all label lines and is assessed on both `full` and `asis`; 0.0015 is approximately 0.15%. The 1.68 hard lines per photo uses `full` label input with the LLM and server steps, rather than the end-to-end photo pipeline. These conditions bound the reported status.
 
