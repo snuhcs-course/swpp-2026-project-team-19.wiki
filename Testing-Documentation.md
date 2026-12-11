@@ -1,5 +1,10 @@
 # BottleMap — Testing Documentation
 
+**In short**
+- Every part of BottleMap has automated tests that run on each pull request. On the Iteration 5 build they all passed: backend 3,988 tests, Android 971 JVM and 148 device tests, AI 454, owner web 639 (2.2).
+- The AI reads whisky names and prices above our targets. It confirms 77.7% of menu lines by itself, short of our 90% target, and since PR #276 it confirms no wrong whisky on our test set (0 of 675 lines) (4).
+- People outside the team could use it without help. The acceptance test passed 42 of 42 rows, and in the alpha 4 testers finished 20 of 20 tasks unaided, with a SUS score of 84.4 (5, 7).
+
 ## Table of Contents
 
 - [Document Revision History](#document-revision-history)
@@ -34,6 +39,7 @@
   - [4.4 Iteration 4 Re-evaluation (I4-P46)](#44-iteration-4-re-evaluation-i4-p46)
   - [4.5 Iteration 5: Extraction Model Change and Matching Fixes (I5-P18, P19, P31, P43, P59, A2)](#45-iteration-5-extraction-model-change-and-matching-fixes-i5-p18-p19-p31-p43-p59-a2)
   - [4.6 Iteration 5: Menu Categories, Table Menus and Matching through OpenRouter (I5-P64, P69, category experiments)](#46-iteration-5-menu-categories-table-menus-and-matching-through-openrouter-i5-p64-p69-category-experiments)
+  - [4.7 Final Checks: the Last False Merge and 10 Unseen Menus](#47-final-checks-the-last-false-merge-and-10-unseen-menus)
 - [5. Acceptance Testing (from Iteration 3)](#5-acceptance-testing-from-iteration-3)
   - [5.1 Plan](#51-plan)
   - [5.2 Results (Iterations 4 and 5)](#52-results-iterations-4-and-5)
@@ -79,6 +85,7 @@
 | 1.22 | 2026-12-04 | Completed the UAT Cycle 2 results in 5.2, renamed "Results (Iterations 4 and 5)": one-lane environment with build and evidence, the acceptance rate, changes since Cycle 1, the follow-up of each tester comment (#228, #234, #235, #260, #264), differences from the criteria after Cycle 2, the criteria tally (31 of 39 met in full, none unmet) and key findings. Marked the Cycle 1 rerun action as done. |
 | 1.23 | 2026-12-04 | Updated the CI parts for Iteration 5: the owner web browser E2E workflow (1.3, 1.4, 2.1.4, 2.2.4, OW-46, I5-P44), the owner web coverage gate and its first measurement (1.3, 1.4, 2.1.4, 2.2.4, I5-P67), the Android 70% JVM line gate in the merge checks (1.4, I5-P29), and the Iteration 5 changes to the Android CI steps (2.1.1). |
 | 1.24 | 2026-12-04 | Added the Iteration 5 results of the unit and integration tests (2.2): backend at 3988 tests and 99.80% (run #389), AI at 454 tests with the `ai/eval` shortfall and its fix in PR #273 (2.1.3, 2.2.3), Android at 971 JVM and 148 instrumentation tests with the I5 JVM criterion at 76.32% (2.2.1), and coverage screenshots for every component, including the owner web. Added the I5 test cases CS-37 to CS-39, BD-38 to BD-45, LG-23 to LG-30 and OW-47 to OW-81 and matched the matrix to [[Requirements and Specifications]] v1.16 (new criteria of 4.3, 4.4, 4.5, 4.8, 4.9 and 4.10, NFR-11 to NFR-13, the sold-out criterion 4.3 AC4); BD-22, OW-14, OW-16, OW-18 and OW-19 are Manual after UAT Cycle 2 (3.1–3.6). Added the heuristic-evaluation follow-up (6.4), the beta build sent to ONE store (7.1), placeholders for the Beta results (7.2) and the I5-P49 load test (8.3). Fixed the table of contents link of 1.5. |
+| 1.25 | 2026-12-11 | Added a short summary at the top of the page and of chapters 4 and 7. Added 4.7 (PR #276 and the test on 10 unseen menus). Put the beta release date and the participants in the past tense (7.1). Added the Beta results and the beta bugs (7.2) and the measured guardrails (8.3). |
 
 ---
 
@@ -1316,9 +1323,14 @@ The server-side cases OW-01 to OW-13 are retained from I2. From I3, the owner sc
 
 ## 4. AI Module Testing (from Iteration 3)
 
+**In short**
+- We test the two AI steps separately: reading a menu photo into lines, and matching each line to a whisky in our catalog. Each test has a target that we wrote down before running it.
+- Reading meets its targets (name F1 0.931, price accuracy 0.966). After the Iteration 5 model change, no price was wrong on our 17 regression photos.
+- Matching confirms 77.7% of lines by itself (target 90%). With the one-tap recommendations added, 94.9% of lines (613 of 646) get the right whisky with at most one tap. Only the rules can confirm a line, and since PR #276 none of their confirmations on the test set is wrong.
+
 Task I3-P30 tests the two AI steps of menu import on bars the pipeline has never seen: **extraction** (menu photo → menu lines) and **matching** (menu line → catalog product). Everything below was fixed in [`ai/docs/i3_eval_freeze.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/i3_eval_freeze.md) before the first run on these bars (section 3 for extraction, 2026-10-28; sections 4.1–4.10 for matching, 2026-10-29), and the results were not used to pick runs or change code.
 
-> **Status (2026-11-05).** Both halves are complete. Matching (P10, label input) and extraction (hybrid extraction r1–r3, NFR-1/NFR-2, run after the Heuristic Evaluation on 2026-11-04 with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md)) are reported in 4.2. A first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The end-to-end matching runs (extraction output as input instead of the labels, r1–r3) ran on 2026-11-05 and are reported in 4.2 under End-to-End Matching. The Iteration 4 re-evaluation on the same set (I4-P46, 2026-11-17) is in 4.4. The Iteration 5 extraction model change and matching fixes (2026-11-21 to 11-27) are in 4.5, and the menu-category experiments, the table menus from the Alpha and the matching LLM through OpenRouter are in 4.6.
+> **Status (2026-11-05).** Both halves are complete. Matching (P10, label input) and extraction (hybrid extraction r1–r3, NFR-1/NFR-2, run after the Heuristic Evaluation on 2026-11-04 with `ai/eval/p30_extract.py` (#79) and the commands in [`ai/docs/p30_run_commands.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/ai/docs/p30_run_commands.md)) are reported in 4.2. A first check of the whole pipeline on the deployed server (P50, five photos) is in 4.3. The end-to-end matching runs (extraction output as input instead of the labels, r1–r3) ran on 2026-11-05 and are reported in 4.2 under End-to-End Matching. The Iteration 4 re-evaluation on the same set (I4-P46, 2026-11-17) is in 4.4. The Iteration 5 extraction model change and matching fixes (2026-11-21 to 11-27) are in 4.5, and the menu-category experiments, the table menus from the Alpha and the matching LLM through OpenRouter are in 4.6. The last false merge (PR #276) and the test on 10 unseen menus (2026-12-11) are in 4.7.
 
 ### 4.1 Plan
 
@@ -2004,7 +2016,40 @@ The run scripts counted calls and the worst-case cost with `--check` before ever
 - **Preview only:** when a photo is uploaded again for a non-whisky item already on the menu and not linked to a product, the final check shows the newly read name and type, while publishing keeps the stored ones (follow-up from #260; the published menu is right).
 - **Names keep the ABV** when it is printed next to the name ("피치크러쉬 10%"); the prompt has no rule for it yet.
 - **E2 is mostly images the bars posted**, not camera photos, and has a single whisky line, so it cannot show whisky lines lost on mixed menus.
-- **End to end with the new extraction** (I3 photos read by 3.8 Flash and then matched) is still not measured (4.5).
+- **End to end with the new extraction** (I3 photos read by 3.8 Flash and then matched) is still not measured (4.5). See 4.7 for the run on 10 unseen menus.
+
+### 4.7 Final Checks: the Last False Merge and 10 Unseen Menus
+
+**The last false merge (PR [#276](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/276), 2026-12-05).** The "Ardbeg Anthology" line of 4.4 and 4.5 was confirmed as Anthology 14 because the catalog had only that edition. Instead of the age rule (which cost 24 correct confirmations, 4.5), we added Ardbeg Anthology 13 to the catalog (v2.8). With two editions, the rules no longer confirm a line that names neither.
+
+| I3 `full`, rules + LLM | Before #276 | After #276 |
+|---|---|---|
+| False merges (NFR-4) | 1 of 675 | **0 of 675** |
+| Top-1 (NFR-3) | 502 of 646 (0.777) | 502 of 646 (0.777) |
+| Confirmed + correct one-tap | – | 613 of 646 (0.949); 2 one-tap lines wrong |
+
+No other line changed, and no correct confirmation was lost. Both runs (r1, r2) gave the same counts. The catalog update was deployed and applied to production on 2026-12-05.
+
+**10 unseen menus (2026-12-11).** Almost all earlier photos had been used during development, so we ran one last test on menus the pipeline had never seen. It covers both steps at once, so it is also the first end-to-end run with Gemini 3.8 Flash.
+
+- **Set:** 10 menu photos from public blog posts about bars outside our area (3 in Busan, 7 in Seoul). Four are cocktail menus, two are handwritten and five have two or three columns.
+- **Setup:** the server pipeline on Jinwoo Park's PC, `main` `613ea3d2` (same backend and matching code as the beta build `d7bc72d4`), seed catalog v2.8, no production data. About $0.40.
+- **Checking:** Jinwoo Park checked every confirmed and recommended line against the photo.
+
+| Result | Count |
+|---|---|
+| Photos read | 10 of 10 |
+| Non-whisky lines kept out of the whisky list | 51 of 51 |
+| Whisky lines | 135 |
+| Confirmed | 68: 66 right, **0 wrong**, 2 unclear (edition not printed); 0 wrong prices |
+| Recommended (one tap) | 48: 41 right, 3 wrong, 4 unclear |
+| Left for the owner to choose | 19 |
+| No candidate | 0 |
+| Time per whisky menu | 37 to 89 s (most of it the extraction call and the LLM lookups) |
+
+The 3 wrong recommendations came from a photo cut off at the edge ("dour 워12년" → Dewar's 12), a basic bottle missing from the catalog ("커티삭" → Cutty Sark Prohibition) and one unclear cask. Lines with both an English and a Korean name ("Glenfiddich 15 y.o 글렌피딕 15년") are not confirmed by the rules, so one menu needed 25 taps, all with the right answer. The full write-up is in [Release Readiness Report 3.3–3.5](Release-Readiness-Report#33-test-on-10-menus-we-had-never-seen).
+
+**Limits.** 10 photos is small, each was run once, and the checker is a team member.
 
 ## 5. Acceptance Testing (from Iteration 3)
 
@@ -2372,6 +2417,11 @@ Status of the deferred and planned items at the end of Iteration 5 (`main` `d7bc
 
 ## 7. Alpha & Beta Testing (Iteration 5)
 
+**In short**
+- In the alpha (11/30), 4 students from other teams used the app on their own phones. They finished all 20 tasks without help, gave a SUS score of 84.4, and all four said the AI read the menu correctly.
+- They found 9 issues (one of severity 2, none of severity 1). We fixed 8 before the beta and kept one as designed. The biggest change was the bar page, which now splits the menu into tabs by drink type.
+- The beta ran from 12/7 to 12/11. Its results are in 7.2.
+
 ### 7.1 Plan
 
 #### Alpha: Participants & Setting
@@ -2395,19 +2445,19 @@ Status of the deferred and planned items at the end of Iteration 5 (`main` `d7bc
 
 #### Beta: Release
 
-The full beta plan, with its objectives, success criteria and telemetry, is on its own page: [[Beta Testing Plan]]. The beta build is the alpha build with the alpha fixes and the added telemetry, uploaded to ONE store with a higher `versionCode` on December 3, after an upgrade install over the alpha build is checked on a real phone ([Beta Testing Plan 3.2](Beta-Testing-Plan#32-distribution-and-schedule)).
+The full beta plan, with its objectives, success criteria and telemetry, is on its own page: [[Beta Testing Plan]]. The beta build is the alpha build with the alpha fixes and the added telemetry, uploaded to ONE store with a higher `versionCode`, after an upgrade install over the alpha build was checked on a real phone ([Beta Testing Plan 3.2](Beta-Testing-Plan#32-distribution-and-schedule)).
 
-**The build sent to ONE store.** The beta build was sent to ONE store for review on 2026-12-04, a day after the planned date: versionName `0.1.0`, versionCode `218550946`, built from `main` [`d7bc72d`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/d7bc72d4) with `BOTTLEMAP_RELEASE_CHANNEL=beta` and Firebase enabled. The release date will be added when ONE store approves it.
+**The build sent to ONE store.** The beta build was sent to ONE store for review on 2026-12-04, a day after the planned date: versionName `0.1.0`, versionCode `218550946`, built from `main` [`d7bc72d`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/d7bc72d4) with `BOTTLEMAP_RELEASE_CHANNEL=beta` and Firebase enabled. ONE store approved it on 2026-12-07, the first day of the beta.
 
 #### Beta: Participants & Schedule
 
-The beta runs from December 7 to December 11, 2026. Testers are about 3 in-class testers assigned by the course and out-of-class testers we invite: 2 or more customers and 1 or more bar owners in Gwanak-gu. They install from ONE store and use the app on their own phones ([Beta Testing Plan 3](Beta-Testing-Plan#3-participants-and-distribution)).
+The beta ran from December 7 to December 11, 2026. The plan was about 3 in-class testers assigned by the course plus invited customers and Gwanak-gu bar owners ([Beta Testing Plan 3](Beta-Testing-Plan#3-participants-and-distribution)). In the end the course assigned 4 testers (B1–B4), and we invited 1 bar owner and 2 customers. Everyone installed from ONE store and used the app on their own phone. How much they used it is in 7.2.
 
 #### Feedback & Bug Handling
 
 **Alpha.** Feedback came from the testers' worksheets and the class Slack channel. The PM turned each problem into a GitHub issue labelled `alpha` with a severity from 1 to 4 (I5-P61), and an issue was closed after its fix was checked on a real phone.
 
-**Beta.** Problems are reported in the app ("문제 신고하기", a form with the app version and device filled in) and found in Crashlytics and the server request log. Every bug becomes a GitHub issue with a severity from 1 to 4, triaged daily by the PM, and is closed with the PR of a fix verified on a real phone ([Beta Testing Plan 6](Beta-Testing-Plan#6-feedback-and-bug-handling)).
+**Beta.** Problems could be reported in the app ("문제 신고하기", a form with the app version and device filled in) or the course Slack channel, and were also looked for in Crashlytics and the server request log. Each bug got a severity from 1 to 4. The deploy was frozen during the beta, so the bugs found were recorded, not fixed (7.2, Beta Bugs & Fixes) ([Beta Testing Plan 6](Beta-Testing-Plan#6-feedback-and-bug-handling)).
 
 ### 7.2 Results
 
@@ -2469,15 +2519,40 @@ All nine issues were closed before the Beta build: eight fixed and one (#244) ke
 
 #### Beta Results
 
-To be completed after the Beta (December 7–11, 2026).
+2026-12-07 to 12-11, beta build `0.1.0` from `main` `d7bc72d4`, on the testers' own phones.
+
+**Who took part.** The 4 in-class testers of the alpha (B1–B4 below; not the same order as T1–T4), and people the team invited: 1 bar owner and 2 customers. Firebase counts installs, not people, so we count devices instead: 10 phone models, which includes the team's 3 phones.
+
+**What the telemetry shows** (Firebase and Crashlytics, 12/7–12/11; full analysis in the [[Release Readiness Report]] section 2):
+- 31 of 38 searches found a bar that serves the whisky (82%; plan O1: at least 70%). Of the other 7, 5 were whiskies not in our catalog and 2 were whiskies no bar serves.
+- 7 of the 8 searches that led to a bar page got there within 60 seconds (88%; plan O2: at least 70%).
+- No crash and no ANR. No owner application failed.
+- The owner tester published one menu, a beer menu. No whisky menu was published during the beta, so the AI could not be checked on real owner menus (see [[Release Readiness Report]] section 3).
+- Most of the use came on 12/10.
+
+**What testers said** (Slack #testing-team19, 4 testers):
+- Two said the app got better since the alpha, and one of them named the alpha issues that were fixed: whisky names on two lines and opening hours that were hard to see.
+- Three liked the backbar, the menu shown as bottles on a shelf. Two liked that the bottle shapes follow the real bottles, and one liked the split into menu and info tabs.
+- What they asked for is in the next table. None of it blocked a task.
 
 #### Beta Bugs & Fixes
 
-To be completed after the Beta (December 7–11, 2026).
+The deployment was frozen for the final release after the beta, so none of these was fixed in the beta build. Severity follows [Beta Testing Plan 6.2](Beta-Testing-Plan#62-bug-handling).
+
+| Problem | Reported by | Severity | Status |
+|---|---|---|---|
+| Bars tagged "cocktail" show no cocktails in the cocktail tab | B2 | 3 | Not fixed: the seed data has whisky lines only. Owners can add other drinks from a photo |
+| On the backbar, the price shows only after tapping a bottle | B1 | 4 | Not fixed |
+| The map loads bars slowly, and bars drop off while moving the map | B2 | 3 | Not fixed |
+| Bar names overlap when the map is zoomed out | B4 | 4 | Not fixed |
+| Going back from the business-certificate step after a reinstall signs in with the previous Google account | B4 | 3 | Not fixed |
+| The page dots of a long backbar overflow and slide off the screen | B4 | 4 | Not fixed |
+| No search on the backbar (only in list view) | B4 | 4 | Not fixed |
+| Other suggestions: remove extra scrolling, browse by whisky type, hint text in the search box, more content on the home screen, show what signing in changes | B3, B4 | – | Kept for after the course |
 
 ## 8. Telemetry (Iteration 5)
 
-This chapter summarizes the usage data BottleMap collects, the metrics computed from it, and the user stories each metric checks. The full definitions, thresholds and privacy rules are in [Beta Testing Plan 4](Beta-Testing-Plan#4-telemetry-and-instrumentation-plan), and the event implementation in `android/FIREBASE_TELEMETRY.md`. The measured values are reported with the Beta results in 7.2.
+This chapter summarizes the usage data BottleMap collects, the metrics computed from it, and the user stories each metric checks. The full definitions, thresholds and privacy rules are in [Beta Testing Plan 4](Beta-Testing-Plan#4-telemetry-and-instrumentation-plan), and the event implementation in `android/FIREBASE_TELEMETRY.md`. The measured values are in 7.2 and at the end of 8.3, and in [Release Readiness Report 2](Release-Readiness-Report#2-quantitative-telemetry-analysis).
 
 ### 8.1 What Is Collected
 
@@ -2523,3 +2598,5 @@ These guardrails apply to every story ([Beta Testing Plan 4.4](Beta-Testing-Plan
 | Menu extraction p95 per photo | Extraction record | Reported; 60 s reference (4.5) |
 
 **Load test before the Beta (I5-P49, [#265](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/265)).** On 2026-12-04, 01:47 to 01:53 KST, 30 virtual users ran for 5 minutes against the deployed server (`39b951a`, 17 active bars) with the public customer APIs. None of 5,644 requests failed and the server logged no `5xx`. The server p95 was 81 ms over all endpoints and 218 ms for the slowest, the bar menu; the client p95, including the network, was 164 ms. This is well under the 2 s p95 guardrail above and the 500 ms target of NFR-10. The script, the commands and the table per endpoint are in [`backend/loadtest/README.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/backend/loadtest/README.md).
+
+**Measured during the beta (12/7–12/11).** No crash and no ANR in Crashlytics, so both rates are 0% (the one crash in the 30-day view is the deliberate test crash of `DebugCrashReceiver`). The app recorded no `api_error` event, so no tester saw a failed call or a 5xx. Server p95 during the beta was not measured (no duration in any Firebase event, and no Performance Monitoring SDK), so the load test above stands for latency. Cold start on a real phone was not measured. The analysis is in [Release Readiness Report 2](Release-Readiness-Report#2-quantitative-telemetry-analysis).

@@ -1,5 +1,10 @@
 # BottleMap — Requirements & Specifications
 
+**In short**
+- BottleMap lets a customer find a bar that serves a specific whisky, and lets a bar owner put a menu online from one photo. There are 10 user stories; 5 of them (4.1, 4.3, 4.4, 4.5, 4.9) are the key stories for acceptance testing, which passed 42 of 42 rows.
+- The AI meets its reading targets and confirms no wrong whisky (0 of 675 lines). It confirms 77.7% of lines by itself, short of the 90% target, and 94.9% with one owner tap (5.1).
+- Search is fast: p95 147 ms under load against a 500 ms target (5.3).
+
 ## Table of Contents
 
 - [Document Revision History](#document-revision-history)
@@ -58,6 +63,7 @@
 | 1.14 | 2026-12-04 | Revised two UAT criteria after the Cycle 2 comments: 4.3 AC4, a sold-out item is shown marked "품절" on the bar menu and listed after the selling bars in search (#228, #234, #235); 4.5 AC4, the publish confirmation is the "최종 확인" menu board instead of the "이대로 게시할까요?" dialog (#260), with 4.5 AC5, AC8 and the wireflow notes 6.4 and 6.6 updated to match. |
 | 1.15 | 2026-12-04 | Updated Android flows, owner and operator controls, and AI extraction and evaluation for Iteration 5. |
 | 1.16 | 2026-12-04 | Replaced the five UAT figures with I5 Android wireframes and updated the supporting UI flows. |
+| 1.17 | 2026-12-11 | Final status of NFR-1 to NFR-4 in 5.1: NFR-3 0.777 (I5), NFR-4 0/675 after PR #276, and the result on 10 unseen menus. Added a short summary at the top. |
 
 ---
 
@@ -547,24 +553,24 @@ As an approved bar owner, I want to update my bar information, operating status,
 
 ### 5.1 AI Output Quality
 
-The status column is as of Iteration 4; the Iteration 5 re-evaluation follows the table.
+The status column gives the final values at the end of Iteration 5. NFR-1 and NFR-2 are the Iteration 4 values; NFR-3 and NFR-4 come from the Iteration 5 re-evaluation that follows the table.
 
-| ID | Requirement | Target | Status (Iteration 4) |
+| ID | Requirement | Target | Status (final) |
 |---|---|---|---|
 | NFR-1 | Line-level whisky-name extraction quality from menu images | F1 ≥ 0.90 by Iteration 3 | **Met**: prompt v1 (server) 0.931 (I3-P30), prompt v2 0.935 (I4-P46) |
 | NFR-2 | Price extraction accuracy from menu images | ≥ 0.95 by Iteration 3 | **Met**: v1 0.966, v2 0.959 |
-| NFR-3 | Entity-resolution Top-1 matching accuracy | ≥ 0.90 by Iteration 3 | **Not met**: 0.774 (500/646 lines, `full` catalog, I4-P46) |
-| NFR-4 | Entity-resolution false-merge rate | ≤ 2% by Iteration 3 | **Met**: 0.0015 (1/675 lines) |
+| NFR-3 | Entity-resolution Top-1 matching accuracy | ≥ 0.90 by Iteration 3 | **Not met**: 0.777 (502/646 lines, `full` catalog, I5). With correct one-tap recommendations added: 0.949 (613/646) |
+| NFR-4 | Entity-resolution false-merge rate | ≤ 2% by Iteration 3 | **Met**: 0 (0/675 lines) after PR #276; 0.0015 (1/675) before it |
 
 The status is measured on the frozen Iteration 3 set (8 bars, 33 photos). Iteration 4 reused this set after its earlier results had informed development. These results describe performance on previously seen menus and do not establish improvement on unseen menus. The methods, catalogs and limits are in [[Testing Documentation]] 4.2 and 4.4.
 
-NFR-3 is not met because only deterministic rules may confirm a line, which keeps NFR-4 safe. The LLM layer and the embedding step reduce the owner's work instead: the lines per photo the owner must choose or register fell to 1.68 on the `full` catalog (reference: fewer than 5). Performance on unseen menus remains to be measured.
+NFR-3 is not met because only deterministic rules may confirm a line, which keeps NFR-4 safe. The LLM layer and the embedding step reduce the owner's work instead: the lines per photo the owner must choose or register fell to 1.68 on the `full` catalog (reference: fewer than 5). On 10 menus the pipeline had never seen (2026-12-11, whole pipeline from photo to review state), 68 of 135 whisky lines were confirmed and none of them was wrong; 41 of 48 one-tap recommendations were right ([[Testing Documentation]] 4.7).
 
 Extraction values are means of three runs; the v1 values are the historical baseline, while v2 was evaluated in Iteration 4. NFR-3 is judged on known-product label lines with the `full` catalog: only correct automatic confirmations count, not a correct candidate awaiting owner confirmation. NFR-4 divides incorrect automatic confirmations by all label lines and is assessed on both `full` and `asis`; 0.0015 is approximately 0.15%. The 1.68 hard lines per photo uses `full` label input with the LLM and server steps, rather than the end-to-end photo pipeline. These conditions bound the reported status.
 
 Source: [Iteration 4 frozen-set evaluation report](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/d490865c648d5e9bed1d80e081c3ea1bbdbc3cd7/ai/runs/2026-11-17_p46/p46_metrics.md) and [evaluation method and limitations](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/d490865c648d5e9bed1d80e081c3ea1bbdbc3cd7/ai/docs/p46_run_commands.md).
 
-**Iteration 5 matching re-evaluation (I5-P31/P59).** The updated rules recognize supported old and new bottle ages under one catalog product and preserve articles that are part of an edition name. On the frozen set with the `full` catalog and labelled input, 502 of 646 known-product lines were automatically confirmed correctly (77.7%, below NFR-3's 90% target), with one false merge. Across three runs, owners had 1.55–1.58 lines per photo to choose or register. The set informed development, and these results measure matching with labelled input. [Iteration 5 matching report](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/d7bc72d4f6c9896a8bceab1830db7767a3243579/ai/runs/2026-11-27_i5_p31/report.md)
+**Iteration 5 matching re-evaluation (I5-P31/P59).** The updated rules recognize supported old and new bottle ages under one catalog product and preserve articles that are part of an edition name. On the frozen set with the `full` catalog and labelled input, 502 of 646 known-product lines were automatically confirmed correctly (77.7%, below NFR-3's 90% target), with one false merge. That false merge ("Ardbeg Anthology") was removed by catalog v2.8 in PR #276 (2026-12-05, in production): 0 of 675 lines, with no other line changed. Across three runs, owners had 1.55–1.58 lines per photo to choose or register. The set informed development, and these results measure matching with labelled input. [Iteration 5 matching report](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/d7bc72d4f6c9896a8bceab1830db7767a3243579/ai/runs/2026-11-27_i5_p31/report.md)
 
 **Iteration 5 extraction and classification (I5-P19/P64/P69).** The configured OpenRouter route reads photos with OCR and uses Gemini fallback routes when needed. Its v2.2 prompt reads menu lines, prices and categories. In the 64-photo Gemini 3.8 Flash experiment, it found all 1,143 labelled whisky lines. Of 332 non-whisky labels, it recovered 328, with 326 category matches under the original labels and 328 after two labels were revised. Cocktail base-spirit results missed the experiment's acceptance thresholds, and the published classification uses glass information where supported. The experiment measures this sample and does not establish NFR-1 or NFR-2 on the final build. [Extraction and category experiment](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/d7bc72d4f6c9896a8bceab1830db7767a3243579/ai/runs/2026-12-02_i5_category_experiments/report.md)
 

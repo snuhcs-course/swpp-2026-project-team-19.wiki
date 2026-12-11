@@ -1,5 +1,10 @@
 # BottleMap — Design Documentation
 
+**In short**
+- BottleMap has four parts: an Android app for customers and owners, a small owner web, a FastAPI server on AWS EC2 with PostgreSQL and S3, and an operator page at `/admin` (1).
+- The hardest part is menu import. The server reads a menu photo with CLOVA OCR and Gemini 3.8 Flash, links each line to our whisky catalog with rules, an LLM that looks things up in the catalog, and text similarity, and then asks the owner to check only the lines it is unsure about (2.5, 2.6).
+- The AI only suggests. Only the rules can confirm a line on their own, and the server reaches each outside service through an interface of our own, so a model or a vendor can be swapped or turned off (3).
+
 ## Table of Contents
 
 - [Document Revision History](#document-revision-history)
@@ -54,6 +59,7 @@
 | 1.19 | 2026-11-20 | AI parts after the Iteration 4 re-evaluation (I4-P46): the re-evaluation and the known issues carried to Iteration 5 in the Iteration 4 status table, the stale plan to measure prompt v2 on a new set, the catalog behind the Iteration 3 Top-1, the `other` lines of prompt v2 in the common item format, operator-only alias changes in search, and exact alias lookup in decision 5 (1.5, 2.6). |
 | 1.20 | 2026-12-03 | Iteration 5 AI parts (I5-P58): extraction through OpenRouter with the fallback route, prompt v2.2 with menu categories, the category fields in the API, the matching changes and an Iteration 5 status table in 2.6. Section 3 Design Patterns started with the AI patterns (the pipeline of matching stages, and the extraction route as a chain of responsibility with a circuit breaker); the patterns of Haeul Yang and Hojin Nam to be added. |
 | 1.21 | 2026-12-04 | Updated the whole document for Iteration 5 against `main`: Firebase telemetry, the problem report form, the Discord notices, OpenRouter, server self-recovery and monitoring, the AI kill switch and ONE store in the architecture text and diagram, and the owner web kept outside the project scope with minimal features for owners on iOS (1.1, 1.2); the customer, change-request, closure and owner menu flows (1.3); Firebase, monitoring and the new test tools (1.4); decisions 4, 14 and 16 corrected, and decisions 17 (changes to name, address, location and phone need approval), 18 (sold-out items are shown) and 19 (AI can be switched off, with daily limits) added (1.5); the I5 Android screens, theme, telemetry and release channel, with the Android layer diagram redrawn (2.1); the new routes, adapters (OpenRouter, Discord) and settings, with the backend layer diagram redrawn (2.2); bar change requests, bar closure, phone visibility and menu categories in the data model (2.3); the new endpoints, error codes, the menu photo limit and the AI switch (2.4); the OpenRouter route, the photo limits and non-whisky lines in the pipeline (2.5); change requests, closure, Discord notices, AI cost limits, telemetry and three Android decisions (upload retries, review drafts, expired tokens) (2.7); and the Adapter, Strategy, Repository and Observer patterns (3.1, 3.4–3.7), with the section 3 entries in the table of contents. |
+| 1.22 | 2026-12-11 | Added a short summary at the top of the page. Updated the Iteration 5 status in 2.6: catalog v2.8 (PR #276, the last false merge fixed) and the test on 10 unseen menus. |
 
 ---
 
@@ -1819,9 +1825,9 @@ flowchart LR
 > | Rematching renamed lines (I4-A4) | On the server: a line whose name the reviewer changed is matched again on submission. |
 > | CI regression (I4-P6, P19, P25, P30) | 15 labeled photos replayed offline through the server code, name cases with false-merge and false-split assertions, and six photo/PDF UAT inputs, in the AI CI on every PR. |
 > | Re-evaluation (I4-P46) | On the reused Iteration 3 set (Testing Documentation 4.4): NFR-1, NFR-2 and NFR-4 met; NFR-3 not met (Top-1 0.774 on `full`). The LLM layer was measured in M3a mode. Tools mode, on the server, also only proposes candidates, so Top-1 and false merges do not depend on the mode. |
-> | Known issues (to Iteration 5) | The "Ardbeg Anthology" false merge (no age on the menu, one aged product in the catalog), bare-age aliases such as `글렌모렌지 14년`, prompt v2 prices on one handwritten menu, and tables with 30 ml / 60 ml / bottle columns. |
+> | Known issues (to Iteration 5) | The "Ardbeg Anthology" false merge (no age on the menu, one aged product in the catalog; fixed by catalog v2.8 in PR #276, see Iteration 5 below), bare-age aliases such as `글렌모렌지 14년`, prompt v2 prices on one handwritten menu, and tables with 30 ml / 60 ml / bottle columns. |
 
-> **Iteration 5 status (2026-12-03)**
+> **Iteration 5 status (updated 2026-12-11)**
 >
 > | Part | Status |
 > |---|---|
@@ -1831,6 +1837,8 @@ flowchart LR
 > | Kill switch (I5-P40) | `MENU_EXTRACTOR=off`: no photo reaches an AI service, uploads answer `503 MENU_IMPORT_DISABLED`, direct menu entry keeps working. |
 > | Facing-page guard | On the server: a whisky line with no price whose OCR name box lies wholly in the left or right 10% of the photo is dropped and kept in `droppedEdgeRows`. |
 > | Matching rules (I5-P31, P59) | On the server since 11/27 (PR #222): accepted older ages (Glenmorangie), the article rule ("더 / The"), The Nectar renamed; catalog v2.7 loaded. Top-1 on the I3 `full` set 0.777, false merges 1/675. |
+> | Catalog v2.8 (PR #276) | On the server since 2026-12-05: Ardbeg Anthology 13 added, so the rules no longer confirm a menu line that names no edition. False merges on the I3 `full` set 1/675 → 0/675, no other line changed (Testing Documentation 4.7). |
+> | Test on 10 unseen menus (2026-12-11) | Whole pipeline at `613ea3d2`, seed catalog v2.8: 68 of 135 whisky lines confirmed with none wrong, 3 of 48 one-tap recommendations wrong, 37–89 s per whisky menu (Testing Documentation 4.7). |
 > | "Not a whisky" note (M3a flag) | Built and off. Not needed once v2.2 is on the server, since non-whisky lines no longer reach matching; to be removed. |
 > | Matching LLM through OpenRouter | Measured, not moved: no false merge added on any model (Testing Documentation 4.6). The server keeps `gemini-3.1-flash-lite` on the Gemini API. |
 > | Price guard | Counted on 2,085 gold rows and not built: it would only have blocked correct confirmations. |
