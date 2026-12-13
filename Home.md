@@ -20,6 +20,7 @@ Bar menus are registered by photo, and AI turns them into structured data.
 - [[Design Documentation]]
 - [[Testing Documentation]]
   - [[Beta Testing Plan]]
+  - [[Release Readiness Report]]
 - AI Collaboration Report
   - [[AI Collaboration Report – Iteration 1]]
     - [[Iteration 1 – Prompt Log]]
