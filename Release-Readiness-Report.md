@@ -235,7 +235,7 @@ Still to do:
 - [#287](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/287), server: a menu upload retried with the same key gets the first upload back instead of an error, as the API spec says.
 - [#285](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/285): line endings for Windows checkouts of the AI files, with no change to the app or the server.
 
-The beta testers did not use these fixes, since they came after the beta.
+Android CI (unit tests and lint) passed on the submitted commit `dc4c138f` ([Android CI #2231](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/49119990516)). The beta testers did not use these fixes, since they came after the beta.
 
 **What the owner tester said.** The bar owner the team invited used the app and gave us comments. The owner liked the backbar, the menu shown as bottles on a shelf, and called it cute and pretty. The owner reported no error, and every request was about showing more. They fall into three groups: information that presents the bar (the price visible on the backbar right away, a line that says what kind of bar it is, the info tab first), drink names and categories (grouping by whisky type or region, one Korean name per whisky on customer screens), and where the map starts (the user's own location). We summarized this feedback and put the next steps in 5.2.
 
