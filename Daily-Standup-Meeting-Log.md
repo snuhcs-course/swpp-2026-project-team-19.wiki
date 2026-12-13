@@ -1,5 +1,13 @@
 > Newest first. Keep each log short: time, decisions, action items.
 
+## 2026-12-13 17:00 — Final Submission Check
+
+**Attendees:** Hojin, Haeul, Jinwoo
+
+**Decisions:**
+- The APK in the final submission is a new build that includes the fixes from the beta feedback, such as the map pins.
+- Team feedback on the Release Readiness Report and the Overview sections is collected by 22:00, and both are revised before the submission.
+
 ## 2026-12-02 — Alpha Feedback Review
 
 **Attendees:** Hojin, Haeul, Jinwoo
