@@ -1,7 +1,10 @@
-**In short**
-- Six risks were set at the start. The two biggest were about the AI: reading menus, and matching the many spellings of one whisky.
-- At the end of the course, reading met its targets in earlier evaluations and matching has no wrong confirmation on our labeled set, but it still leaves about a fifth of the lines for the owner.
-- One risk we did not list at first turned out to matter most: owners may not upload menus. Final status is at the bottom.
+## 0. Overview
+
+We wrote down six risks in Iteration 1 and went back to them at every iteration review. The two we watched most carefully were about the AI: whether it could read real menus well, and whether it could tell that the different ways bars write a whisky's name all mean the same bottle.
+
+At the end of the course, risk 1 (reading menus) is mitigated, since reading beat its targets in our evaluations. Risk 2 (different spellings of one whisky) is partly open. No automatic confirmation on the labeled set is wrong any more, but the owner still has to decide about a fifth of the lines. We left those lines to the owner's one-tap check on purpose, because confirming more of them automatically also confirmed wrong products. We also added a risk that was not on the first list, a chicken-and-egg problem: with few customers owners do not upload menus, and without menus customers do not come. The team registered the first Gwanak-gu bars itself and cut owner registration down to one photo, but no owner uploaded a new menu during the beta, so this risk stays open as risk 7. The table at the bottom gives the final status of every risk.
+
+## Risk Register
 
 Likelihood and Impact are rated High / Medium / Low. Level is derived from both: A = act quickly, B = monitor and mitigate, C = accept and watch.
 

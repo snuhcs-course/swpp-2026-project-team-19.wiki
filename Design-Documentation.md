@@ -1,12 +1,16 @@
 # BottleMap — Design Documentation
 
-**In short**
-- BottleMap has four parts: an Android app for customers and owners, a small owner web, a FastAPI server on AWS EC2 with PostgreSQL and S3, and an operator page at `/admin` (1).
-- The hardest part is menu import. The server reads a menu photo with CLOVA OCR and Gemini 3.8 Flash, links each line to our whisky catalog with rules, an LLM that looks things up in the catalog, and text similarity, and then asks the owner to check only the lines it is unsure about (2.5, 2.6).
-- The AI only suggests. Only the rules can confirm a line on their own, and the server reaches each outside service through an interface of our own, so a model or a vendor can be swapped or turned off (3).
+## 0. Overview
+
+BottleMap is one server with three clients. The clients are an Android application that serves both customers and owners, a web page for owners whose smartphone does not run Android, and the `/admin` page where operators approve owner applications. All three talk to one FastAPI server on a single AWS EC2 instance. The server keeps its data in PostgreSQL and its photos in AWS S3. Section 1 shows how the parts connect and why we made the bigger decisions the way we did.
+
+Sections 2.5 and 2.6 describe menu import, which turns a photo of a paper menu into searchable data. When an owner uploads a menu photo, the server reads the text with CLOVA OCR and Gemini 3.8 Flash and then looks for the catalog product behind each whisky line. Rules decide first. For the lines they cannot settle, an LLM searches the catalog through tool calls and proposes candidates, and a text-similarity step adds similar spellings. After all that, only the lines that still need a decision are left on the owner's screen.
+
+The AI only proposes candidates and never confirms a line. One wrong product online sends everyone looking for that whisky to the wrong bar, so only the deterministic rules can confirm without the owner. Every outside service the server calls (OCR, the LLM providers, photo storage, Discord) sits behind an interface we wrote. That lets us swap or switch off a model or a vendor without touching the rest of the code (3).
 
 ## Table of Contents
 
+- [0. Overview](#0-overview)
 - [Document Revision History](#document-revision-history)
 - [1. System Architecture](#1-system-architecture)
   - [1.1 High-Level Architecture](#11-high-level-architecture)
@@ -60,7 +64,7 @@
 | 1.20 | 2026-12-03 | Iteration 5 AI parts (I5-P58): extraction through OpenRouter with the fallback route, prompt v2.2 with menu categories, the category fields in the API, the matching changes and an Iteration 5 status table in 2.6. Section 3 Design Patterns started with the AI patterns (the pipeline of matching stages, and the extraction route as a chain of responsibility with a circuit breaker); the patterns of Haeul Yang and Hojin Nam to be added. |
 | 1.21 | 2026-12-04 | Updated the whole document for Iteration 5 against `main`: Firebase telemetry, the problem report form, the Discord notices, OpenRouter, server self-recovery and monitoring, the AI kill switch and ONE store in the architecture text and diagram, and the owner web kept outside the project scope with minimal features for owners on iOS (1.1, 1.2); the customer, change-request, closure and owner menu flows (1.3); Firebase, monitoring and the new test tools (1.4); decisions 4, 14 and 16 corrected, and decisions 17 (changes to name, address, location and phone need approval), 18 (sold-out items are shown) and 19 (AI can be switched off, with daily limits) added (1.5); the I5 Android screens, theme, telemetry and release channel, with the Android layer diagram redrawn (2.1); the new routes, adapters (OpenRouter, Discord) and settings, with the backend layer diagram redrawn (2.2); bar change requests, bar closure, phone visibility and menu categories in the data model (2.3); the new endpoints, error codes, the menu photo limit and the AI switch (2.4); the OpenRouter route, the photo limits and non-whisky lines in the pipeline (2.5); change requests, closure, Discord notices, AI cost limits, telemetry and three Android decisions (upload retries, review drafts, expired tokens) (2.7); and the Adapter, Strategy, Repository and Observer patterns (3.1, 3.4–3.7), with the section 3 entries in the table of contents. |
 | 1.22 | 2026-12-11 | Added a short summary at the top of the page. Updated the Iteration 5 status in 2.6: catalog v2.8 (PR #276, the last false merge fixed) and the test on 10 unseen menus. |
-| 1.23 | 2026-12-11 | Review fixes: the 10-menu result as 66 correct and 2 unclear (2.6), and the certificate-reading text now separates what the endpoint does not store from what an application stores. |
+| 1.23 | 2026-12-13 | Review fixes: the 10-menu result as 66 correct and 2 unclear (2.6), and the certificate-reading text now separates what the endpoint does not store from what an application stores. Replaced the short summary at the top with section 0, Overview. |
 
 ---
 

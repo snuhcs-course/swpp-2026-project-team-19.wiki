@@ -1,18 +1,20 @@
 # Beta Testing Plan
 
-**In short**
-- The beta checks two promises: a customer can find a bar that serves the whisky they want, and an owner can put a menu online from a photo.
-- It ran from December 7 to 11 with the 4 testers the course assigned and 3 people we invited (1 bar owner, 2 customers). Success criteria were fixed before it started.
-- Results are in the [[Release Readiness Report]] and in [[Testing Documentation]] 7.2.
-
 - **App:** BottleMap (Android), ONE store
 - **Beta period:** December 7 to December 11, 2026
 - **Plan written:** November 29, 2026 (Iteration 5)
 - **Status:** Prospective plan. Changes after this date are recorded in [Changes to This Plan](#7-changes-to-this-plan)
 - **Related:** [[Testing Documentation]] (chapter 4 for the AI module, chapter 7 for alpha and beta results), [`backend/DEPLOY.md`](https://github.com/snuhcs-course/swpp-2026-project-team-19/blob/main/backend/DEPLOY.md) (operations, kill switches, halt rules)
 
+## 0. Overview
+
+We wrote this plan on November 29, before the beta started, and fixed the success criteria at the same time. There were two things we wanted to check with users from outside the class: whether a customer quickly finds a bar that serves the whisky they want, and whether an owner can put a real menu online with one photo. We decided to measure the customer side by search success and the time it takes to reach a bar page, and the owner side by how many owners who open a review go on to publish (sections 2 and 4).
+
+The beta ran from December 7 to 11, with the 4 testers the course assigned and 3 people the team invited (1 bar owner and 2 customers). On the customer side we got enough data to judge. From November 13 to December 10, 40 of 51 searches (78%) found a bar that serves the whisky, above the 70% target. On the owner side there was no data to measure, because the owner we invited published one beer menu on December 6, the day before the beta, and uploaded no new menu during it. That owner did try the app and gave us comments instead. They liked the shelf-style menu screen and asked us to show more about each bar and about how the drinks are categorized. Section 7 lists what changed from this plan, and the results are in the [[Release Readiness Report]] and [[Testing Documentation]] 7.2.
+
 ## Table of Contents
 
+0. [Overview](#0-overview)
 1. [What the Beta Is For](#1-what-the-beta-is-for)
 2. [Beta Objectives](#2-beta-objectives)
 3. [Participants and Distribution](#3-participants-and-distribution)

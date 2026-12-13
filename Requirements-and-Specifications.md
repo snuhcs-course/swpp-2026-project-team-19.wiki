@@ -1,12 +1,16 @@
 # BottleMap — Requirements & Specifications
 
-**In short**
-- BottleMap lets a customer find a bar that serves a specific whisky, and lets a bar owner put a menu online from one photo. There are 10 user stories; 5 of them (4.1, 4.3, 4.4, 4.5, 4.9) are the key stories for acceptance testing. UAT Cycle 2 accepted all 42 executed rows; 31 of 39 acceptance criteria were fully verified ([[Testing Documentation]] 5.2).
-- The I3 and I4 extraction evaluations met the name and price targets. On the labeled matching set, the AI confirms 77.7% of lines correctly by itself (target 90%), gets 94.9% right with at most one owner tap, and after PR #276 has 0 false merges in 675 lines (5.1).
-- Search is fast: client p95 147 ms in the pre-beta load test, against a 500 ms target (5.3).
+## 0. Overview
+
+BottleMap is for people who know which whisky they want but not which bar to go to. Map apps cannot search bars by a drink's name, blogs and Instagram mean digging through scattered posts one by one, and Dailyshot only lists shops that sell whole bottles. All of this comes from one fact: a bar's whisky list usually exists only on the paper menu inside the bar. So the requirements here have two sides. A customer searches by whisky name and finds the bars that serve it, and an owner puts a menu online with one photo of the paper menu. Section 3 compares BottleMap with the existing services.
+
+Section 4 lists the ten user stories and their acceptance criteria. In Iteration 3 we picked five of them for acceptance testing: searching for a bottle (4.1), viewing bar details (4.3), registering a menu from a photo (4.4), reviewing and publishing the result (4.5), and applying to manage a bar (4.9). All 42 rows we ran in UAT Cycle 2 were accepted. Counted by criterion, though, 31 of the 39 were fully verified. The other 8 were only partly checked or not run, because they need a situation we could not set up in class, such as the tax office lookup being down, an extraction failure, an upload cut off midway, or a review changed on another device ([[Testing Documentation]] 5.2).
+
+Two of the non-functional targets in section 5 are about the AI. Reading whisky names and prices from a menu beat both targets in the Iteration 3 and 4 evaluations, but matching each line to a catalog product did not. Bars write the same whisky in different ways, so the rules alone confirmed 77.7% of lines correctly, short of the 90% target. At first we tried to push this number up to 90%. But adding more spellings to the catalog changed almost nothing, and looser rules or letting the LLM confirm brought in more confirmed lines with wrong products mixed in ([[Testing Documentation]] 4.2, [[Design Documentation]] 2.6). A line that is not confirmed just gets one more look from the owner. A line confirmed wrongly goes online without anyone noticing, and it sends the customers who search for that whisky to a bar that does not have it. So we chose to get rid of wrong confirmations over getting more of them confirmed. Automatic confirmation is left to the rules alone, and for every other line the owner looks at the piece of the menu photo it came from and confirms with one tap. Counting that tap, 94.9% of lines end up linked to the right whisky. Since PR #276, not one automatic confirmation among the 675 lines of our labeled set has been wrong (5.1). In the load test before the beta, customer search had a p95 of 147 ms, well under the 500 ms target (5.3).
 
 ## Table of Contents
 
+- [0. Overview](#0-overview)
 - [Document Revision History](#document-revision-history)
 - [1. Project Abstract](#1-project-abstract)
 - [2. Customers](#2-customers)
@@ -64,7 +68,7 @@
 | 1.15 | 2026-12-04 | Updated Android flows, owner and operator controls, and AI extraction and evaluation for Iteration 5. |
 | 1.16 | 2026-12-04 | Replaced the five UAT figures with I5 Android wireframes and updated the supporting UI flows. |
 | 1.17 | 2026-12-11 | Final status of NFR-1 to NFR-4 in 5.1: NFR-3 0.777 (I5), NFR-4 0/675 after PR #276, and the result on 10 unseen menus. Added a short summary at the top. |
-| 1.18 | 2026-12-11 | Review fixes: the summary and 5.1 now say which evaluation each AI result comes from, UAT as 42 executed rows with 31 of 39 criteria fully verified, and the unseen-menu result as 66 correct, 0 shown wrong and 2 unclear. |
+| 1.18 | 2026-12-13 | Review fixes: the summary and 5.1 now say which evaluation each AI result comes from, UAT as 42 executed rows with 31 of 39 criteria fully verified, and the unseen-menu result as 66 correct, 0 shown wrong and 2 unclear. Replaced the short summary at the top with section 0, Overview. |
 
 ---
 
