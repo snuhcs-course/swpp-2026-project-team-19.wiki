@@ -86,7 +86,7 @@
 | 1.23 | 2026-12-04 | Updated the CI parts for Iteration 5: the owner web browser E2E workflow (1.3, 1.4, 2.1.4, 2.2.4, OW-46, I5-P44), the owner web coverage gate and its first measurement (1.3, 1.4, 2.1.4, 2.2.4, I5-P67), the Android 70% JVM line gate in the merge checks (1.4, I5-P29), and the Iteration 5 changes to the Android CI steps (2.1.1). |
 | 1.24 | 2026-12-04 | Added the Iteration 5 results of the unit and integration tests (2.2): backend at 3988 tests and 99.80% (run #389), AI at 454 tests with the `ai/eval` shortfall and its fix in PR #273 (2.1.3, 2.2.3), Android at 971 JVM and 148 instrumentation tests with the I5 JVM criterion at 76.32% (2.2.1), and coverage screenshots for every component, including the owner web. Added the I5 test cases CS-37 to CS-39, BD-38 to BD-45, LG-23 to LG-30 and OW-47 to OW-81 and matched the matrix to [[Requirements and Specifications]] v1.16 (new criteria of 4.3, 4.4, 4.5, 4.8, 4.9 and 4.10, NFR-11 to NFR-13, the sold-out criterion 4.3 AC4); BD-22, OW-14, OW-16, OW-18 and OW-19 are Manual after UAT Cycle 2 (3.1–3.6). Added the heuristic-evaluation follow-up (6.4), the beta build sent to ONE store (7.1), placeholders for the Beta results (7.2) and the I5-P49 load test (8.3). Fixed the table of contents link of 1.5. |
 | 1.25 | 2026-12-11 | Added a short summary at the top of the page and of chapters 4 and 7. Added 4.7 (PR #276 and the test on 10 unseen menus). Put the beta release date and the participants in the past tense (7.1). Added the Beta results and the beta bugs (7.2) and the measured guardrails (8.3). |
-| 1.26 | 2026-12-13 | Review fixes: the test counts in the summary (AI 453 passed with 1 allowed skip; each component on its own commit), UAT as 42 executed rows with 31 of 39 criteria fully verified, the release-channel filter that was planned but not applied (8.1), and the beta user-days with the limits of the crash, ANR and 5xx evidence (7.2, 8.3). Added the server p95 and 5xx of the beta from the request log (8.3) and the date of the owner tester's beer menu (7.2). |
+| 1.26 | 2026-12-13 | Review fixes: the test counts in the summary (AI 453 passed with 1 allowed skip; each component on its own commit), UAT as 42 executed rows with 31 of 39 criteria fully verified, the release-channel filter that was planned but not applied (8.1), and the beta user-days with the limits of the crash, ANR and 5xx evidence (7.2, 8.3). Added the server p95 and 5xx of the beta from the request log (8.3) and the date of the owner tester's beer menu (7.2). Removed the commit of the beta build from 4.7, 7.1 and 7.2, since testers installed the APK from more than one source. |
 
 ---
 
@@ -2034,7 +2034,7 @@ No other line changed, and no correct confirmation was lost. Both runs (r1, r2) 
 **10 unseen menus (2026-12-11).** Almost all earlier photos had been used during development, so we ran one last test on menus the pipeline had never seen. It covers both steps at once, so it is also the first end-to-end run with Gemini 3.8 Flash.
 
 - **Set:** 10 menu photos from public blog posts about bars outside our area (3 in Busan, 7 in Seoul). Four are cocktail menus, two are handwritten and five have two or three columns.
-- **Setup:** the server pipeline on Jinwoo Park's PC, `main` `613ea3d2` (same backend and matching code as the beta build `d7bc72d4`), seed catalog v2.8, no production data. About $0.40.
+- **Setup:** the server pipeline on Jinwoo Park's PC, `main` `613ea3d2` (same backend and matching code as the server during the beta), seed catalog v2.8, no production data. About $0.40.
 - **Checking:** Jinwoo Park checked every confirmed and recommended line against the photo.
 
 | Result | Count |
@@ -2448,7 +2448,7 @@ Status of the deferred and planned items at the end of Iteration 5 (`main` `d7bc
 
 The full beta plan, with its objectives, success criteria and telemetry, is on its own page: [[Beta Testing Plan]]. The beta build is the alpha build with the alpha fixes and the added telemetry, uploaded to ONE store with a higher `versionCode`, after an upgrade install over the alpha build was checked on a real phone ([Beta Testing Plan 3.2](Beta-Testing-Plan#32-distribution-and-schedule)).
 
-**The build sent to ONE store.** The beta build was sent to ONE store for review on 2026-12-04, a day after the planned date: versionName `0.1.0`, versionCode `218550946`, built from `main` [`d7bc72d`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/d7bc72d4) with `BOTTLEMAP_RELEASE_CHANNEL=beta` and Firebase enabled. ONE store approved it on 2026-12-07, the first day of the beta.
+**The build sent to ONE store.** The beta build was sent to ONE store for review on 2026-12-04, a day after the planned date: versionName `0.1.0`, versionCode `218550946`, built on 2026-12-04 with `BOTTLEMAP_RELEASE_CHANNEL=beta` and Firebase enabled. ONE store approved it on 2026-12-07, the first day of the beta.
 
 #### Beta: Participants & Schedule
 
@@ -2520,7 +2520,7 @@ All nine issues were closed before the Beta build: eight fixed and one (#244) ke
 
 #### Beta Results
 
-2026-12-07 to 12-11, beta build `0.1.0` from `main` `d7bc72d4`, on the testers' own phones.
+2026-12-07 to 12-11, beta build `0.1.0`, on the testers' own phones.
 
 **Who took part.** The 4 in-class testers of the alpha (B1–B4 below; not the same order as T1–T4), and people the team invited: 1 bar owner and 2 customers. Firebase counts installs, not people, so we count devices instead: 10 phone models, which includes the team's 3 phones.
 
