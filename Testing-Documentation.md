@@ -2459,7 +2459,7 @@ The full beta plan, with its objectives, success criteria and telemetry, is on i
 
 #### Beta: Participants & Schedule
 
-The beta ran from December 7 to December 11, 2026. The plan was about 3 in-class testers assigned by the course plus invited customers and Gwanak-gu bar owners ([Beta Testing Plan 3](Beta-Testing-Plan#3-participants-and-distribution)). In the end the course assigned 4 testers (B1–B4), and we invited 1 bar owner and 2 customers. Everyone installed from ONE store and used the app on their own phone. How much they used it is in 7.2.
+The beta ran from December 7 to December 11, 2026. The plan was about 3 in-class testers assigned by the course plus invited customers and Gwanak-gu bar owners ([Beta Testing Plan 3](Beta-Testing-Plan#3-participants-and-distribution)). In the end the course assigned 4 testers (B1–B4), and we invited 1 bar owner and 2 customers. They installed the app from ONE store or from the APK posted in the team's testing channel, and used it on their own phones. How much they used it is in 7.2.
 
 #### Feedback & Bug Handling
 
