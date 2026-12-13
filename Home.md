@@ -33,3 +33,4 @@ Bar menus are registered by photo, and AI turns them into structured data.
     - [[Iteration 5 – Prompt Log]]
 - [[Risk Management]]
 - [[Daily Standup Meeting Log]]
+- [[Pilot Survey Results]]
