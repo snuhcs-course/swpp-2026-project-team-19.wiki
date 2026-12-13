@@ -86,7 +86,7 @@
 | 1.23 | 2026-12-04 | Updated the CI parts for Iteration 5: the owner web browser E2E workflow (1.3, 1.4, 2.1.4, 2.2.4, OW-46, I5-P44), the owner web coverage gate and its first measurement (1.3, 1.4, 2.1.4, 2.2.4, I5-P67), the Android 70% JVM line gate in the merge checks (1.4, I5-P29), and the Iteration 5 changes to the Android CI steps (2.1.1). |
 | 1.24 | 2026-12-04 | Added the Iteration 5 results of the unit and integration tests (2.2): backend at 3988 tests and 99.80% (run #389), AI at 454 tests with the `ai/eval` shortfall and its fix in PR #273 (2.1.3, 2.2.3), Android at 971 JVM and 148 instrumentation tests with the I5 JVM criterion at 76.32% (2.2.1), and coverage screenshots for every component, including the owner web. Added the I5 test cases CS-37 to CS-39, BD-38 to BD-45, LG-23 to LG-30 and OW-47 to OW-81 and matched the matrix to [[Requirements and Specifications]] v1.16 (new criteria of 4.3, 4.4, 4.5, 4.8, 4.9 and 4.10, NFR-11 to NFR-13, the sold-out criterion 4.3 AC4); BD-22, OW-14, OW-16, OW-18 and OW-19 are Manual after UAT Cycle 2 (3.1–3.6). Added the heuristic-evaluation follow-up (6.4), the beta build sent to ONE store (7.1), placeholders for the Beta results (7.2) and the I5-P49 load test (8.3). Fixed the table of contents link of 1.5. |
 | 1.25 | 2026-12-11 | Added a short summary at the top of the page and of chapters 4 and 7. Added 4.7 (PR #276 and the test on 10 unseen menus). Put the beta release date and the participants in the past tense (7.1). Added the Beta results and the beta bugs (7.2) and the measured guardrails (8.3). |
-| 1.26 | 2026-12-13 | Review fixes: the test counts in the summary (AI 453 passed with 1 allowed skip; each component on its own commit), UAT as 42 executed rows with 31 of 39 criteria fully verified, the release-channel filter that was planned but not applied (8.1), and the beta user-days with the limits of the crash, ANR and 5xx evidence (7.2, 8.3). Added the server p95 and 5xx of the beta from the request log (8.3) and the date of the owner tester's beer menu (7.2). Removed the commit of the beta build from 4.7, 7.1 and 7.2, since testers installed the APK from more than one source. Search success in 7.2 is now 40 of 51 (11/13 to 12/10). |
+| 1.26 | 2026-12-13 | Review fixes: the test counts in the summary (AI 453 passed with 1 allowed skip; each component on its own commit), UAT as 42 executed rows with 31 of 39 criteria fully verified, the release-channel filter that was planned but not applied (8.1), and the beta user-days with the limits of the crash, ANR and 5xx evidence (7.2, 8.3). Added the server p95 and 5xx of the beta from the request log (8.3) and the date of the owner tester's beer menu (7.2). Removed the commit of the beta build from 4.7, 7.1 and 7.2, since testers installed the APK from more than one source. Search success in 7.2 is now 40 of 51 (11/13 to 12/10). Added the owner tester's feedback and the fixes made after the beta (#279 to #282, submitted build `0647f191`) to 7.2. |
 
 ---
 
@@ -2536,20 +2536,24 @@ All nine issues were closed before the Beta build: eight fixed and one (#244) ke
 - Three liked the backbar, the menu shown as bottles on a shelf. Two liked that the bottle shapes follow the real bottles, and one liked the split into menu and info tabs.
 - What they asked for is in the next table. None of it blocked a task.
 
+**What the owner tester said.** The bar owner the team invited used the app and gave us comments. The owner liked the backbar, the menu shown as bottles on a shelf, and called it cute and pretty. The owner reported no error, and every request was about showing more. They fall into three groups: information that presents the bar (the price visible on the backbar right away, a line that says what kind of bar it is, the info tab first), drink names and categories (grouping by whisky type or region, one Korean name per whisky on customer screens), and where the map starts (the user's own location). We summarized this feedback and put the next steps in [Release Readiness Report 5.2](Release-Readiness-Report#52-what-we-would-do-next).
+
 #### Beta Bugs & Fixes
 
-The deployment was frozen for the final release after the beta, so none of these was fixed in the beta build. Severity follows [Beta Testing Plan 6.2](Beta-Testing-Plan#62-bug-handling).
+The deployment was frozen during the beta, so none of these was fixed in the beta build. After the beta, PRs [#279](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/279) and [#280](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/280) fixed five of them. The APK in the final submission is built from `main` [`0647f191`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/0647f191) and includes these fixes. Severity follows [Beta Testing Plan 6.2](Beta-Testing-Plan#62-bug-handling).
 
 | Problem | Reported by | Severity | Status |
 |---|---|---|---|
-| Bars tagged "cocktail" show no cocktails in the cocktail tab | B2 | 3 | Not fixed: the seed data has whisky lines only. Owners can add other drinks from a photo |
-| On the backbar, the price shows only after tapping a bottle | B1 | 4 | Not fixed |
-| The map loads bars slowly, and bars drop off while moving the map | B2 | 3 | Not fixed |
-| Bar names overlap when the map is zoomed out | B4 | 4 | Not fixed |
-| Going back from the business-certificate step after a reinstall signs in with the previous Google account | B4 | 3 | Not fixed |
-| The page dots of a long backbar overflow and slide off the screen | B4 | 4 | Not fixed |
-| No search on the backbar (only in list view) | B4 | 4 | Not fixed |
+| Bars tagged "cocktail" show no cocktails in the cocktail tab | B2 | 3 | Open: the seed data has whisky lines only. Owners can add other drinks from a photo |
+| On the backbar, the price shows only after tapping a bottle | B1 | 4 | Open |
+| The map loads bars slowly, and bars drop off while moving the map | B2 | 3 | Fixed after the beta (#279): every bar is pinned at once and stays while the map moves |
+| Bar names overlap when the map is zoomed out | B4 | 4 | Fixed after the beta (#279, #280): dots when zoomed out, then pins, then names |
+| Going back from the business-certificate step after a reinstall signs in with the previous Google account | B4 | 3 | Fixed after the beta (#280): going back clears the sign-in started during registration |
+| The page dots of a long backbar overflow and slide off the screen | B4 | 4 | Fixed after the beta (#280): a current/total counter |
+| No search on the backbar (only in list view) | B4 | 4 | Fixed after the beta (#280) |
 | Other suggestions: remove extra scrolling, browse by whisky type, hint text in the search box, more content on the home screen, show what signing in changes | B3, B4 | – | Kept for after the course |
+
+Two more fixes went in after the beta. [#281](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/281) fixed photos being dropped when the camera returned right after an in-app sign-in. [#282](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/282) fixed the preview quality of registration photos, a resumed draft that went back to the business-check step, and a pending application hidden on the dashboard.
 
 ## 8. Telemetry (Iteration 5)
 
