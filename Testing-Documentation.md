@@ -93,6 +93,7 @@ In the acceptance test of chapter 5 (UAT Cycle 2), all 42 rows we ran were accep
 | 1.24 | 2026-12-04 | Added the Iteration 5 results of the unit and integration tests (2.2): backend at 3988 tests and 99.80% (run #389), AI at 454 tests with the `ai/eval` shortfall and its fix in PR #273 (2.1.3, 2.2.3), Android at 971 JVM and 148 instrumentation tests with the I5 JVM criterion at 76.32% (2.2.1), and coverage screenshots for every component, including the owner web. Added the I5 test cases CS-37 to CS-39, BD-38 to BD-45, LG-23 to LG-30 and OW-47 to OW-81 and matched the matrix to [[Requirements and Specifications]] v1.16 (new criteria of 4.3, 4.4, 4.5, 4.8, 4.9 and 4.10, NFR-11 to NFR-13, the sold-out criterion 4.3 AC4); BD-22, OW-14, OW-16, OW-18 and OW-19 are Manual after UAT Cycle 2 (3.1–3.6). Added the heuristic-evaluation follow-up (6.4), the beta build sent to ONE store (7.1), placeholders for the Beta results (7.2) and the I5-P49 load test (8.3). Fixed the table of contents link of 1.5. |
 | 1.25 | 2026-12-11 | Added a short summary at the top of the page and of chapters 4 and 7. Added 4.7 (PR #276 and the test on 10 unseen menus). Put the beta release date and the participants in the past tense (7.1). Added the Beta results and the beta bugs (7.2) and the measured guardrails (8.3). |
 | 1.26 | 2026-12-13 | Review fixes: the test counts in the summary (AI 453 passed with 1 allowed skip; each component on its own commit), UAT as 42 executed rows with 31 of 39 criteria fully verified, the release-channel filter that was planned but not applied (8.1), and the beta user-days with the limits of the crash, ANR and 5xx evidence (7.2, 8.3). Added the server p95 and 5xx of the beta from the request log (8.3) and the date of the owner tester's beer menu (7.2). Removed the commit of the beta build from 4.7, 7.1 and 7.2, since testers installed the APK from more than one source. Search success in 7.2 is now 40 of 51 (11/13 to 12/10). Added the owner tester's feedback and the fixes made after the beta (#279 to #282, submitted build `0647f191`) to 7.2. Replaced the short summary at the top with section 0, Overview. |
+| 1.27 | 2026-12-13 | The submitted APK is now built from `main` `dc4c138f`, which adds PRs #283 to #287 from a code check (7.2). |
 
 ---
 
@@ -2546,7 +2547,7 @@ All nine issues were closed before the Beta build: eight fixed and one (#244) ke
 
 #### Beta Bugs & Fixes
 
-The deployment was frozen during the beta, so none of these was fixed in the beta build. After the beta, PRs [#279](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/279) and [#280](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/280) fixed five of them. The APK in the final submission is built from `main` [`0647f191`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/0647f191) and includes these fixes. Severity follows [Beta Testing Plan 6.2](Beta-Testing-Plan#62-bug-handling).
+The deployment was frozen during the beta, so none of these was fixed in the beta build. After the beta, PRs [#279](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/279) and [#280](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/280) fixed five of them. The APK in the final submission is built from `main` [`dc4c138f`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/dc4c138f) and includes these fixes. Severity follows [Beta Testing Plan 6.2](Beta-Testing-Plan#62-bug-handling).
 
 | Problem | Reported by | Severity | Status |
 |---|---|---|---|
@@ -2559,7 +2560,7 @@ The deployment was frozen during the beta, so none of these was fixed in the bet
 | No search on the backbar (only in list view) | B4 | 4 | Fixed after the beta (#280) |
 | Other suggestions: remove extra scrolling, browse by whisky type, hint text in the search box, more content on the home screen, show what signing in changes | B3, B4 | – | Kept for after the course |
 
-Two more fixes went in after the beta. [#281](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/281) fixed photos being dropped when the camera returned right after an in-app sign-in. [#282](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/282) fixed the preview quality of registration photos, a resumed draft that went back to the business-check step, and a pending application hidden on the dashboard.
+Two more fixes went in after the beta. [#281](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/281) fixed photos being dropped when the camera returned right after an in-app sign-in. [#282](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/282) fixed the preview quality of registration photos, a resumed draft that went back to the business-check step, and a pending application hidden on the dashboard. On 12/13, PRs #283 to #287 added the fixes from a code check of the app and the server; they are listed in [Release Readiness Report 4.1](Release-Readiness-Report#41-defects-by-severity-and-status).
 
 ## 8. Telemetry (Iteration 5)
 

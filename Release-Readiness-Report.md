@@ -2,7 +2,7 @@
 
 - **App:** BottleMap, an Android app (ONE store) with an owner web
 - **Evaluated build:** the beta APK, versionName `0.1.0`. The server ran `main` with catalog v2.8 (PR #276); its backend code did not change from 2026-12-04 to the end of the beta.
-- **Submitted build:** the APK in the final submission is built from `main` [`0647f191`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/0647f191). It adds the fixes made after the beta (PRs [#279](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/279) to [#282](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/282), section 4.1).
+- **Submitted build:** the APK in the final submission is built from `main` [`dc4c138f`](https://github.com/snuhcs-course/swpp-2026-project-team-19/commit/dc4c138f). It adds the fixes made after the beta (PRs [#279](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/279) to [#287](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/287), section 4.1).
 - **Beta period:** December 7 to 11, 2026
 - **Checked against:** [[Beta Testing Plan]] (written 2026-11-29)
 - **Related pages:** [[Testing Documentation]] (chapter 4 for the AI, chapter 7 for the alpha and beta), [[Design Documentation]]
@@ -228,7 +228,14 @@ Still to do:
 | Page dots of a long backbar run off the screen | 4 | None needed; scrolling still works | Fixed in #280: a current/total counter replaces the dots |
 | No search on the backbar | 4 | Switch to the list view and search there | Fixed in #280: the backbar has the same search as the list |
 
-**Other fixes after the beta.** [#281](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/281) fixed photos being dropped when the camera returned right after an in-app sign-in. [#282](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/282) fixed the preview quality of registration photos, a resumed draft that went back to the business-check step, and a pending application hidden on the dashboard. Android CI passed on `0647f191`. The beta testers did not use these fixes, since they came after the beta.
+**Other fixes after the beta.** [#281](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/281) fixed photos being dropped when the camera returned right after an in-app sign-in. [#282](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/282) fixed the preview quality of registration photos, a resumed draft that went back to the business-check step, and a pending application hidden on the dashboard. On 12/13 a code check of `0647f191` led to five more PRs:
+- [#283](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/283), owner screens: the application review now says whether customers see the phone, a business certificate is never filled with example values, the owner's customer preview shows brand bottles and the backbar, and a new glass option starts with the bar's default glass size.
+- [#284](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/284), server: GPS and other metadata are removed from menu and certificate photos before they go to the AI model and CLOVA OCR. The stored originals stay as they were, in the private bucket.
+- [#286](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/286), customer app: recent search words are left out of phone backup and device transfer.
+- [#287](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/287), server: a menu upload retried with the same key gets the first upload back instead of an error, as the API spec says.
+- [#285](https://github.com/snuhcs-course/swpp-2026-project-team-19/pull/285): line endings for Windows checkouts of the AI files, with no change to the app or the server.
+
+The beta testers did not use these fixes, since they came after the beta.
 
 **What the owner tester said.** The bar owner the team invited used the app and gave us comments. The owner liked the backbar, the menu shown as bottles on a shelf, and called it cute and pretty. The owner reported no error, and every request was about showing more. They fall into three groups: information that presents the bar (the price visible on the backbar right away, a line that says what kind of bar it is, the info tab first), drink names and categories (grouping by whisky type or region, one Korean name per whisky on customer screens), and where the map starts (the user's own location). We summarized this feedback and put the next steps in 5.2.
 
@@ -246,7 +253,7 @@ Results are on the end-of-Iteration-5 commits of 2026-12-04 listed below. Detail
 
 | Part | Latest run | Result |
 |---|---|---|
-| Backend | `38e9144`, 2026-12-04, [run #389](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47161625085). No backend change since | 3,988 tests passed, coverage 99.80% |
+| Backend | `38e9144`, 2026-12-04, [run #389](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47161625085). Two backend fixes went in on 12/13 (#284, #287; 4.1), and their CI tests passed | 3,988 tests passed, coverage 99.80% |
 | Android, JVM | `d7bc72d`, 2026-12-04, [Android CI #2184](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47319855117) | 971 tests passed. 76.32% line coverage on the I5 criterion (gate 70%) |
 | Android, on an emulator | PR #272 head `3c9e41a`, 2026-12-04 | 148 tests passed on API 35 |
 | AI | `53b051e`, 2026-12-04, [AI CI #2123](https://github.com/snuhcs-course/swpp-2026-project-team-19/actions/runs/47339593321) | 453 passed, 1 allowed skip. Every component meets its coverage target |
